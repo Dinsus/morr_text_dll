@@ -1,114 +1,58 @@
-// Microsoft Visual C++ generated resource script.
-//
+//---------------------------------------------------------------------------
+// morr_text_dll.rc - "Паспорт" нашей DLL.
+// Содержит информацию о версии, авторе и продукте.
+//---------------------------------------------------------------------------
+
 #include "resource.h"
+#include "windows.h"
 
-#define APSTUDIO_READONLY_SYMBOLS
-/////////////////////////////////////////////////////////////////////////////
-//
-// Generated from the TEXTINCLUDE 2 resource.
-//
-#include "afxres.h"
-
-/////////////////////////////////////////////////////////////////////////////
-#undef APSTUDIO_READONLY_SYMBOLS
-
-/////////////////////////////////////////////////////////////////////////////
-// Russian resources
-
-#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_RUS)
-#ifdef _WIN32
-LANGUAGE LANG_RUSSIAN, SUBLANG_DEFAULT
-#pragma code_page(1251)
-#endif //_WIN32
-
-/////////////////////////////////////////////////////////////////////////////
-//
-// Version
-//
-
+// Блок информации о версии
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,0,0,1
- PRODUCTVERSION 1,0,0,1
- FILEFLAGSMASK 0x17L
+ FILEVERSION 3,1,2,0
+ PRODUCTVERSION 3,1,2,0
+ FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS 0x1L
 #else
  FILEFLAGS 0x0L
 #endif
- FILEOS 0x4L
+ FILEOS 0x40004L
  FILETYPE 0x2L
  FILESUBTYPE 0x0L
 BEGIN
     BLOCK "StringFileInfo"
     BEGIN
+        // --- Блок для Русской локализации ---
+        // Кодовая страница: 1251 для русского (кириллица)
         BLOCK "041904b0"
         BEGIN
             VALUE "CompanyName", "Akella Games"
             VALUE "FileDescription", "Russian dialog engine"
-            VALUE "FileVersion", "3.000"
+            VALUE "FileVersion", "3.01.2"
             VALUE "InternalName", "text.dll"
             VALUE "LegalCopyright", "Copyright (C) 2005, Angel"
             VALUE "OriginalFilename", "text.dll"
             VALUE "ProductName", "Russian dialog engine"
-            VALUE "ProductVersion", "1,0,0,1"
+            VALUE "ProductVersion", "3.01.2"
+        END
+            // --- Блок для Английской (США) локализации ---
+        // Кодовая страница: 1252 для английского (латиница)
+        BLOCK "040904e4"
+        BEGIN
+            VALUE "CompanyName", "Akella Games"
+            VALUE "FileDescription", "Morrowind Dialog Engine"
+            VALUE "FileVersion", "3.01.2"
+            VALUE "InternalName", "text.dll"
+            VALUE "LegalCopyright", "Copyright (C) 2005, Angel"
+            VALUE "OriginalFilename", "text.dll"
+            VALUE "ProductName", "Morrowind Dialog Engine"
+            VALUE "ProductVersion", "3.01.2"
         END
     END
     BLOCK "VarFileInfo"
     BEGIN
-        VALUE "Translation", 0x419, 1200
+        // Указываем доступные переводы: Русский и Английский (США)
+        VALUE "Translation", 0x419, 1200, 0x409, 1252
     END
 END
-
-#endif    // Russian resources
-/////////////////////////////////////////////////////////////////////////////
-
-
-/////////////////////////////////////////////////////////////////////////////
-// English (U.S.) resources
-
-#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_ENU)
-#ifdef _WIN32
-LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
-#pragma code_page(1252)
-#endif //_WIN32
-
-#ifdef APSTUDIO_INVOKED
-/////////////////////////////////////////////////////////////////////////////
-//
-// TEXTINCLUDE
-//
-
-1 TEXTINCLUDE 
-BEGIN
-    "resource.h\0"
-END
-
-2 TEXTINCLUDE 
-BEGIN
-    "#include ""afxres.h""\r\n"
-    "\0"
-END
-
-3 TEXTINCLUDE 
-BEGIN
-    "\r\n"
-    "\0"
-END
-
-#endif    // APSTUDIO_INVOKED
-
-#endif    // English (U.S.) resources
-/////////////////////////////////////////////////////////////////////////////
-
-
-
-#ifndef APSTUDIO_INVOKED
-/////////////////////////////////////////////////////////////////////////////
-//
-// Generated from the TEXTINCLUDE 3 resource.
-//
-
-
-/////////////////////////////////////////////////////////////////////////////
-#endif    // not APSTUDIO_INVOKED
 

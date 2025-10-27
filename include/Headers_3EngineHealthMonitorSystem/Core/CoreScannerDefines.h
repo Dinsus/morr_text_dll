@@ -1,0 +1,32 @@
+// include/Headers_3EngineHealthMonitorSystem/Core/CoreScannerDefines.h
+#pragma once
+#include <windows.h>
+/////////////////////////////////////////////////////////////////////////////
+// --- ЦЕНТРАЛЬНЫЙ МАКРОС ЛОГИРОВАНИЯ ДЛЯ СКАНЕРА ---
+// Мы создаём специальный макрос для нашего Сканера.
+// Он использует наш уже существующий Angel Logger, но даёт нам возможность
+// в будущем настроить логирование Сканера отдельно от остальной DLL.
+/////////////////////////////////////////////////////////////////////////////
+#define DEEP_SCAN_LOG(...) LogAngel(__func__, __FILE__, __LINE__, __VA_ARGS__)
+void PRIVATE LogAngel(const char* functionName, const char* sourceFile, int line, const char* format, ...);
+
+// --- КОНСТАНТЫ И ФЛАГИ ---
+// Здесь мы будем хранить флаги для включения/выключения модулей Сканера,
+// которые он будет читать из angel.ini
+struct ScannerConfig {
+    bool fileSystemMonitor;
+    bool graphicsMonitor;
+    bool memoryMonitor;
+    bool modelMonitor;
+    bool scriptMonitor;
+    bool physicsMonitor;
+    bool audioMonitor;
+    bool textureMonitor;
+    bool modConflictAnalyzer;
+    bool correlationEngine;
+    
+    // ... здесь будут флаги для будущих модулей
+};
+
+extern ScannerConfig g_scannerConfig; // Объявляем глобальную структуру конфигурации
+/////////////////////////////////////////////////////////////////////////////

@@ -1,27 +1,28 @@
 /*
-
-Copyright (C) 2004-2005 Angel Death 
-
-This program is free software; you can redistribute it and/or
-modify it under the terms of the GNU General Public License
-as published by the Free Software Foundation; either version 2
-of the License, or (at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  
-
-See the included (LICENSE.txt) GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with this program; if not, write to the Free Software
-Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
-*/
-// stdafx.cpp : source file that includes just the standard includes
-// morr_text_dll.pch will be the pre-compiled header
-// stdafx.obj will contain the pre-compiled type information
-
+ * Copyright (C) 2004-2005 Angel Death
+ *
+ * Эта программа является свободным программным обеспечением; вы можете распространять ее и/или
+ * изменять на условиях Стандартной общественной лицензии GNU, опубликованной Фондом
+ * свободного программного обеспечения; либо версии 2 лицензии, либо (по вашему выбору)
+ * любой более поздней версии.
+ *
+ * Эта программа распространяется в надежде, что она будет полезной,
+ * но БЕЗ КАКИХ-ЛИБО ГАРАНТИЙ; даже без подразумеваемой гарантии
+ * ТОВАРНОЙ ПРИГОДНОСТИ или ПРИГОДНОСТИ ДЛЯ ОПРЕДЕЛЕННЫХ ЦЕЛЕЙ.
+ *
+ * Более подробную информацию о Стандартной общественной лицензии GNU смотрите
+ * во включенном файле (LICENSE.txt).
+ *
+ * Вы должны были получить копию Стандартной общественной лицензии GNU
+ * вместе с этой программой; если нет, напишите в Free Software
+ * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+ */
+///////////////////////////////////////////////////////////////////////
+// src/stdafx.cpp : исходный файл, который включает только стандартные заголовки
+// morr_text_dll.pch будет предкомпилированным заголовком
+// stdafx.obj будет содержать предкомпилированную информацию о типах
+///////////////////////////////////////////////////////////////////////
 #include "stdafx.h"
 
-// TODO: reference any additional headers you need in STDAFX.H
-// and not in this file
+// TODO: подключайте любые дополнительные заголовки, которые вам нужны, в STDAFX.H а не в этом файле
+///////////////////////////////////////////////////////////////////////
