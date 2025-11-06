@@ -38,7 +38,10 @@ static void Angel_ConsolePrintf_Hook(DWORD data, char* format, ...)
         localtime_s(&timeinfo, &rawtime);
         char timeBuffer[80];
         strftime(timeBuffer, sizeof(timeBuffer), "%Y-%m-%d %H:%M:%S", &timeinfo);
-        fprintf(logFile, "[%s] [Источник: Игровая консоль] %s\n", timeBuffer, messageBuffer);
+        fprintf(logFile, "[%s] [%s] %s\n", timeBuffer, CONSOLE_TEXT(
+            "Источник: Игровая консоль",
+            "Source: Game console"
+        ), messageBuffer);
         fflush(logFile); // Немедленно записываем на диск
         fclose(logFile);
     }
@@ -87,7 +90,10 @@ static void Angel_PopupPrint_Hook(char* message, DWORD arg1, DWORD arg2)
         localtime_s(&timeinfo, &rawtime);
         char timeBuffer[80];
         strftime(timeBuffer, sizeof(timeBuffer), "%Y-%m-%d %H:%M:%S", &timeinfo);
-        fprintf(logFile, "[%s] [Источник: Всплывающее сообщение] %s\n", timeBuffer, message);
+        fprintf(logFile, "[%s] [%s] %s\n", timeBuffer, CONSOLE_TEXT(
+            "Источник: Всплывающее сообщение",
+            "Source: Popup message"
+        ), message);
         fflush(logFile);
         fclose(logFile);
     }
@@ -123,9 +129,18 @@ void InitNotCriticalWarnings()
     FILE* logFile;
     if (fopen_s(&logFile, g_notCriticalLogPath, "w") == 0)
     {
-        fprintf(logFile, "=== Angel's Morrowind Engine Non-Critical Warnings Log ===\n");
-        fprintf(logFile, "Лог создан: %s\n", timeBuffer);
-        fprintf(logFile, "Монитор Здоровья активирован. Перехват сообщений движка...\n");
+        fprintf(logFile, "%s\n", CONSOLE_TEXT(
+            "=== Angel's Morrowind Engine Non-Critical Warnings Log ===",
+            "=== Angel's Morrowind Engine Non-Critical Warnings Log ==="
+        ));
+        fprintf(logFile, "%s %s\n", CONSOLE_TEXT(
+            "Лог создан:",
+            "Log created:"
+        ), timeBuffer);
+        fprintf(logFile, "%s\n", CONSOLE_TEXT(
+            "Монитор Здоровья активирован. Перехват сообщений движка...",
+            "Health Monitor activated. Intercepting engine messages..."
+        ));
         fprintf(logFile, "============================================================\n");
         fclose(logFile);
     }

@@ -25,7 +25,8 @@ static BOOL LoadTopFile( const char *fname )
 		pos = line.find( '\t' );
 		if ( pos == string::npos )
 		{
-			WarningPrn( "Отсутсвует символ табуляции в строке %5d файла '%s'", i, fname );
+			WarningPrn( "Отсутствует символ табуляции в строке %5d файла '%s'", 
+                    "Missing tab character in line %5d of file '%s'", i, fname );
 			Problems = TRUE;
 			continue;
 		};
@@ -39,14 +40,17 @@ static BOOL LoadTopFile( const char *fname )
 			topic_str[pos] = 0x7F;
 		if ( link_str.find( '\t' ) != string::npos )
 		{
-			WarningPrn( "Два символа табуляции в строке %5d файла '%s'", i, fname );
+			WarningPrn( "Два символа табуляции в строке %5d файла '%s'", 
+                    "Two tab characters in line %5d of file '%s'", i, fname );
 			Problems = TRUE;
 		};
 		map < string, string >::iterator cur = top_data.find( link_str );
 		if ( cur != top_data.end(  ) )
 		{
 			Problems = TRUE;
-			WarningPrn( "Линк'%s' уже существует. Файл '%s' строка %d.", link_str.c_str(  ), fname, i );
+			WarningPrn( "Линк '%s' уже существует. Файл '%s' строка %d.", 
+                    "Link '%s' already exists. File '%s' line %d.", 
+                    link_str.c_str(  ), fname, i );
 			continue;
 		};
 		top_data[link_str] = topic_str;
@@ -54,8 +58,11 @@ static BOOL LoadTopFile( const char *fname )
 	if ( Problems )
 	{
 		char    tmp[100];
-		sprintf( tmp, "Ошибки в файле '%s'.\nПодробности в файле NewWarnings.txt", fname );
-		MessageBox( NULL, tmp, "Ошибка", MB_OK | MB_ICONERROR );
+		const char* message = CONSOLE_TEXT("Ошибки в файле '%s'.\nПодробности в файле NewWarnings.txt", 
+                                        "Errors in file '%s'.\nDetails in NewWarnings.txt file");
+		const char* title = CONSOLE_TEXT("Ошибка", "Error");
+		sprintf( tmp, message, fname );
+		MessageBox( NULL, tmp, title, MB_OK | MB_ICONERROR );
 	};
 	return TRUE;
 }
@@ -85,10 +92,14 @@ BOOL LoadTopicData( void )
 		}
 		if ( !LoadTopFile( fname.c_str(  ) ) && is_plugin == 0 )
 		{
-			WarningPrn( "Невозможно загрузить topdata '%s'", fname.c_str(  ) );
+			WarningPrn( "Невозможно загрузить topdata '%s'", 
+                    "Cannot load topdata '%s'", fname.c_str(  ) );
 			char    tmp[100];
-			sprintf( tmp, "Невозможно загрузить topdata '%s'", fname.c_str(  ) );
-			MessageBox( NULL, tmp, "Ошибка", MB_OK | MB_ICONERROR );
+			const char* message = CONSOLE_TEXT("Невозможно загрузить topdata '%s'", 
+                                            "Cannot load topdata '%s'");
+			const char* title = CONSOLE_TEXT("Ошибка", "Error");
+			sprintf( tmp, message, fname.c_str(  ) );
+			MessageBox( NULL, tmp, title, MB_OK | MB_ICONERROR );
 			return FALSE;
 		}
 	}

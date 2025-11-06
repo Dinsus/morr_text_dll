@@ -27,6 +27,8 @@
 #include <stdio.h>
 #include <assert.h>
 #include <dinput.h>
+// "Нервный узел", который мы "протягиваем" из DialogEngineMaster.h для отключения русской локализации
+extern bool g_EnableRussianLocalization;
 
 int     outch;
 int     eng_input = 1;
@@ -167,6 +169,13 @@ void __declspec(naked) GetKeyDataSTUB()
 ////////////////////////////////////////////
 void InitMWKeyboard()
 {
+	// НЕЙТРАЛИЗАЦИЯ ДРАЙВЕРА
+    // Это наш "Главный Переключатель". Если русская локализация
+    // "отключена" в angel.ini, мы немедленно выходим и НЕ устанавливаем
+    // НИКАКИХ хуков клавиатуры.
+    if (!g_EnableRussianLocalization)
+        return; 
+
     // Читаем из Angel.ini, секция [Hotkeys], ключ "ToggleLayout". Если не найдено, используем 56 (левый Alt).
     toggle_key_code = GetPrivateProfileInt("Hotkeys","ToggleLayout", 56, ".\\Angel.ini");
 	eng_input	=	GetPrivateProfileInt("General","EnglishInput",1,".\\Angel.ini");

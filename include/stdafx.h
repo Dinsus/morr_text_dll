@@ -67,10 +67,6 @@
 #include "Headers_3EngineHealthMonitorSystem/Modules_organs/ScriptMonitor.h"
 #include "Headers_3EngineHealthMonitorSystem/Modules_organs/TextureMonitor.h"
 
-//========================================================================================
-// --- 4. ќЅЏя¬Ћ≈Ќ»я √ЋќЅјЋ№Ќџ’ ‘”Ќ ÷»… »Ќ»÷»јЋ»«ј÷»» ---
-//========================================================================================
-
 // --- ‘ункции-инициализаторы оригинальных патчей ---
 void NoCDPatch();
 void FixLoadBsa();
@@ -82,7 +78,7 @@ void InitArmorFix();
 void FixLevelUpMessages(void);
 
 // --- ¬спомогательные глобальные функции и переменные ---
-void WarningPrn(char*error,...);
+void WarningPrn( const char *format_ru, const char *format_en, ... );
 void Con_Printf( char *format, ... );
 extern BOOL inmenu;
 

@@ -26,8 +26,16 @@
 //////////////////////////////////////////////////////////////////////
 void FixLevelUpMessages(void)
 {
-    // Временная реализация - применяем патч без проверки версии
-    // TODO: Добавить правильную проверку версии когда разберемся: нужна ли она вообще и что это за проверка?
+    // Проверка включен ли фикс в настройках
+    char iniPath[MAX_PATH];
+    GetModuleFileNameA(NULL, iniPath, MAX_PATH);
+    strcpy(strrchr(iniPath, '\\') + 1, "Angel.ini");
+    
+    int enableFix = GetPrivateProfileIntA("Rules", "FixLevelUpMessages", 1, iniPath);
+    if (enableFix == 0) return;
+
+    // ВРЕМЕННО: применяем Bloodmoon патч для ВСЕХ версий
+    // (рискуем сломать интерфейс в не-Bloodmoon версиях)
     FillBytes(0x5d9281, 0xb8, 1);
     FillBytes(0x5d9282, 0x38, 1);
     FillBytes(0x5d9283, 0x0e, 1);
@@ -38,6 +46,7 @@ void FixLevelUpMessages(void)
     FillBytes(0x5d9288, 0x90, 1);
     FillBytes(0x5d9289, 0x90, 1);
     FillBytes(0x5d928a, 0x90, 1);
+    
     FillBytes(0x5d929d, 0xb8, 1);
     FillBytes(0x5d929e, 0x7c, 1);
     FillBytes(0x5d929f, 0x35, 1);

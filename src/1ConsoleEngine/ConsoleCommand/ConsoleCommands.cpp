@@ -2,7 +2,7 @@
 #include "stdafx.h"
 #include <windows.h>
 #include "Headers_1ConsoleEngine/ConsoleCommands.h"
-#include "Headers_1ConsoleEngine/ConsoleEngine.h"
+#include "Headers_1ConsoleEngine/ConsoleEngine.h"   // Для Con_Printf и CONSOLE_TEXT
 //////////////////////////////////////////////////////////////////////
 // GameCommands - ЦЕНТРАЛЬНЫЙ РЕЕСТР КОМАНД
 //////////////////////////////////////////////////////////////////////
@@ -10,23 +10,27 @@ GAMECOMMANDSTRUCT GameCommands[] = {
     {
     "help",
     GameCommandLineHelp,
-    " .help Выдает список команд"},
+    NULL // "Ампутация не нужного текста"
+    },
     {
     "version", 
     GameCommandLineVersion,
-    " .version Отображает подробную информацию о версии."},
+    NULL // "Ампутация не нужного текста"
+    },
     {
     "dump",
     GameCommandLineDump, 
-    " .dump <f|d|u|w|b|s> <adress>"},
+    NULL // "Ампутация не нужного текста"
+    },
     {
     "priority",
     GameCommandLinePriority,
-    " .priority <1|2|3> Установить приоритет процесса на <Нормальный|Высокий|Реального времени>"},
+    NULL // "Ампутация не нужного текста"
+    },
     {
     "fps",
     GameCommandLineFPS,
-    " .fps max <maxfps> установить максимальный фпс\n"
+    NULL // "Ампутация не нужного текста"
     },
     {
     NULL,

@@ -11,7 +11,7 @@
 extern std::vector<std::string> gamefilelist;
 
 // Глобальная функция логирования из morr_text_dll.cpp
-extern void WarningPrn(char* s, ...);
+extern void WarningPrn(const char* format_ru, const char* format_en, ...);
 ////////////////////////////////////////////////////////
 // --- Объявления функций-загрузчиков ---
 ////////////////////////////////////////////////////////

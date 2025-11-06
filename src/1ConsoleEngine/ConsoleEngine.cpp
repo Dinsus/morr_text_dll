@@ -113,9 +113,15 @@ BOOL PRIVATE GameCommandLine(char* raw)
     gcs = FindGameCommand(argv[0]);
     if (gcs) {
         if (!gcs->pFunc(argv, argc))
-            Con_Printf("Usage:%s", gcs->szUsage);
+            Con_Printf(CONSOLE_TEXT(
+                "Использование:%s",
+                "Usage:%s"
+            ), gcs->szName); // билингвик-макрос
     } else {
-        Con_Printf("Неизвестная команда:%s", argv[0]);
+        Con_Printf(CONSOLE_TEXT(
+            "Неизвестная команда:%s",
+            "Unknown command:%s"
+        ), argv[0]); // билингвик-макрос
     }
 
     // ОЧИСТКА ПАМЯТИ

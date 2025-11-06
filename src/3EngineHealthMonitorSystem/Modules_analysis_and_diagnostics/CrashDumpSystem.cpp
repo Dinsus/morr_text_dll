@@ -19,7 +19,12 @@ static LONG WINAPI AngelCrashHandler(LPEXCEPTION_POINTERS pExceptionInfo)
     // --- ШАГ 0: ВЫЗЫВАЕМ "ПАРАМЕДИКА" ДЛЯ БЫСТРОГО ОТЧЁТА ---
     // Прежде чем делать что-либо ещё, мы создаём простой текстовый лог.
     GenerateTextualCrashReport(pExceptionInfo);
-    DEEP_SCAN_LOG("!!! КРИТИЧЕСКАЯ ОШИБКА ДВИЖКА ОБНАРУЖЕНА !!! Начинаю создание аварийного дампа...");
+
+    DEEP_SCAN_LOG(
+        "!!! КРИТИЧЕСКАЯ ОШИБКА ДВИЖКА ОБНАРУЖЕНА !!! Начинаю создание аварийного дампа...", 
+        "!!! CRITICAL ENGINE ERROR DETECTED !!! Starting emergency dump creation..."
+    );
+
     // --- 1. Подготовка пути и имени файла дампа ---
     char dllPath[MAX_PATH];
     char dumpPath[MAX_PATH];
@@ -38,7 +43,13 @@ static LONG WINAPI AngelCrashHandler(LPEXCEPTION_POINTERS pExceptionInfo)
     strftime(timeBuffer, sizeof(timeBuffer), "%Y-%m-%d_%H-%M-%S", &timeinfo);
     char finalDumpPath[MAX_PATH];
     sprintf_s(finalDumpPath, MAX_PATH, "%s\\Morrowind_Crash_%s.dmp", dumpPath, timeBuffer);
-    DEEP_SCAN_LOG("Путь для сохранения дампа: %s", finalDumpPath);
+
+    DEEP_SCAN_LOG(
+        "Путь для сохранения дампа: %s", 
+        "Dump save path: %s", 
+        finalDumpPath
+    );
+
     // --- 2. Создание файла дампа ---
     HANDLE hDumpFile = CreateFileA(finalDumpPath, GENERIC_WRITE, FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (hDumpFile != INVALID_HANDLE_VALUE)
@@ -59,15 +70,26 @@ static LONG WINAPI AngelCrashHandler(LPEXCEPTION_POINTERS pExceptionInfo)
             NULL
         );
         if (success) {
-            DEEP_SCAN_LOG("Аварийный дамп успешно создан.");
+            DEEP_SCAN_LOG(
+                "Аварийный дамп успешно создан.", 
+                "Emergency dump successfully created."
+            );
         } else {
-            DEEP_SCAN_LOG("ОШИБКА: MiniDumpWriteDump не сработал!%s", GetLastErrorString());
+            DEEP_SCAN_LOG(
+                "ОШИБКА: MiniDumpWriteDump не сработал!%s", 
+                "ERROR: MiniDumpWriteDump failed!%s", 
+                GetLastErrorString()
+            );
         }
         CloseHandle(hDumpFile);
     }
     else
     {
-        DEEP_SCAN_LOG("КРИТИЧЕСКАЯ ОШИБКА: Не удалось создать файл для дампа!%s", GetLastErrorString());
+        DEEP_SCAN_LOG(
+            "КРИТИЧЕСКАЯ ОШИБКА: Не удалось создать файл для дампа!%s", 
+            "CRITICAL ERROR: Failed to create dump file!%s", 
+            GetLastErrorString()
+        );
     }
     // Возвращаем управление, чтобы система могла показать стандартное окно "приложение не отвечает"
     return EXCEPTION_CONTINUE_SEARCH;
@@ -81,6 +103,7 @@ void InitCrashDumpSystem()
 {
     // Устанавливаем наш обработчик как главный по перехвату всех необработанных исключений.
     SetUnhandledExceptionFilter(AngelCrashHandler);
-    DEEP_SCAN_LOG("Система Аварийных Дампов активирована. 'Патологоанатом' на дежурстве.");
+    DEEP_SCAN_LOG("Система Аварийных Дампов активирована. 'Патологоанатом' на дежурстве.", 
+        "Emergency Dump System activated. 'Pathologist' is on duty.");
 }
 /////////////////////////////////////////////////////////////////////////////

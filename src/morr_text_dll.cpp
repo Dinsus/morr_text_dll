@@ -30,11 +30,15 @@ HMODULE g_hModule = NULL; // Память для хранения хэндла нашей DLL
 BOOL PRIVATE Initialize(void);
 BOOL PRIVATE Unload( void );
 
-// Функция для создания "лога первого вздоха"
-static void CreateFirstLightLog(const char* message)
+// --- МОДИФИКАЦИЯ: Сигнатура изменена на билингвальную ---
+// Функция для создания "лога первого вздоха" 
+static void CreateFirstLightLog(const char* message_ru, const char* message_en)
 {
     // Этот лог создаётся самым первым, до всего остального.
     // Он не использует наш AngelLogger, чтобы быть абсолютно независимым.
+    // --- ИНЪЕКЦИЯ Используем CONSOLE_TEXT ---
+    // (Примечание Аналитика: g_EnableRussianLocalization здесь ВСЕГДА false, лог будет английским)
+    const char* message = CONSOLE_TEXT(message_ru, message_en);
     FILE* f = fopen("00_text_dll_first_light.log", "a");
     if (f)
     {
@@ -49,25 +53,34 @@ static BOOL APIENTRY DllMain(HANDLE hModule,
     switch (ul_reason_for_call)
     {
     case DLL_PROCESS_ATTACH:
-        
+        // --- ЭТАП -1: ЧТЕНИЕ КОНФИГУРАЦИИ ПРЕЖДЕ ВСЕГО ---
+        g_EnableRussianLocalization = GetPrivateProfileInt("General", "EnableRussianLocalization", 0, ".\\Angel.ini");
         // --- ЭТАП 0: "ЛОГ ПЕРВОГО ВЗДОХА" ---
         remove("00_text_dll_first_light.log"); // Очищаем старый лог при запуске
-        CreateFirstLightLog("DLL_PROCESS_ATTACH: text.dll успешно загружена в процесс Morrowind.exe.");
+        // --- МОДИФИКАЦИЯ: Вызов билингвальной функции ---
+        CreateFirstLightLog("DLL_PROCESS_ATTACH: text.dll успешно загружена в процесс Morrowind.exe.", 
+                            "DLL_PROCESS_ATTACH: text.dll successfully loaded into Morrowind.exe process.");
         g_hModule = (HMODULE)hModule; // Запоминаем себя
         DisableThreadLibraryCalls(g_hModule); // Оптимизация
 
         // --- ЭТАП 1: ЗАПУСК ВСЕХ СИСТЕМ ---
         if (!Initialize())
         {
-            CreateFirstLightLog("ОШИБКА: Initialize() вернула FALSE. Принудительное завершение процесса.");
+            // --- МОДИФИКАЦИЯ: Вызов билингвальной функции ---
+            CreateFirstLightLog("ОШИБКА: Initialize() вернула FALSE. Принудительное завершение процесса.", 
+                                "ERROR: Initialize() returned FALSE. Forcing process termination.");
             TerminateProcess(GetCurrentProcess(), -1);
         }
         break;
 
     case DLL_PROCESS_DETACH:
-        CreateFirstLightLog("DLL_PROCESS_DETACH: Morrowind.exe выгружает text.dll. Начинаем процедуру отключения.");
+        // --- МОДИФИКАЦИЯ: Вызов билингвальной функции ---
+        CreateFirstLightLog("DLL_PROCESS_DETACH: Morrowind.exe выгружает text.dll. Начинаем процедуру отключения.", 
+                            "DLL_PROCESS_DETACH: Morrowind.exe is unloading text.dll. Starting shutdown procedure.");
         Unload();
-        CreateFirstLightLog("DLL_PROCESS_DETACH: Процедура отключения завершена.");
+        // --- МОДИФИКАЦИЯ: Вызов билингвальной функции ---
+        CreateFirstLightLog("DLL_PROCESS_DETACH: Процедура отключения завершена.", 
+                            "DLL_PROCESS_DETACH: Shutdown procedure completed.");
         break;
     }
     return TRUE;
@@ -79,19 +92,30 @@ extern "C" void EXPORT dummy() {};
 void PrioritySet();
 BOOL InitDialogEngine(void);
 void UnloadDialogEngine(void);
+extern bool g_EnableRussianLocalization; // Флаг для логирования режима локали
 
 // --- ГЛАВНАЯ ФУНКЦИЯ ИНИЦИАЛИЗАЦИИ ---
 BOOL PRIVATE Initialize(void)
 {
-    CreateFirstLightLog("Initialize: Начало инициализации...");
+    // --- МОДИФИКАЦИЯ: Вызов билингвальной функции ---
+    CreateFirstLightLog("Initialize: Начало инициализации...", 
+                        "Initialize: Starting initialization...");
     remove("NewWarnings.txt"); // Удаляем старый лог ошибок (это можно будет убрать позже)
     if (!DetectVersion())
     {
-        CreateFirstLightLog("Initialize: ОШИБКА! DetectVersion() не смогла определить версию morrowind.exe.");
-        MessageBox(NULL, "Unknown morrowind.exe", "Ошибка", MB_OK | MB_ICONERROR);
+        // --- МОДИФИКАЦИЯ: Вызов билингвальной функции ---
+        CreateFirstLightLog("Initialize: ОШИБКА! DetectVersion() не смогла определить версию morrowind.exe.", 
+                            "Initialize: ERROR! DetectVersion() could not determine morrowind.exe version.");
+        // --- ИНЪЕКЦИЯ: Билингвальный MessageBox ---
+        MessageBox(NULL, 
+                    CONSOLE_TEXT("Неизвестная morrowind.exe", "Unknown morrowind.exe"), 
+                    CONSOLE_TEXT("Ошибка", "Error"), 
+                    MB_OK | MB_ICONERROR);
         return FALSE;
     }
-    CreateFirstLightLog("Initialize: Версия morrowind.exe успешно определена.");
+    // --- МОДИФИКАЦИЯ: Вызов билингвальной функции ---
+    CreateFirstLightLog("Initialize: Версия morrowind.exe успешно определена.", 
+                        "Initialize: morrowind.exe version successfully determined.");
 #ifdef AngelPROTECT
     if (!CD_Check()) return FALSE;
 #else
@@ -101,10 +125,29 @@ BOOL PRIVATE Initialize(void)
     // --- ЗАПУСК СТАРЫХ СИСТЕМ ---
     if (!InitDialogEngine())
     {
-        CreateFirstLightLog("Initialize: ОШИБКА! InitDialogEngine() не удалось запустить.");
+        // --- МОДИФИКАЦИЯ: Вызов билингвальной функции ---
+        CreateFirstLightLog("Initialize: ОШИБКА! InitDialogEngine() не удалось запустить.", 
+                            "Initialize: ERROR! InitDialogEngine() failed to start.");
         return FALSE;
     }
-    CreateFirstLightLog("Initialize: InitDialogEngine() успешно запущен.");
+    // --- МОДИФИКАЦИЯ: Вызов билингвальной функции ---
+    CreateFirstLightLog("Initialize: InitDialogEngine() успешно запущен.", 
+                        "Initialize: InitDialogEngine() successfully started.");
+    
+    // --- ЛОГИРОВАНИЕ РЕЖИМА ЛОКАЛИ ---
+    if (g_EnableRussianLocalization)
+    {
+        // --- МОДИФИКАЦИЯ: Вызов билингвальной функции ---
+        CreateFirstLightLog("Initialize: Модуль 'EnableRussianLocalization' АКТИВИРОВАН. (Режим 1С)", 
+                            "Initialize: Module 'EnableRussianLocalization' ACTIVATED. (1C Mode)");
+    }
+    else
+    {
+        // --- МОДИФИКАЦИЯ: Вызов билингвальной функции ---
+        CreateFirstLightLog("Initialize: Модуль 'EnableRussianLocalization' ОТКЛЮЧЕН. (Международный режим)", 
+                            "Initialize: Module 'EnableRussianLocalization' DEACTIVATED. (International Mode)");
+    }
+    
     PrioritySet();
     FixLoadBsa();
     InitMWKeyboard();
@@ -117,31 +160,38 @@ BOOL PRIVATE Initialize(void)
     // 1. Активируем "Патологоанатома", если он включен
     if (GetPrivateProfileInt("Morrowind Engine Diagnostic System", "MorrowindEngineDiagnostic", 1, ".\\Angel.ini"))
     {
-        CreateFirstLightLog("Initialize: Запуск CrashDumpSystem (Патологоанатом)...");
+        // --- МОДИФИКАЦИЯ: Вызов билингвальной функции ---
+        CreateFirstLightLog("Initialize: Запуск CrashDumpSystem (Патологоанатом)...", 
+                            "Initialize: Starting CrashDumpSystem (Pathologist)...");
         InitCrashDumpSystem();
     }
 
     // 2. Активируем "Монитор Здоровья", если он включен
     if (GetPrivateProfileInt("Morrowind Engine Diagnostic System", "MorrowindEngineNotCriticalWarnings", 1, ".\\Angel.ini"))
     {
-        CreateFirstLightLog("Initialize: Запуск InitNotCriticalWarnings (Монитор Здоровья)...");
+        // --- МОДИФИКАЦИЯ: Вызов билингвальной функции ---
+        CreateFirstLightLog("Initialize: Запуск InitNotCriticalWarnings (Монитор Здоровья)...", 
+                            "Initialize: Starting InitNotCriticalWarnings (Health Monitor)...");
         InitNotCriticalWarnings();
     }
 
     // 3. Активируем нашу модульную консоль
     if (GetPrivateProfileInt("General", "EnableConsole", 1, ".\\Angel.ini") != 0)
     {
-        CreateFirstLightLog("Initialize: Запуск InitConsole (Модульная Консоль)...");
+        CreateFirstLightLog("Initialize: Запуск InitConsole (Модульная Консоль)...", 
+                            "Initialize: Starting InitConsole (Modular Console)...");
         InitConsole();
     }
 
     // 4. Включаем "Глубинный Сканер", если он активирован
     if (GetPrivateProfileInt("DeepScanner", "Enable", 1, ".\\Angel.ini") != 0)
     {
-        CreateFirstLightLog("Initialize: Запуск InitCoreScanner (Глубинный Сканер)...");
+        CreateFirstLightLog("Initialize: Запуск InitCoreScanner (Глубинный Сканер)...", 
+                            "Initialize: Starting InitCoreScanner (Deep Scanner)...");
         InitCoreScanner();
     }
-    CreateFirstLightLog("Initialize: Все системы успешно инициализированы.");
+    CreateFirstLightLog("Initialize: Все системы успешно инициализированы.", 
+                        "Initialize: All systems successfully initialized.");
     return TRUE;
 }
 
@@ -153,12 +203,18 @@ static BOOL PRIVATE Unload(void)
     return TRUE;
 }
 
-void WarningPrn( char *error, ... )
+// --- МОДИФИКАЦИЯ: Сигнатура WarningPrn изменена ---
+// Теперь он принимает билингвальные строки формата
+void WarningPrn( const char *format_ru, const char *format_en, ... )
 {
+    // --- ИНЪЕКЦИЯ: Используем CONSOLE_TEXT ---
+    const char* format = CONSOLE_TEXT(format_ru, format_en);
+
 	FILE   *f = fopen( "NewWarnings.txt", "at" );
 	va_list argptr;
-	va_start( argptr, error );
-	vfprintf( f, error, argptr );
+    // Аргументы теперь начинаются ПОСЛЕ format_en
+	va_start( argptr, format_en ); 
+	vfprintf( f, format, argptr );
 	va_end( argptr );
 	fprintf( f, "\n" );
 	fclose( f );

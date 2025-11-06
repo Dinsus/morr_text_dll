@@ -1,3 +1,6 @@
+ФАЙЛ НЕ ОБНОВЛЯЛСЯ С ВЕРСИИ 3.00!!! СМОТРЕТЬ ВСЕ КЛЮЧИ В ANGEL.INI!!!!!!
+THIS FILE HAS NOT BEEN UPDATED SINCE VERSION 3.00!!! SEE ALL KEYS IN ANGEL.INI!!!!!!
+
 Ключики angel.ini
 
 /////////////////////////////

@@ -15,8 +15,11 @@
 ////////////////////////////////////////////////////////
 // 'extern' говорит компил€тору: "Ёта переменна€ существует, но еЄ 'тело'
 // находитс€ в другом модуле (в FileListInitializer.cpp)".
-// Ёто и есть тот самый "адрес сервера", который искал компоновщик.
 extern std::vector<std::string> gamefilelist;
+
+// ‘лаг, управл€ющий включением русской локализации.
+// ≈го "тело" будет определено в DialogEngineCore.cpp.
+extern bool g_EnableRussianLocalization;
 
 extern const char ALPHAVIT[];
 extern const char sPage[];

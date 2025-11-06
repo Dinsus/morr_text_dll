@@ -39,6 +39,7 @@ include_directories(
     include/Headers_3EngineHealthMonitorSystem/Core       						# Ядро "Глубинного Сканера"
     include/Headers_3EngineHealthMonitorSystem/Modules_organs 					# "Органы чувств" Сканера
     include/Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics # "Мозг" Сканера
+	include/Headers_4OverlayInjector/											# Steam Overlay
     libs/minhook/include                                						# Заголовок для MinHook
 	libs/d3d8/include															# Заголовок для D3D8
 )
@@ -51,6 +52,7 @@ include_directories(
     ${CMAKE_SOURCE_DIR}/include/Headers_3EngineHealthMonitorSystem/Core                             # Ядро "Глубинного Сканера"
     ${CMAKE_SOURCE_DIR}/include/Headers_3EngineHealthMonitorSystem/Modules_organs                   # "Органы чувств" Сканера
     ${CMAKE_SOURCE_DIR}/include/Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics # "Мозг" Сканера
+	${CMAKE_SOURCE_DIR}/include/Headers_4OverlayInjector/					 						# Steam Overlay
     ${CMAKE_SOURCE_DIR}/libs/minhook/include                                                        # Заголовки MinHook
     ${CMAKE_SOURCE_DIR}/libs/d3d8/include                                                           # Заголовки D3D8
 )
@@ -136,6 +138,8 @@ set(SOURCE_DLL
 	src/3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/PatternMatcher.cpp
 	src/3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/StackTracer.cpp
 	src/3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/TemporalAnalyzer.cpp
+	
+	
 )
 
 # --- ЭТАП 5: Создание Библиотеки ---

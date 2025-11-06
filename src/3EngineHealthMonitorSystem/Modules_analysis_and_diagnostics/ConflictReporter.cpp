@@ -10,7 +10,10 @@
 /////////////////////////////////////////////////////////////////////////////
 void GenerateConflictReport(const std::map<std::string, std::vector<std::string>>& conflictMap)
 {
-    DEEP_SCAN_LOG("ConflictReporter: Генерация отчёта о конфликтах...");
+    DEEP_SCAN_LOG(
+        "ConflictReporter: Генерация отчёта о конфликтах...",
+        "ConflictReporter: Generating conflict report..."
+    );
     // TODO: Реализовать создание отдельного файла отчёта ModConflicts.txt
     // Для простоты пока выводим в наш основной лог
     int conflictCount = 0;
@@ -31,17 +34,36 @@ void GenerateConflictReport(const std::map<std::string, std::vector<std::string>
             const size_t kMaxModListLogLen = 4096;
             if (modList.size() > kMaxModListLogLen) {
                 std::string truncated = modList.substr(0, kMaxModListLogLen - 15) + "...(truncated)";
-                DEEP_SCAN_LOG("КОНФЛИКТ [%d]: Объект '%s' изменён в модах: [%s]", conflictCount, pair.first.c_str(), truncated.c_str());
+                DEEP_SCAN_LOG(
+                    "КОНФЛИКТ [%d]: Объект '%s' изменён в модах: [%s]",
+                    "CONFLICT [%d]: Object '%s' modified by mods: [%s]",
+                    conflictCount, pair.first.c_str(), truncated.c_str()
+                );
             } else {
-                DEEP_SCAN_LOG("КОНФЛИКТ [%d]: Объект '%s' изменён в модах: [%s]", conflictCount, pair.first.c_str(), modList.c_str());
+                DEEP_SCAN_LOG(
+                    "КОНФЛИКТ [%d]: Объект '%s' изменён в модах: [%s]",
+                    "CONFLICT [%d]: Object '%s' modified by mods: [%s]",
+                    conflictCount, pair.first.c_str(), modList.c_str()
+                );
             }
-            DEEP_SCAN_LOG("  -> ПОБЕДИТЕЛЬ (загружен последним): %s", pair.second.back().c_str());
+            DEEP_SCAN_LOG(
+                "  -> ПОБЕДИТЕЛЬ (загружен последним): %s",
+                "  -> WINNER (loaded last): %s",
+                pair.second.back().c_str()
+            );
         }
     }
     if (conflictCount > 0) {
-        DEEP_SCAN_LOG("ConflictReporter: Отчёт о конфликтах завершён. Всего найдено конфликтов: %d", conflictCount);
+        DEEP_SCAN_LOG(
+            "ConflictReporter: Отчёт о конфликтах завершён. Всего найдено конфликтов: %d",
+            "ConflictReporter: Conflict report completed. Total conflicts found: %d",
+            conflictCount
+        );
     } else {
-        DEEP_SCAN_LOG("ConflictReporter: Отчёт о конфликтах завершён. Конфликтов не обнаружено.");
+        DEEP_SCAN_LOG(
+            "ConflictReporter: Отчёт о конфликтах завершён. Конфликтов не обнаружено.",
+            "ConflictReporter: Conflict report completed. No conflicts detected."
+        );
     }
 }
 /////////////////////////////////////////////////////////////////////////////

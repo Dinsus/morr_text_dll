@@ -7,13 +7,15 @@
 // Он использует наш уже существующий Angel Logger, но даёт нам возможность
 // в будущем настроить логирование Сканера отдельно от остальной DLL.
 /////////////////////////////////////////////////////////////////////////////
-#define DEEP_SCAN_LOG(...) LogAngel(__func__, __FILE__, __LINE__, __VA_ARGS__)
-void PRIVATE LogAngel(const char* functionName, const char* sourceFile, int line, const char* format, ...);
+#define DEEP_SCAN_LOG(format_ru, format_en, ...) LogAngel(__func__, __FILE__, __LINE__, format_ru, format_en, __VA_ARGS__)
+void PRIVATE LogAngel(const char* functionName, const char* sourceFile, int line, 
+                    const char* format_ru, const char* format_en, ...);
 
 // --- КОНСТАНТЫ И ФЛАГИ ---
 // Здесь мы будем хранить флаги для включения/выключения модулей Сканера,
 // которые он будет читать из angel.ini
 struct ScannerConfig {
+    bool enableScanner;          // Главный выключатель всего DeepScanner
     bool fileSystemMonitor;
     bool graphicsMonitor;
     bool memoryMonitor;

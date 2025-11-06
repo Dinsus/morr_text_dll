@@ -1,6 +1,6 @@
 //src/1ConsoleEngine/ConsoleCommand.cpp
 #include "stdafx.h"
-#include "Headers_1ConsoleEngine/ConsoleEngine.h"
+#include "Headers_1ConsoleEngine/ConsoleEngine.h"   // Для Con_Printf и CONSOLE_TEXT
 #include "Headers_1ConsoleEngine/ConsoleCommands.h"
 #include "Version.h"  // ГЛОБАЛЬНАЯ ВЕРСИЯ
 //////////////////////////////////////////////////////////////////////
@@ -9,13 +9,25 @@
 // Команда проверки версии ВСЕЙ DLL
 //////////////////////////////////////////////////////////////////////
 BOOL PRIVATE GameCommandLineVersion(char** argv, int argc)
-{
-    Con_Printf("=== Angel's Text.dll (обновлен ksteel в 2025 году) v%d.%.2d ===", 
-            HIWORD(TEXT_DLL_VERSION), LOWORD(TEXT_DLL_VERSION));
-    Con_Printf("Build: %s @ %s", __DATE__, __TIME__);
-    Con_Printf("Архитектура: Модульная очищенная система text.dll");
-    Con_Printf("Проведен рефакторинг: много спутанных строк заменены на несколько чистых самодастаточных модулей, оригинальные патчи вынесены в отдельную папку");
-    Con_Printf("Добавлены подробные описания ко всем консольным командам и примеры как их применять");
+{   
+    // Используем CONSOLE_TEXT для заголовка
+    Con_Printf(CONSOLE_TEXT(
+        "=== Angel's Text.dll (обновлен ksteel в 2025 году) v%d.%.2d (версия 3.01.3)===",
+        "=== Angel's Text.dll (updated by ksteel in 2025) v%d.%.2d (version 3.01.3)==="
+    ), HIWORD(TEXT_DLL_VERSION), LOWORD(TEXT_DLL_VERSION));
+    // Build универсален
+    Con_Printf(CONSOLE_TEXT(
+            "Архитектура: Модульная очищенная система text.dll",
+            "Architecture: Modular cleaned text.dll system"
+    ));
+    Con_Printf(CONSOLE_TEXT(
+        "Проведен рефакторинг: много спутанных строк заменены на несколько чистых самодастаточных модулей, оригинальные патчи вынесены в отдельную папку",
+        "Refactored: Many tangled lines replaced with several clean, self-sufficient modules, original patches moved to a separate folder"
+    ));
+    Con_Printf(CONSOLE_TEXT(
+        "Добавлены подробные описания ко всем консольным командам и примеры как их применять",
+        "Added detailed descriptions to all console commands and examples of how to use them"
+    ));
     return TRUE;
 }
 //////////////////////////////////////////////////////////////////////

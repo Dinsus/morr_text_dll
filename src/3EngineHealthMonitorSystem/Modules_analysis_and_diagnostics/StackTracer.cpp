@@ -20,7 +20,10 @@ std::string GetStackTrace(PCONTEXT pContext)
     // TRUE - значит, что он попытается загрузить все доступные символы.
     if (!SymInitialize(process, NULL, TRUE))
     {
-        return "[Ошибка: не удалось инициализировать SymInitialize]";
+        return CONSOLE_TEXT(
+            "[Ошибка: не удалось инициализировать SymInitialize]",
+            "[Error: Failed to initialize SymInitialize]"
+        );
     }
     STACKFRAME64 stackFrame = {};
     stackFrame.AddrPC.Offset = pContext->Eip;
@@ -29,7 +32,10 @@ std::string GetStackTrace(PCONTEXT pContext)
     stackFrame.AddrStack.Mode = AddrModeFlat;
     stackFrame.AddrFrame.Offset = pContext->Ebp;
     stackFrame.AddrFrame.Mode = AddrModeFlat;
-    ss << "\n--- Трассировка Стека Вызовов (Цепочка событий) ---\n";
+    ss << "\n--- " << CONSOLE_TEXT(
+        "Трассировка Стека Вызовов (Цепочка событий)",
+        "Call Stack Trace (Event Chain)"
+    ) << " ---\n";
     // Проходим по стеку вверх, кадр за кадром
     for (ULONG frame = 0; frame < 100; frame++) // Ограничимся 100 кадрами для безопасности
     {
@@ -49,7 +55,10 @@ std::string GetStackTrace(PCONTEXT pContext)
         }
         else
         {
-            ss << "  [" << frame << "] 0x" << std::hex << stackFrame.AddrPC.Offset << std::dec << " (неизвестная функция)";
+            ss << "  [" << frame << "] 0x" << std::hex << stackFrame.AddrPC.Offset << std::dec << CONSOLE_TEXT(
+                    " (неизвестная функция)",
+                    " (unknown function)"
+            );
         }
         // --- Получаем имя файла и номер строки (если доступны символы .pdb) ---
         IMAGEHLP_LINE64 line;
@@ -57,7 +66,10 @@ std::string GetStackTrace(PCONTEXT pContext)
         DWORD lineDisplacement = 0;
         if (SymGetLineFromAddr64(process, stackFrame.AddrPC.Offset, &lineDisplacement, &line))
         {
-            ss << " в " << line.FileName << ":" << line.LineNumber;
+            ss << CONSOLE_TEXT(
+                " в ",
+                " at "
+            ) << line.FileName << ":" << line.LineNumber;
         }
         ss << "\n";
     }

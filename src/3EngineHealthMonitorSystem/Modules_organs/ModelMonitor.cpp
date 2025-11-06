@@ -18,22 +18,36 @@
 /*
 static void* Detour_LoadNif(const char* filePath)
 {
-    DEEP_SCAN_LOG("Перехвачена загрузка модели: \"%s\"", filePath);
+    DEEP_SCAN_LOG(
+        "Перехвачена загрузка модели: \"%s\"",
+        "Intercepted model loading: \"%s\"",
+        filePath
+    );
     / Вызываем оригинальную функцию, чтобы модель загрузилась в память
     void* pNifData = pOriginal_LoadNif(filePath);
     if (pNifData)
     {
-        DEEP_SCAN_LOG("  -> Модель успешно загружена в память по адресу 0x%p. Начинаю валидацию...", pNifData);
+        DEEP_SCAN_LOG(
+            "  -> Модель успешно загружена в память по адресу 0x%p. Начинаю валидацию...",
+            "  -> Model successfully loaded into memory at address 0x%p. Starting validation...",
+            pNifData
+        );
         / --- ЗДЕСЬ БУДЕТ НАША МАГИЯ ВАЛИДАЦИИ ---
         / ValidateNifStructure(pNifData, filePath);
         / CheckParticleSystemHierarchy(pNifData, filePath);
         / CheckTextureEffectSlots(pNifData, filePath);
-        DEEP_SCAN_LOG("  -> Валидация завершена.");
+        DEEP_SCAN_LOG(
+            "  -> Валидация завершена.",
+            "  -> Validation completed."
+        );
     }
     else
     {
         / Эту ошибку уже поймал наш FileSystemMonitor, но мы можем её продублировать для контекста.
-        DEEP_SCAN_LOG("  -> ОШИБКА: Не удалось загрузить модель в память.");
+        DEEP_SCAN_LOG(
+            "  -> ОШИБКА: Не удалось загрузить модель в память.",
+            "  -> ERROR: Failed to load model into memory."
+        );
     }
     return pNifData;
 }
@@ -45,8 +59,14 @@ static void* Detour_LoadNif(const char* filePath)
 /////////////////////////////////////////////////////////////////////////////
 void InitModelMonitor()
 {
-    DEEP_SCAN_LOG("Инициализация Монитора Моделей...");
-    DEEP_SCAN_LOG("  -> ВНИМАНИЕ: Этот модуль находится в разработке.");
+    DEEP_SCAN_LOG(
+        "Инициализация Монитора Моделей...",
+        "Initializing Model Monitor..."
+    );
+    DEEP_SCAN_LOG(
+        "  -> ВНИМАНИЕ: Этот модуль находится в разработке.",
+        "  -> WARNING: This module is under development."
+    );
     // --- ПЛАН РЕАЛИЗАЦИИ ---
     // 1. Найти точный адрес функции загрузки .nif в Morrowind.exe (потребуется отладчик).
     // 2. Определить её правильную сигнатуру (какие параметры принимает, что возвращает).
@@ -55,7 +75,10 @@ void InitModelMonitor()
     //    - Иерархия частиц.
     //    - Пустые текстурные слоты.
     //    - Некорректные типы эффектов.
-    DEEP_SCAN_LOG("Монитор Моделей: инициализация завершена (заглушка).");
+    DEEP_SCAN_LOG(
+        "Монитор Моделей: инициализация завершена (заглушка).",
+        "Model Monitor: initialization completed (stub)."
+    );
 }
 /////////////////////////////////////////////////////////////////////////////
 // ShutdownModelMonitor
@@ -64,8 +87,14 @@ void InitModelMonitor()
 /////////////////////////////////////////////////////////////////////////////
 void ShutdownModelMonitor()
 {
-    DEEP_SCAN_LOG("Отключение Монитора Моделей...");
+    DEEP_SCAN_LOG(
+        "Отключение Монитора Моделей...",
+        "Shutting down Model Monitor..."
+    );
     // Здесь будет код для снятия хука
-    DEEP_SCAN_LOG("Монитор Моделей отключен (заглушка).");
+    DEEP_SCAN_LOG(
+        "Монитор Моделей отключен (заглушка).",
+        "Model Monitor shut down (stub)."
+    );
 }
 /////////////////////////////////////////////////////////////////////////////

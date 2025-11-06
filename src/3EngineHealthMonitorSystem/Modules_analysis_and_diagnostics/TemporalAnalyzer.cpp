@@ -14,7 +14,10 @@ static bool g_bStopTemporalAnalyzer = false;
 /////////////////////////////////////////////////////////////////////////////
 static DWORD WINAPI TemporalAnalyzerThread(LPVOID lpParam)
 {
-    DEEP_SCAN_LOG("TemporalAnalyzer: Фоновый поток 'Аналитика Ритма' запущен.");
+    DEEP_SCAN_LOG(
+        "TemporalAnalyzer: Фоновый поток 'Аналитика Ритма' запущен.",
+        "TemporalAnalyzer: Background thread 'Rhythm Analyst' started."
+    );
     unsigned int lastEventCount = 0;
     while (!g_bStopTemporalAnalyzer)
     {
@@ -37,7 +40,10 @@ static DWORD WINAPI TemporalAnalyzerThread(LPVOID lpParam)
         // 4. ОБНОВЛЕНИЕ СЧЁТЧИКА:
         //    - `lastEventCount` = текущее количество событий.
     }
-    DEEP_SCAN_LOG("TemporalAnalyzer: Фоновый поток 'Аналитика Ритма' завершает работу.");
+    DEEP_SCAN_LOG(
+        "TemporalAnalyzer: Фоновый поток 'Аналитика Ритма' завершает работу.",
+        "TemporalAnalyzer: Background thread 'Rhythm Analyst' shutting down."
+    );
     return 0;
 }
 /////////////////////////////////////////////////////////////////////////////
@@ -47,16 +53,25 @@ static DWORD WINAPI TemporalAnalyzerThread(LPVOID lpParam)
 /////////////////////////////////////////////////////////////////////////////
 void InitTemporalAnalyzer()
 {
-    DEEP_SCAN_LOG("Инициализация 'Аналитика Ритма' (Temporal Analyzer)...");
+    DEEP_SCAN_LOG(
+        "Инициализация 'Аналитика Ритма' (Temporal Analyzer)...",
+        "Initializing 'Rhythm Analyst' (Temporal Analyzer)..."
+    );
     g_bStopTemporalAnalyzer = false;
     g_hTemporalAnalyzerThread = CreateThread(NULL, 0, TemporalAnalyzerThread, NULL, 0, NULL);
     if (g_hTemporalAnalyzerThread == NULL)
     {
-        DEEP_SCAN_LOG("ОШИБКА: Не удалось создать фоновый поток для 'Аналитика Ритма'!");
+        DEEP_SCAN_LOG(
+            "ОШИБКА: Не удалось создать фоновый поток для 'Аналитика Ритма'!",
+            "ERROR: Failed to create background thread for 'Rhythm Analyst'!"
+        );
     }
     else
     {
-        DEEP_SCAN_LOG("'Аналитик Ритма' активирован и приступил к наблюдению.");
+        DEEP_SCAN_LOG(
+            "'Аналитик Ритма' активирован и приступил к наблюдению.",
+            "'Rhythm Analyst' activated and started monitoring."
+        );
     }
 }
 /////////////////////////////////////////////////////////////////////////////
@@ -66,7 +81,10 @@ void InitTemporalAnalyzer()
 /////////////////////////////////////////////////////////////////////////////
 void ShutdownTemporalAnalyzer()
 {
-    DEEP_SCAN_LOG("Отключение 'Аналитика Ритма'...");
+    DEEP_SCAN_LOG(
+        "Отключение 'Аналитика Ритма'...",
+        "Shutting down 'Rhythm Analyst'..."
+    );
     if (g_hTemporalAnalyzerThread != NULL)
     {
         g_bStopTemporalAnalyzer = true;
@@ -74,6 +92,9 @@ void ShutdownTemporalAnalyzer()
         CloseHandle(g_hTemporalAnalyzerThread);
         g_hTemporalAnalyzerThread = NULL;
     }
-    DEEP_SCAN_LOG("'Аналитик Ритма' отключен.");
+    DEEP_SCAN_LOG(
+        "'Аналитик Ритма' отключен.",
+        "'Rhythm Analyst' shut down."
+    );
 }
 /////////////////////////////////////////////////////////////////////////////

@@ -13,7 +13,12 @@ const char* GetLastErrorString()
                     NULL, errorCode, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
                     buffer, sizeof(buffer), NULL) == 0)
     {
-        sprintf_s(buffer, sizeof(buffer), "йНД НЬХАЙХ: %lu", errorCode);
+        //  ахкхмцбюкэмне пегепбмне яннаыемхе
+        const char* errorFormat = CONSOLE_TEXT(
+            "йНД НЬХАЙХ: %lu",
+            "Error code: %lu"
+        );
+        sprintf_s(buffer, sizeof(buffer), errorFormat, errorCode);
     }
     
     return buffer;

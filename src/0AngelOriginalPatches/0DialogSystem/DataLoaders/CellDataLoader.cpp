@@ -26,7 +26,8 @@ static BOOL LoadCellFile( const char *fname )
 		pos = line.find( '\t' );
 		if ( pos == string::npos )
 		{
-			WarningPrn( "Отсутсвует символ табуляции в строке %5d файла '%s'", i, fname );
+			WarningPrn( "Отсутствует символ табуляции в строке %5d файла '%s'", 
+                    "Missing tab character in line %5d of file '%s'", i, fname );
 			Problems = TRUE;
 			continue;
 		};
@@ -34,7 +35,8 @@ static BOOL LoadCellFile( const char *fname )
 		rus_str = line.substr( pos + 1, line.size(  ) - pos - 1 );
 		if ( rus_str.find( '\t' ) != string::npos )
 		{
-			WarningPrn( "Два символа табуляции в строке %5d файла '%s'", i, fname );
+			WarningPrn( "Два символа табуляции в строке %5d файла '%s'", 
+                    "Two tab characters in line %5d of file '%s'", i, fname );
 			Problems = TRUE;
 		};
 		map < string, string >::iterator cur = cells.find( eng_str );
@@ -42,19 +44,26 @@ static BOOL LoadCellFile( const char *fname )
 		{
 			Problems = TRUE;
 			if ( ( ( *cur ).second ) == rus_str )
-				WarningPrn( "Celldata '%s'->'%s' уже существует. Выброшено", eng_str.c_str(  ),
- 						   rus_str.c_str(  ) );
+				WarningPrn( "Celldata '%s'->'%s' уже существует. Выброшено", 
+                        "Celldata '%s'->'%s' already exists. Discarded",
+                        eng_str.c_str(  ), rus_str.c_str(  ) );
 			else
 				WarningPrn( "Celldata '%s'->'%s' имеет разные переводы '%s'. Выброшено",
-					    eng_str.c_str(  ), rus_str.c_str(  ), ( ( *cur ).second ).c_str(  ) );
+                        "Celldata '%s'->'%s' has different translations '%s'. Discarded",
+                        eng_str.c_str(  ), rus_str.c_str(  ), ( ( *cur ).second ).c_str(  ) );
 		} else
 			cells[eng_str] = rus_str;
 	}
 	if ( Problems )
 	{
 		char    tmp[100];
-		sprintf( tmp, "Ошибки в файле '%s'.\nПодробности в файле NewWarnings.txt", fname );
-		MessageBox( NULL, tmp, "Ошибка", MB_OK | MB_ICONERROR );
+		// Билингвальное сообщение для MessageBox
+		const char* message = CONSOLE_TEXT("Ошибки в файле '%s'.\nПодробности в файле NewWarnings.txt", 
+                                        "Errors in file '%s'.\nDetails in NewWarnings.txt file");
+		sprintf( tmp, message, fname );
+		const char* title = CONSOLE_TEXT("Ошибка", "Error"); 
+    	sprintf( tmp, message, fname );
+    	MessageBox( NULL, tmp, title, MB_OK | MB_ICONERROR ); 
 	}
 	return TRUE;
 }
@@ -88,10 +97,14 @@ BOOL LoadCellData(  )
 		}
 		if ( !LoadCellFile( fname.c_str(  ) ) && is_plugin == 0 )
 		{
-			WarningPrn( "Cannot load celldata file '%s'", fname.c_str(  ) );
+			WarningPrn( "Не удалось загрузить файл celldata '%s'", 
+                    "Cannot load celldata file '%s'", fname.c_str(  ) );
 			char    tmp[100];
-			sprintf( tmp, "Cannot load celldata file '%s'", fname.c_str(  ) );
-			MessageBox( NULL, tmp, "Ошибка", MB_OK | MB_ICONERROR );
+			const char* message = CONSOLE_TEXT("Не удалось загрузить файл celldata '%s'", 
+											"Cannot load celldata file '%s'");
+			const char* title = CONSOLE_TEXT("Ошибка", "Error");
+			sprintf( tmp, message, fname.c_str(  ) );
+			MessageBox( NULL, tmp, title, MB_OK | MB_ICONERROR );
 			return FALSE;
 		}
 	}

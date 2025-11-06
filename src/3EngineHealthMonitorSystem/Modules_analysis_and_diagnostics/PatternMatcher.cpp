@@ -15,7 +15,10 @@ static bool g_bStopPatternMatcher = false;
 /////////////////////////////////////////////////////////////////////////////
 static DWORD WINAPI PatternMatcherThread(LPVOID lpParam)
 {
-    DEEP_SCAN_LOG("PatternMatcher: Фоновый поток 'Детектива' запущен.");
+    DEEP_SCAN_LOG(
+        "PatternMatcher: Фоновый поток 'Детектива' запущен.",
+        "PatternMatcher: Background 'Detective' thread started."
+    );
     while (!g_bStopPatternMatcher)
     {
         // --- ПЛАН РЕАЛИЗАЦИИ АНАЛИЗА ---
@@ -36,7 +39,10 @@ static DWORD WINAPI PatternMatcherThread(LPVOID lpParam)
         // Пауза, чтобы не нагружать процессор. Детектив "думает" раз в 5 секунд.
         Sleep(5000); 
     }
-    DEEP_SCAN_LOG("PatternMatcher: Фоновый поток 'Детектива' завершает работу.");
+    DEEP_SCAN_LOG(
+        "PatternMatcher: Фоновый поток 'Детектива' завершает работу.",
+        "PatternMatcher: Background 'Detective' thread shutting down."
+    );
     return 0;
 }
 /////////////////////////////////////////////////////////////////////////////
@@ -46,17 +52,26 @@ static DWORD WINAPI PatternMatcherThread(LPVOID lpParam)
 /////////////////////////////////////////////////////////////////////////////
 void InitPatternMatcher()
 {
-    DEEP_SCAN_LOG("Инициализация 'Детектива' (Pattern Matcher)...");
+    DEEP_SCAN_LOG(
+        "Инициализация 'Детектива' (Pattern Matcher)...",
+        "Initializing 'Detective' (Pattern Matcher)..."
+    );
     g_bStopPatternMatcher = false;
     // Создаём и запускаем фоновый поток для нашего "Детектива"
     g_hPatternMatcherThread = CreateThread(NULL, 0, PatternMatcherThread, NULL, 0, NULL);
     if (g_hPatternMatcherThread == NULL)
     {
-        DEEP_SCAN_LOG("ОШИБКА: Не удалось создать фоновый поток для 'Детектива'!");
+        DEEP_SCAN_LOG(
+            "ОШИБКА: Не удалось создать фоновый поток для 'Детектива'!",
+            "ERROR: Failed to create background thread for 'Detective'!"
+        );
     }
     else
     {
-        DEEP_SCAN_LOG("'Детектив' активирован и приступил к анализу.");
+        DEEP_SCAN_LOG(
+            "'Детектив' активирован и приступил к анализу.",
+            "'Detective' activated and started analysis."
+        );
     }
 }
 /////////////////////////////////////////////////////////////////////////////
@@ -66,7 +81,10 @@ void InitPatternMatcher()
 /////////////////////////////////////////////////////////////////////////////
 void ShutdownPatternMatcher()
 {
-    DEEP_SCAN_LOG("Отключение 'Детектива'...");
+    DEEP_SCAN_LOG(
+        "Отключение 'Детектива'...",
+        "Shutting down 'Detective'..."
+    );
     if (g_hPatternMatcherThread != NULL)
     {
         // Даём сигнал потоку на завершение
@@ -76,6 +94,9 @@ void ShutdownPatternMatcher()
         CloseHandle(g_hPatternMatcherThread);
         g_hPatternMatcherThread = NULL;
     }
-    DEEP_SCAN_LOG("'Детектив' отключен.");
+    DEEP_SCAN_LOG(
+        "'Детектив' отключен.",
+        "'Detective' shut down."
+    );
 }
 /////////////////////////////////////////////////////////////////////////////

@@ -24,10 +24,14 @@ static HRESULT Detour_CreateTexture(void* pDevice, UINT width, UINT height, ...)
     /    и количество mip-уровней.
     / 3. Если какая-либо часть заголовка неверна или не поддерживается, логируем ошибку с путем к файлу текстуры.
     /    Путь к файлу мы можем получить из логов Файлового Монитора, сопоставив временные метки.
-    DEEP_SCAN_LOG("Попытка создать текстуру размером %ux%u...", width, height);
+    DEEP_SCAN_LOG("Попытка создать текстуру размером %ux%u...", 
+                "Attempting to create texture size %ux%u...", 
+                width, height);
     HRESULT hr = pOriginal_CreateTexture(pDevice, width, height, ...);
     if(FAILED(hr)) {
-        DEEP_SCAN_LOG("  -> РЕЗУЛЬТАТ: НЕУДАЧА. Не удалось создать текстуру. Код ошибки: 0x%X", hr);
+        DEEP_SCAN_LOG("  -> РЕЗУЛЬТАТ: НЕУДАЧА. Не удалось создать текстуру. Код ошибки: 0x%X",
+                    "  -> RESULT: FAILED. Failed to create texture. Error code: 0x%X", 
+                    hr);
     }
     return hr;
 }
@@ -39,15 +43,24 @@ static HRESULT Detour_CreateTexture(void* pDevice, UINT width, UINT height, ...)
 /////////////////////////////////////////////////////////////////////////////
 void InitTextureMonitor()
 {
-    DEEP_SCAN_LOG("Инициализация Монитора Текстур...");
-    DEEP_SCAN_LOG("  -> ВНИМАНИЕ: Этот модуль находится в разработке.");
+    DEEP_SCAN_LOG(
+        "Инициализация Монитора Текстур...",
+        "Initializing Texture Monitor..."
+    );
+    DEEP_SCAN_LOG(
+        "  -> ВНИМАНИЕ: Этот модуль находится в разработке.",
+        "  -> WARNING: This module is under development."
+    );
     // --- ПЛАН РЕАЛИЗАЦИИ ---
     // 1. Перехватить Direct3DDevice8::CreateTexture. Это сложнее, так как это виртуальная функция.
     //    Это потребует перехвата игрового объекта устройства Direct3D, который мы получаем от нашего Графического Монитора.
     // 2. Реализовать логику валидации заголовка DDS.
     // 3. Разработать проверки для цепочек mip-уровней и целостности палитр.
     // 4. Реализовать специфические проверки для кубических карт окружения и анимированных последовательностей.
-    DEEP_SCAN_LOG("Монитор Текстур: инициализация завершена (заглушка).");
+    DEEP_SCAN_LOG(
+        "Монитор Текстур: инициализация завершена (заглушка).",
+        "Texture Monitor: initialization completed (stub)."
+    );
 }
 /////////////////////////////////////////////////////////////////////////////
 // ShutdownTextureMonitor
@@ -56,8 +69,14 @@ void InitTextureMonitor()
 /////////////////////////////////////////////////////////////////////////////
 void ShutdownTextureMonitor()
 {
-    DEEP_SCAN_LOG("Отключение Монитора Текстур...");
+    DEEP_SCAN_LOG(
+        "Отключение Монитора Текстур...",
+        "Shutting down Texture Monitor..."
+    );
     // Здесь будет код для снятия хуков.
-    DEEP_SCAN_LOG("Монитор Текстур отключен (заглушка).");
+    DEEP_SCAN_LOG(
+        "Монитор Текстур отключен (заглушка).",
+        "Texture Monitor shut down (stub)."
+    );
 }
 /////////////////////////////////////////////////////////////////////////////

@@ -16,16 +16,28 @@ std::vector<std::string> ParseEspFile(const std::string& modName)
     std::ifstream modFile(filePath, std::ios::binary);
     if (!modFile.is_open())
     {
-        DEEP_SCAN_LOG("EspParser: ОШИБКА: Не удалось открыть файл мода: %s", filePath.c_str());
+        DEEP_SCAN_LOG(
+            "EspParser: ОШИБКА: Не удалось открыть файл мода: %s",
+            "EspParser: ERROR: Failed to open mod file: %s",
+            filePath.c_str()
+        );
         return foundObjectIds; // Возвращаем пустой список
     }
-    DEEP_SCAN_LOG("EspParser: --- Начало анализа мода: %s ---", modName.c_str());
+    DEEP_SCAN_LOG(
+        "EspParser: --- Начало анализа мода: %s ---",
+        "EspParser: --- Starting mod analysis: %s ---",
+        modName.c_str()
+    );
     // Читаем заголовок TES3 для валидации
     TES3Header tes3;
     modFile.read(reinterpret_cast<char*>(&tes3), sizeof(TES3Header));
     if (modFile.gcount() != sizeof(TES3Header) || std::string(tes3.header.type, 4) != "TES3")
     {
-        DEEP_SCAN_LOG("EspParser: ОШИБКА: Неверный формат файла: %s", modName.c_str());
+        DEEP_SCAN_LOG(
+            "EspParser: ОШИБКА: Неверный формат файла: %s",
+            "EspParser: ERROR: Invalid file format: %s",
+            modName.c_str()
+        );
         return foundObjectIds;
     }
     // --- ГЛАВНЫЙ ЦИКЛ: Читаем все записи в файле ---
@@ -53,14 +65,22 @@ std::vector<std::string> ParseEspFile(const std::string& modName)
                     break; // Нашли ID, дальше эту запись не смотрим
                 }
                 if (subRecSize > recData.size()) {
-                    DEEP_SCAN_LOG("EspParser: ОШИБКА: Повреждённая подзапись в моде %s. Анализ объекта прерван.", modName.c_str());
+                    DEEP_SCAN_LOG(
+                        "EspParser: ОШИБКА: Повреждённая подзапись в моде %s. Анализ объекта прерван.",
+                        "EspParser: ERROR: Corrupted subrecord in mod %s. Object analysis aborted.",
+                        modName.c_str()
+                    );
                     break;
                 }
                 i += 8 + subRecSize; // Переходим к следующей подзаписи
             }
         }
     }
-    DEEP_SCAN_LOG("EspParser: --- Анализ мода %s завершён. Найдено %zu объектов. ---", modName.c_str(), foundObjectIds.size());
+    DEEP_SCAN_LOG(
+        "EspParser: --- Анализ мода %s завершён. Найдено %zu объектов. ---",
+        "EspParser: --- Mod analysis %s completed. Found %zu objects. ---",
+        modName.c_str(), foundObjectIds.size()
+    );
     return foundObjectIds;
 }
 /////////////////////////////////////////////////////////////////////////////

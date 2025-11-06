@@ -25,7 +25,11 @@ static HANDLE WINAPI Detour_CreateFileA(
 {
     // --- Шаг А: Логируем сам факт запроса ---
     // Мы записываем, какой файл игра пытается открыть, ещё до того, как операция произошла.
-    DEEP_SCAN_LOG("Перехвачен вызов CreateFileA. Файл: \"%s\"", lpFileName);
+    DEEP_SCAN_LOG(
+        "Перехвачен вызов CreateFileA. Файл: \"%s\"",
+        "CreateFileA call intercepted. File: \"%s\"",
+        lpFileName
+    );
     // --- Шаг Б: Вызываем ОРИГИНАЛЬНУЮ функцию ---
     // Мы передаём все параметры "настоящему секретарю" Windows, чтобы он выполнил реальную работу.
     HANDLE hFile = pOriginal_CreateFileA(
@@ -43,13 +47,21 @@ static HANDLE WINAPI Detour_CreateFileA(
         FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
                     NULL, errorCode, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
                     errorMsg, sizeof(errorMsg), NULL);
-        DEEP_SCAN_LOG("  -> РЕЗУЛЬТАТ: НЕУДАЧА. Код ошибки: %lu - %s", errorCode, errorMsg);
+        DEEP_SCAN_LOG(
+            "  -> РЕЗУЛЬТАТ: НЕУДАЧА. Код ошибки: %lu - %s",
+            "  -> RESULT: FAILED. Error code: %lu - %s",
+            errorCode, errorMsg
+        );
     }
     else
     {
         // Если всё прошло успешно, мы можем (опционально) это залогировать.
         // Для чистоты лога можно закомментировать эту строку, чтобы видеть только ошибки.
-        DEEP_SCAN_LOG("  -> РЕЗУЛЬТАТ: УСПЕХ. Хэндл файла: 0x%p", hFile);
+        DEEP_SCAN_LOG(
+            "  -> РЕЗУЛЬТАТ: УСПЕХ. Хэндл файла: 0x%p",
+            "  -> RESULT: SUCCESS. File handle: 0x%p",
+            hFile
+        );
     }
     // --- Шаг Г: Возвращаем результат обратно в игру ---
     // Игра получает тот же самый результат, который она получила бы без нашего вмешательства.
@@ -63,23 +75,35 @@ static HANDLE WINAPI Detour_CreateFileA(
 /////////////////////////////////////////////////////////////////////////////
 void InitFileSystemMonitor()
 {
-    DEEP_SCAN_LOG("Инициализация Файлового Монитора...");
+    DEEP_SCAN_LOG(
+        "Инициализация Файлового Монитора...",
+        "Initializing File System Monitor..."
+    );
     // Создаём хук:
     // 1. Цель: Функция CreateFileA из библиотеки kernel32.dll.
     // 2. Замена: Наша функция Detour_CreateFileA.
     // 3. Память: Сохраняем указатель на оригинальную функцию в pOriginal_CreateFileA.
     if (MH_CreateHook(&CreateFileA, &Detour_CreateFileA, reinterpret_cast<LPVOID*>(&pOriginal_CreateFileA)) != MH_OK)
     {
-        DEEP_SCAN_LOG("ОШИБКА: Не удалось создать хук для CreateFileA!");
+        DEEP_SCAN_LOG(
+            "ОШИБКА: Не удалось создать хук для CreateFileA!",
+            "ERROR: Failed to create hook for CreateFileA!"
+        );
         return;
     }
     // Включаем хук. С этого момента все вызовы CreateFileA будут перенаправляться к нам.
     if (MH_EnableHook(&CreateFileA) != MH_OK)
     {
-        DEEP_SCAN_LOG("ОШИБКА: Не удалось включить хук для CreateFileA!");
+        DEEP_SCAN_LOG(
+            "ОШИБКА: Не удалось включить хук для CreateFileA!",
+            "ERROR: Failed to enable hook for CreateFileA!"
+        );
         return;
     }
-    DEEP_SCAN_LOG("Файловый Монитор активирован. Хук на CreateFileA установлен.");
+    DEEP_SCAN_LOG(
+        "Файловый Монитор активирован. Хук на CreateFileA установлен.",
+        "File System Monitor activated. Hook on CreateFileA established."
+    );
 }
 /////////////////////////////////////////////////////////////////////////////
 // ShutdownFileSystemMonitor
@@ -88,10 +112,16 @@ void InitFileSystemMonitor()
 /////////////////////////////////////////////////////////////////////////////
 void ShutdownFileSystemMonitor()
 {
-    DEEP_SCAN_LOG("Отключение Файлового Монитора...");
+    DEEP_SCAN_LOG(
+        "Отключение Файлового Монитора...",
+        "Shutting down File System Monitor..."
+    );
     // Отключаем и удаляем хук, возвращая всё в исходное состояние.
     MH_DisableHook(&CreateFileA);
     MH_RemoveHook(&CreateFileA);
-    DEEP_SCAN_LOG("Файловый Монитор отключен.");
+    DEEP_SCAN_LOG(
+        "Файловый Монитор отключен.",
+        "File System Monitor shut down."
+    );
 }
 /////////////////////////////////////////////////////////////////////////////

@@ -25,7 +25,8 @@ static BOOL LoadMarkFile( const char *fname )
 		pos = line.find( '\t' );
 		if ( pos == string::npos )
 		{
-			WarningPrn( "Отсутсвует символ табуляции в строке %5d файла '%s'", i, fname );
+			WarningPrn( "Отсутствует символ табуляции в строке %5d файла '%s'", 
+                    "Missing tab character in line %5d of file '%s'", i, fname );
 			Problems = TRUE;
 			continue;
 		};
@@ -33,7 +34,8 @@ static BOOL LoadMarkFile( const char *fname )
 		rus_str = line.substr( pos + 1, line.size(  ) - pos - 1 );
 		if ( rus_str.find( '\t' ) != string::npos )
 		{
-			WarningPrn( "Два символа табуляции в строке %5d файла '%s'", i, fname );
+			WarningPrn( "Два символа табуляции в строке %5d файла '%s'", 
+                    "Two tab characters in line %5d of file '%s'", i, fname );
 			Problems = TRUE;
 		};
 		map < string, string >::iterator cur = marktopic.find( eng_str );
@@ -43,7 +45,8 @@ static BOOL LoadMarkFile( const char *fname )
 			{
 				Problems = TRUE;
 				WarningPrn( "MarkTopicdata '%s'->'%s' имеет разные переводы '%s'. Выброшено",
-					    eng_str.c_str(  ), rus_str.c_str(  ), ( ( *cur ).second ).c_str(  ) );
+                        "MarkTopicdata '%s'->'%s' has different translations '%s'. Discarded",
+                           eng_str.c_str(  ), rus_str.c_str(  ), ( ( *cur ).second ).c_str(  ) );
 			}
 		} else
 			marktopic[eng_str] = rus_str;
@@ -51,8 +54,11 @@ static BOOL LoadMarkFile( const char *fname )
 	if ( Problems )
 	{
 		char    tmp[100];
-		sprintf( tmp, "Ошибки в файле '%s'.\nПодробности в файле NewWarnings.txt", fname );
-		MessageBox( NULL, tmp, "Ошибка", MB_OK | MB_ICONERROR );
+		const char* message = CONSOLE_TEXT("Ошибки в файле '%s'.\nПодробности в файле NewWarnings.txt", 
+                                        "Errors in file '%s'.\nDetails in NewWarnings.txt file");
+		const char* title = CONSOLE_TEXT("Ошибка", "Error");
+		sprintf( tmp, message, fname );
+		MessageBox( NULL, tmp, title, MB_OK | MB_ICONERROR );
 	};
 	return TRUE;
 }
@@ -82,7 +88,8 @@ BOOL LoadMarkTopicData(  )
 		}
 		if ( !LoadMarkFile( fname.c_str(  ) ) && is_plugin == 0 )
 		{
-			WarningPrn( "Невозможно загрузить файл marktopic '%s'", fname.c_str(  ) );
+			WarningPrn( "Невозможно загрузить файл marktopic '%s'", 
+                    "Cannot load marktopic file '%s'", fname.c_str(  ) );
 		}
 	}
 	return TRUE;
