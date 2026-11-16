@@ -27,8 +27,8 @@
 #include "Headers_2HelperFunctions/MemorySafeOps.h"
 #include "Headers_2HelperFunctions/CodeVerifier.h"
 
-// Снятие проверки диска в Morrowind 1.2.0722 (ваниль 1С).
-// В _WinMain@16 (0x416B30) ДВА каскада проверок:
+// Снятие проверки диска и фильмов с CD в Morrowind 1.2.0722 (ваниль 1С).
+// A) В _WinMain@16 (0x416B30) ДВА каскада проверок:
 //  1) скан приводов: если диск с AutoRunMorrowind.exe не найден (или приводов
 //     нет вообще), игра показывает "Unable to find a CD-ROM/DVD drive..." и выходит;
 //  2) проверка флага byte_7B6D4C: MessageBox "Morrowind CD Not Found" + повторный скан.
@@ -36,15 +36,28 @@
 //  - 0x416B8B: jz loc_416BEA -> NOP (пустой список приводов не ведёт к ошибке);
 //  - 0x416BE2: mov al,[esp+13h] -> mov al,1 (флаг "диск найден" = истина);
 //  - 0x416C5B: mov al,byte_7B6D4C -> mov al,1 (вторая проверка пройдена).
-// Игра стартует без диска (образа). Байты сверяются перед записью.
+// B) Видеоплеер sub_424500 ищет .bik ТОЛЬКО на CD ("%c:\Video\%s") и при
+//    неудаче зовёт sub_4720A0 (MessageBox + ExitProcess). Фильмы в ванильной
+//    установке 1С на диске отсутствуют, поэтому провал BinkOpen должен молча
+//    пропускать ролик, а не убивать игру:
+//  - 0x424578: call sub_4720A0 -> NOP (путь состояния 1: после него код сам
+//    пишет [esi+4Ch]=1 и выходит - ролик просто не запускается);
+//  - 0x424581: [esi+4Ch]=1 -> [esi+4Ch]=5 (состояние "готово", чтобы плеер
+//    не зациклился на повторной загрузке того же фильма);
+//  - 0x4246F9: call sub_4720A0 -> NOP (путь состояний 2/3: ролик не ставится
+//    в очередь, плеер продолжает с уже играющим).
+// Байты сверяются перед записью.
 static void NoCDPatchVanilla()
 {
 	struct { DWORD addr; const BYTE* from; int flen; const BYTE* to; } p[] = {
-		{ 0x00416B8B, (BYTE*)"\x74\x5D", 2, (BYTE*)"\x90\x90" },                 // jz -> nop
-		{ 0x00416BE2, (BYTE*)"\x8A\x44\x24\x13", 4, (BYTE*)"\xB0\x01\x90\x90" }, // mov al,1
+		{ 0x00416B8B, (BYTE*)"\x74\x5D", 2, (BYTE*)"\x90\x90" },                    // jz -> nop
+		{ 0x00416BE2, (BYTE*)"\x8A\x44\x24\x13", 4, (BYTE*)"\xB0\x01\x90\x90" },    // mov al,1
 		{ 0x00416C5B, (BYTE*)"\xA0\x4C\x6D\x7B\x00", 5, (BYTE*)"\xB0\x01\x90\x90\x90" },
+		{ 0x00424578, (BYTE*)"\xE8\x23\xDB\x04\x00", 5, (BYTE*)"\x90\x90\x90\x90\x90" }, // call sub_4720A0 -> nop
+		{ 0x00424581, (BYTE*)"\xC7\x46\x4C\x01\x00\x00\x00", 7, (BYTE*)"\xC7\x46\x4C\x05\x00\x00\x00" }, // state 1 -> 5
+		{ 0x004246F9, (BYTE*)"\xE8\xA2\xD9\x04\x00", 5, (BYTE*)"\x90\x90\x90\x90\x90" }, // call sub_4720A0 -> nop
 	};
-	for (int i = 0; i < 3; i++)
+	for (int i = 0; i < 6; i++)
 	{
 		if (VerifyBytes(p[i].addr, p[i].from, p[i].flen))
 			newmemcpy(p[i].addr, (DWORD)p[i].to, p[i].flen);
