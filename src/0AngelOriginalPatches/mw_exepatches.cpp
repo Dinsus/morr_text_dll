@@ -97,6 +97,37 @@ static void NoCDPatchTribunal()
 	}
 }
 
+static void NoCDPatchBloodmoon()
+{
+	// Снятие проверки диска в Morrowind 1.6.1820 (1С, GOTY-exe; тот же exe у M+B и M+T+B).
+	// В _WinMain (функция с FindWindowA "Morrowind", 0x416B80) ДВА каскада:
+	//  1) скан приводов: если диск с AutoRunMorrowind.exe не найден, игра показывает
+	//     "Unable to find a CD-ROM/DVD drive..." и выходит (var_59 на [esp+13h]);
+	//  2) проверка byte_7C6D8C (буква CD): MessageBox "Insert the Morrowind CD." Retry/Cancel.
+	// Узлы (байты сверяются перед записью):
+	//  - 0x416E6B: jz loc_416ECA -> NOP (пустой список приводов не ведёт к ошибке);
+	//  - 0x416EC2: mov al,[esp+13h] -> mov al,1 (флаг "диск найден" = истина);
+	//  - 0x416F3B: mov al,byte_7C6D8C -> mov al,1 (каскад "Insert the Morrowind CD." пройден).
+	// Дополнительно: видеоплеер sub_424CD0 при отсутствии ролика ставит [esi+4Ch]=1
+	// (состояние "загрузка") и будет переспрашивать тот же ролик каждый кадр; меняем
+	// состояние на 5 ("готово"), чтобы отсутствующий ролик молча пропускался:
+	//  - 0x424D75: mov [esi+4Ch],1 -> mov [esi+4Ch],5.
+	// Фильмы в установке есть (Data Files\Video), поэтому локальный путь плеера работает.
+	struct { DWORD addr; const BYTE* from; int flen; const BYTE* to; } p[] = {
+		{ 0x00416E6B, (BYTE*)"\x74\x5D", 2, (BYTE*)"\x90\x90" },                    // jz -> nop
+		{ 0x00416EC2, (BYTE*)"\x8A\x44\x24\x13", 4, (BYTE*)"\xB0\x01\x90\x90" },    // mov al,1
+		{ 0x00416F3B, (BYTE*)"\xA0\x8C\x6D\x7C\x00", 5, (BYTE*)"\xB0\x01\x90\x90\x90" },
+		{ 0x00424D75, (BYTE*)"\xC7\x46\x4C\x01\x00\x00\x00", 7, (BYTE*)"\xC7\x46\x4C\x05\x00\x00\x00" }, // state 1 -> 5
+	};
+	for (int i = 0; i < 4; i++)
+	{
+		if (VerifyBytes(p[i].addr, p[i].from, p[i].flen))
+			newmemcpy(p[i].addr, (DWORD)p[i].to, p[i].flen);
+		else
+			ANGEL_LOG("NoCDPatchBloodmoon: байты по 0x%08X не совпали - узел пропущен.", p[i].addr);
+	}
+}
+
 void NoCDPatch()
 {
 	if( mw_version == MW_MORROWIND )
@@ -110,24 +141,12 @@ void NoCDPatch()
 		return;
 	}
 	if( mw_version == MW_BLOODMOON )
-        {
-                FillBytes( 0x00416EC0, 0x74 );
-                FillBytes( 0x00416EC8, 0x74 );
-                FillBytes( 0x00416F43, 0x84 );
-                FillBytes( 0x00424D39, 0xB0 );
-                FillBytes( 0x00424D3A, 0x2E );
-                FillBytes( 0x00424D3B, 0x90 );
-                FillBytes( 0x00424D3C, 0x90 );
-                FillBytes( 0x00424D3D, 0x90 );
-                FillBytes( 0x00424EE0, 0xB0 );
-                FillBytes( 0x00424EE1, 0x2E );
-                FillBytes( 0x00424EE2, 0x90 );
-                FillBytes( 0x00424EE3, 0x90 );
-                FillBytes( 0x00424EE4, 0x90 );
-                FillBytes( 0x0077797A, 0x5C );
-                FillBytes( 0x007779AE, 0x5C );
-        }
+	{
+		NoCDPatchBloodmoon();
+		return;
+	}
 }
+
 
 static void FixLoadBsaBM()
 {
@@ -200,7 +219,7 @@ static void FixLoadBsaTribunal()
 void FixLoadBsa()
 {
         if( mw_version == MW_BLOODMOON)
-                FixLoadBsaBM();
+                ANGEL_LOG("FixLoadBsaBM: пропущен для 1С-сборки 1.6.1820 (адреса 0x47AA37.. рассчитаны на английский exe, 1С-эталон BSA не патчил).");
         if( mw_version == MW_TRIBUNAL)
                 ANGEL_LOG("FixLoadBsaTribunal: пропущен для 1.3.1029 (адреса 0x4785F7.. рассчитаны на другую сборку, 1С-эталон BSA не патчил).");
 }
