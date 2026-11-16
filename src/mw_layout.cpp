@@ -191,6 +191,10 @@ static DWORD CalcExeCRC()
 // Таблица снята с оригинального (непатченного) Morrowind.exe 1.6.1820.
 // unarmored_fix_addr в таблице отсутствует сознательно: Morrowind Code
 // Patch штатно правит этот участок — это норма, а не поломка.
+//
+// Для Tribunal отдельных байтовых сигнатур в этой сборке нет (нет
+// эталонного exe). Вместо них используется CRC секции .text (это хэш
+// байтов, то есть тоже байтовая проверка) плюс проверка адресов.
 //////////////////////////////////////////////////////////////////////////
 static const BYTE SIG_HOOK_ADDR_DICTSTR[] = { 0x83, 0xC9, 0xFF, 0x33, 0xC0, 0x8B, 0xFB };
 static const BYTE SIG_HOOK_ADDR_TRAVEL_PRINTF[] = { 0xFF, 0x15, 0x74, 0x62, 0x74, 0x00 };
@@ -249,7 +253,128 @@ static const CodeSignature BLOODMOON_SIGNATURES[] = {
 static const int BLOODMOON_SIGNATURE_COUNT = ( int )( sizeof( BLOODMOON_SIGNATURES ) / sizeof( BLOODMOON_SIGNATURES[0] ) );
 
 //////////////////////////////////////////////////////////////////////////
-// Проверка валидности раскладки: указатели + реальные байты Morrowind.exe
+// Структурная проверка адресов
+// ---------------------------------------------------------------------
+// Даже там, где нет байтовых сигнатур (Tribunal), мы можем проверить,
+// что все адреса действительно лежат внутри образа Morrowind.exe,
+// а кодовые адреса — на исполняемых страницах. Это ловит несовпадение
+// версий exe ещё до первой записи в память.
+//////////////////////////////////////////////////////////////////////////
+static BOOL ValidateCodeAddresses()
+{
+	struct LayoutAddress
+	{
+		const char*	name;
+		DWORD		address;
+		BOOL		executable;
+	};
+
+	const LayoutAddress addresses[] = {
+		{ "hook_addr_console",				hook_addr_console,				TRUE  },
+		{ "con_hook_error_exit",			con_hook_error_exit,			TRUE  },
+		{ "con_hook_normal_exit",			con_hook_normal_exit,			TRUE  },
+		{ "game_con_printf",				(DWORD)game_con_printf,			TRUE  },
+		{ "game_popup_print",				(DWORD)game_popup_print,		TRUE  },
+		{ "hook_addr_dictstr",				hook_addr_dictstr,				TRUE  },
+		{ "hook_addr_travel_printf",		hook_addr_travel_printf,		TRUE  },
+		{ "hook_addr_alphavit_prn1",		hook_addr_alphavit_prn1,		TRUE  },
+		{ "hook_addr_alphavit_prn2",		hook_addr_alphavit_prn2,		TRUE  },
+		{ "hook_addr_alphavit_cmp",			hook_addr_alphavit_cmp,			TRUE  },
+		{ "hook_addr_checktopic",			hook_addr_checktopic,			TRUE  },
+		{ "hook_addr_mark_topic",			hook_addr_mark_topic,			TRUE  },
+		{ "addr_char_convert_tbl1",			addr_char_convert_tbl1,			FALSE },
+		{ "addr_char_convert_tbl2",			addr_char_convert_tbl2,			FALSE },
+		{ "addr_page_break_str",			addr_page_break_str,			FALSE },
+		{ "hook_addr_QuestsParse",			hook_addr_QuestsParse,			TRUE  },
+		{ "addr_journal_parse",				addr_journal_parse,				TRUE  },
+		{ "hook_addr_EnterChar",			hook_addr_EnterChar,			TRUE  },
+		{ "hook_addr_EnterCharMultiString",	hook_addr_EnterCharMultiString,	TRUE  },
+		{ "hook_addr_GetKeyData",			hook_addr_GetKeyData,			TRUE  },
+		{ "unarmored_fix_addr",				unarmored_fix_addr,				TRUE  },
+		{ "hook_addr_enter_menu",			hook_addr_enter_menu,			TRUE  },
+		{ "hook_addr_leave_menu",			hook_addr_leave_menu,			TRUE  },
+		{ "addr_update_ac",					addr_update_ac,					TRUE  },
+		{ "hook_addr_item_info",			hook_addr_item_info,			TRUE  },
+		{ "addr_item_info_normal_exit",		addr_item_info_normal_exit,		TRUE  },
+		{ "addr_item_info_my_exit",			addr_item_info_my_exit,			TRUE  },
+		{ "hook_addr_gameframe",			hook_addr_gameframe,			TRUE  },
+	};
+
+	const int count = ( int )( sizeof( addresses ) / sizeof( addresses[0] ) );
+	for ( int i = 0; i < count; i++ )
+	{
+		if ( !addresses[i].address )
+		{
+			ReportFatalError( "Адрес '%s' не задан (0). Раскладка Morrowind.exe неполная.\n"
+				"Проверьте [General] Version в Angel.ini.", addresses[i].name );
+			return FALSE;
+		}
+		if ( !IsAddressInsideMainImage( addresses[i].address ) )
+		{
+			ReportFatalError( "Адрес '%s' = 0x%08X не принадлежит образу Morrowind.exe.\n"
+				"Похоже, в Angel.ini указана версия от другого exe (Version).",
+				addresses[i].name, addresses[i].address );
+			return FALSE;
+		}
+		if ( addresses[i].executable && !IsAddressExecutable( addresses[i].address ) )
+		{
+			ReportFatalError( "Адрес '%s' = 0x%08X не является исполняемой памятью.\n"
+				"Похоже, в Angel.ini указана версия от другого exe (Version).",
+				addresses[i].name, addresses[i].address );
+			return FALSE;
+		}
+	}
+	return TRUE;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Сверка CRC секции .text с объявленной версией
+// ---------------------------------------------------------------------
+// Для Tribunal байтовых сигнатур нет, поэтому CRC — основная проверка:
+// он считается по всем байтам секции .text и совпадает только с точной
+// копией нужного exe. Если CRC неизвестен, продолжать нельзя.
+//////////////////////////////////////////////////////////////////////////
+static BOOL CheckCrcMatchesDeclaredVersion( DWORD crc )
+{
+	if ( mw_version == MW_TRIBUNAL )
+	{
+		if ( crc == TRIBUNAL_CRC )
+		{
+			ANGEL_LOG( "LAYOUT: CRC 0x%08X подтверждает раскладку Tribunal.", crc );
+			return TRUE;
+		}
+		if ( crc == BLOODMOON_CRC )
+		{
+			ReportFatalError( "CRC Morrowind.exe соответствует Bloodmoon, а в Angel.ini указано Version=MT.\n"
+				"Исправьте на Version=MTB." );
+			return FALSE;
+		}
+		ReportFatalError( "Не удалось подтвердить раскладку Tribunal: CRC секции .text = 0x%08X\n"
+			"не совпал с ожидаемым 0x%08X.\n"
+			"В этой сборке text.dll байтовые сигнатуры Tribunal недоступны, поэтому без совпадения CRC\n"
+			"продолжать нельзя. Если у вас Bloodmoon — поставьте Version=MTB.",
+			crc, (DWORD)TRIBUNAL_CRC );
+		return FALSE;
+	}
+
+	if ( mw_version == MW_BLOODMOON )
+	{
+		if ( crc == TRIBUNAL_CRC )
+		{
+			ReportFatalError( "CRC Morrowind.exe соответствует Tribunal, а в Angel.ini указано Version=MB/MTB.\n"
+				"Исправьте на Version=MT." );
+			return FALSE;
+		}
+		// CRC Bloodmoon или неизвестен (патченный exe) — байтовые сигнатуры
+		// проверяются ниже, в ValidateLayout().
+		return TRUE;
+	}
+
+	return TRUE;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Проверка валидности раскладки: указатели + адреса + реальные байты exe
 // ---------------------------------------------------------------------
 // Раньше эта функция проверяла только "указатели не NULL", а при
 // неизвестном CRC молча включалась Bloodmoon-раскладка. Теперь любое
@@ -279,6 +404,9 @@ static BOOL ValidateLayout()
 		return FALSE;
 	}
 
+	if ( !ValidateCodeAddresses() )
+		return FALSE;
+
 	if ( mw_version == MW_BLOODMOON )
 	{
 		int mismatches = 0;
@@ -301,9 +429,8 @@ static BOOL ValidateLayout()
 
 	if ( mw_version == MW_TRIBUNAL )
 	{
-		// Сигнатур Tribunal у нас нет, но типичную ошибку "MT на Bloodmoon-exe"
-		// поймать можно: если почти все Bloodmoon-сигнатуры совпали, значит
-		// перед нами Bloodmoon, а Version указан неверно.
+		// CRC уже подтверждён в CheckCrcMatchesDeclaredVersion(). Дополнительно
+		// ловим грубую ошибку "MT на Bloodmoon-exe" по совпадению сигнатур.
 		int matched = CountMatchedSignatures( BLOODMOON_SIGNATURES, BLOODMOON_SIGNATURE_COUNT );
 		if ( matched >= ( BLOODMOON_SIGNATURE_COUNT * 8 ) / 10 )
 		{
@@ -395,6 +522,12 @@ BOOL DetectVersion()
 		}
 
 		ANGEL_LOG( "LAYOUT: из Angel.ini выбран Version=%s.", configVersion );
+
+		// CRC считаем один раз: он нужен и для лога, и для проверки Tribunal.
+		exe_crc = CalcExeCRC();
+		if ( !CheckCrcMatchesDeclaredVersion( exe_crc ) )
+			return FALSE;
+
 		if ( !ValidateLayout() )
 			return FALSE;
 
