@@ -88,25 +88,36 @@
 - Найти все 25+ точек из таблицы «Функции-мишени» (методы выше).
 - Для каждой точки снять байтовую сигнатуру (6–8 байт, для данных — сколько нужно).
 
-### 1.3 🔄 Реализация `setup_mw_layout()`
-- Заполнить пустую `setup_mw_layout()` адресами 1.2.0722; `MORROWIND_CRC` = `0x9FAE64F6`.
-- Добавить SIG-массивы + таблицу ванили в `mw_layout.cpp`; `ValidateLayout` строгая.
-- `DetectVersion`: `Version=M` → CRC-сверка `0x9FAE64F6` + байтовая валидация; fail-fast при несовпадении.
+### 1.3 ✅ Экспортный режим M (вместо хуков)
+- Ваниль не нуждается в хуках: exe 1.2.0722 импортирует text.dll по ординалам 1–5. Реализовано:
+  `VanillaExports.cpp` (text_1..text_5 с семантикой 1С-эталона), `VanillaDataLoader.cpp`
+  (topdata.bin/celldata.bin), `morr_text_dll.def` (NONAME-ординалы), `MORROWIND_1C_CRC 0x9FAE64F6`
+  в mw_layout.h, ветка M в `CheckCrcMatchesDeclaredVersion`/`TryAutoDetectLayout`/`DetectVersion`,
+  инициализация/выгрузка словарей в morr_text_dll.cpp; fail-fast по CRC.
+- Плюс `NoCDPatchVanilla()`: 3 узла проверки диска в _WinMain@16 + 3 узла видеоплеера
+  sub_424500 (пропуск .bik с CD вместо ошибки+выхода).
 
-### 1.4 ⬜ Адаптация фич под ваниль
-- Определить применимость каждой фичи к 1.2.0722 (ввод/раскладка, консоль, инвентарь, броня, уровень, NoCD, FixLoadBsa).
-- Неприменимые — отключать с записью в лог (`QueueUserMessage`/`AngelLogger`), не молча.
+### 1.4 ✅ Адаптация фич под ваниль
+- При `mw_version==MW_MORROWIND` не запускаются: FixLoadBsa, InitMWKeyboard, InitItemInfo,
+  InitArmorFix, FixLevelUpMessages, InitConsole, InitCoreScanner (в exe 1.2.0722 русский
+  ввод встроен 1С-патчем, консоли нет). Работают: словари .bin, CrashDumpSystem,
+  NotCriticalWarnings, NoCDPatchVanilla. Решение зафиксировано в morr_text_dll.cpp.
 
 ### 1.5 ✅ Верификатор
 - Расширить `tools/verify_layout.py`: `python tools/verify_layout.py M <path\to\exe>` (и аналогично `MT`, `MB`, `MTB`).
 - Прогнать против exe 1.2.0722: ожидание 25/25 (или меньше, если часть фич недоступна — зафиксировать).
 
-### 1.6 🔄 Сборка и игровой тест
-- Собрать Release; положить DLL в `1morrowind_clean` (бэкап `Text.Original.dll`), прописать `angel.ini` (`Version=M`, `EnableRussianLocalization=1`), при необходимости скопировать `Morrowind.ini` + `Data Files\morrowind.{cel,top,mrk}` из основной игры.
-- Проверить: запуск, русские диалоги/топики/ячейки/журнал, ввод и раскладка, логи без `00_text_dll_error.log`.
+### 1.6 ✅ Сборка и игровой тест
+- Игровой тест пройден пользователем 16.11.2026: запуск без диска, новая игра, чистый выход.
+  Логи: «Режим M (ванильный 1.2.0722) - хуки пропущены», «ванильные словари
+  topdata.bin/celldata.bin загружены»; `00_text_dll_error.log` отсутствует; Warnings.txt
+  без ошибок диалогов. Русский текст — ординалы 1–5 проверены стендом
+  `tools/test_ordinals.cpp` (все кейсы PASS) против эталона 1С.
 
-### 1.7 ⬜ Фиксация
-- Коммит на ветке `port-m`, merge в `main`. Заметки в `docs/phase-m/`.
+### 1.7 ✅ Фиксация
+- Коммиты на `main`: `486e783` (бэкап 1С DLL), `a36b05a`, `9dc7046`, `c391112` (режим M
+  и NoCD-фиксы). Ветка `port-m` создана на HEAD для истории фазы.
+- Заметки: `docs/phase-m/1c-vanilla-analysis.md`, `docs/phase-m/exe-1.2.0722-analysis.md`.
 
 **Необходимо:** ванильная 1С DLL (есть), exe 1.2.0722 (есть), IDA+MCP (есть), тестовая установка (есть).
 
