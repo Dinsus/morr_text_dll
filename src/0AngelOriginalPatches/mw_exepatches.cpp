@@ -112,12 +112,16 @@ static void NoCDPatchBloodmoon()
 	// (состояние "загрузка") и будет переспрашивать тот же ролик каждый кадр; меняем
 	// состояние на 5 ("готово"), чтобы отсутствующий ролик молча пропускался:
 	//  - 0x424D75: mov [esi+4Ch],1 -> mov [esi+4Ch],5.
+	// Вызовы sub_477400 (движковый диалог "Could not find the movie file %s.\nContinue running executable?") в обеих
+	// ветках плеера глушим NOP'ом: отсутствующий ролик пропускается молча, без окна предупреждения.
 	// Фильмы в установке есть (Data Files\Video), поэтому локальный путь плеера работает.
 	struct { DWORD addr; const BYTE* from; int flen; const BYTE* to; } p[] = {
 		{ 0x00416E6B, (BYTE*)"\x74\x5D", 2, (BYTE*)"\x90\x90" },                    // jz -> nop
 		{ 0x00416EC2, (BYTE*)"\x8A\x44\x24\x13", 4, (BYTE*)"\xB0\x01\x90\x90" },    // mov al,1
 		{ 0x00416F3B, (BYTE*)"\xA0\x8C\x6D\x7C\x00", 5, (BYTE*)"\xB0\x01\x90\x90\x90" },
 		{ 0x00424D75, (BYTE*)"\xC7\x46\x4C\x01\x00\x00\x00", 7, (BYTE*)"\xC7\x46\x4C\x05\x00\x00\x00" }, // state 1 -> 5
+		{ 0x00424D6C, (BYTE*)"\xE8\x8F\x26\x05\x00", 5, (BYTE*)"\x90\x90\x90\x90\x90" }, // call sub_477400 (диалог) -> nop, ветка state 1
+		{ 0x00424F11, (BYTE*)"\xE8\xEA\x24\x05\x00", 5, (BYTE*)"\x90\x90\x90\x90\x90" }, // call sub_477400 -> nop, ветка state 2/3
 	};
 	for (int i = 0; i < 4; i++)
 	{
