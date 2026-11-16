@@ -28,18 +28,29 @@
 #include "Headers_2HelperFunctions/CodeVerifier.h"
 
 // Снятие проверки диска в Morrowind 1.2.0722 (ваниль 1С).
-// В _WinMain@16 (0x416B30) стоит: mov al, byte_7B6D4C ; test al,al ; jnz loc_416D61.
-// Если байт-флаг не установлен, игра показывает MessageBox "Morrowind CD Not Found"
-// и сканирует CD-ROM, пока не найдёт диск. Заменяем загрузку флага на "mov al,1":
-// проверка считается пройденной, игра стартует без диска (образа).
+// В _WinMain@16 (0x416B30) ДВА каскада проверок:
+//  1) скан приводов: если диск с AutoRunMorrowind.exe не найден (или приводов
+//     нет вообще), игра показывает "Unable to find a CD-ROM/DVD drive..." и выходит;
+//  2) проверка флага byte_7B6D4C: MessageBox "Morrowind CD Not Found" + повторный скан.
+// Каждый узел заменяем так, чтобы результат всегда считался успешным:
+//  - 0x416B8B: jz loc_416BEA -> NOP (пустой список приводов не ведёт к ошибке);
+//  - 0x416BE2: mov al,[esp+13h] -> mov al,1 (флаг "диск найден" = истина);
+//  - 0x416C5B: mov al,byte_7B6D4C -> mov al,1 (вторая проверка пройдена).
+// Игра стартует без диска (образа). Байты сверяются перед записью.
 static void NoCDPatchVanilla()
 {
-	static const BYTE vanilla_cd_check[] = { 0xA0, 0x4C, 0x6D, 0x7B, 0x00 }; // mov al, byte_7B6D4C
-	static const BYTE vanilla_cd_patch[] = { 0xB0, 0x01, 0x90, 0x90, 0x90 }; // mov al,1 ; nop x3
-	if (VerifyBytes(0x00416C5B, vanilla_cd_check, 5))
-		newmemcpy(0x00416C5B, (DWORD)&vanilla_cd_patch[0], 5);
-	else
-		ANGEL_LOG("NoCDPatchVanilla: байты по 0x00416C5B не совпали - патч диска пропущен.");
+	struct { DWORD addr; const BYTE* from; int flen; const BYTE* to; } p[] = {
+		{ 0x00416B8B, (BYTE*)"\x74\x5D", 2, (BYTE*)"\x90\x90" },                 // jz -> nop
+		{ 0x00416BE2, (BYTE*)"\x8A\x44\x24\x13", 4, (BYTE*)"\xB0\x01\x90\x90" }, // mov al,1
+		{ 0x00416C5B, (BYTE*)"\xA0\x4C\x6D\x7B\x00", 5, (BYTE*)"\xB0\x01\x90\x90\x90" },
+	};
+	for (int i = 0; i < 3; i++)
+	{
+		if (VerifyBytes(p[i].addr, p[i].from, p[i].flen))
+			newmemcpy(p[i].addr, (DWORD)p[i].to, p[i].flen);
+		else
+			ANGEL_LOG("NoCDPatchVanilla: байты по 0x%08X не совпали - узел пропущен.", p[i].addr);
+	}
 }
 
 void NoCDPatch()
