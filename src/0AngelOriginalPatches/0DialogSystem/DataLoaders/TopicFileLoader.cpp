@@ -53,9 +53,7 @@ static BOOL LoadTopFile( const char *fname )
 	};
 	if ( Problems )
 	{
-		char    tmp[100];
-		sprintf( tmp, "Ошибки в файле '%s'.\nПодробности в файле NewWarnings.txt", fname );
-		MessageBox( NULL, tmp, "Ошибка", MB_OK | MB_ICONERROR );
+		QueueUserMessage( "Ошибки в файле '%s'.\nПодробности в файле NewWarnings.txt", fname );
 	};
 	return TRUE;
 }
@@ -86,9 +84,7 @@ BOOL LoadTopicData( void )
 		if ( !LoadTopFile( fname.c_str(  ) ) && is_plugin == 0 )
 		{
 			WarningPrn( "Невозможно загрузить topdata '%s'", fname.c_str(  ) );
-			char    tmp[100];
-			sprintf( tmp, "Невозможно загрузить topdata '%s'", fname.c_str(  ) );
-			MessageBox( NULL, tmp, "Ошибка", MB_OK | MB_ICONERROR );
+			ReportFatalError( "Невозможно загрузить topdata-файл '%s'.\nПроверьте Morrowind.ini и целостность Data Files.", fname.c_str(  ) );
 			return FALSE;
 		}
 	}

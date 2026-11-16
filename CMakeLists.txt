@@ -112,6 +112,8 @@ set(SOURCE_DLL
     src/2HelperFunctions/SafeMemCopy.cpp
     src/2HelperFunctions/WordWriter.cpp
 	src/2HelperFunctions/ErrorUtils.cpp
+	src/2HelperFunctions/CodeVerifier.cpp
+	src/2HelperFunctions/FatalErrorReporter.cpp
 	
 	# --- 4. "Глубинный Сканер" (Система Мониторинга Здоровья) ---
     # 4a. Ядро Сканера

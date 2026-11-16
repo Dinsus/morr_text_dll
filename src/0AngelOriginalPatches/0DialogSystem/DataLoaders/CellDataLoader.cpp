@@ -52,9 +52,7 @@ static BOOL LoadCellFile( const char *fname )
 	}
 	if ( Problems )
 	{
-		char    tmp[100];
-		sprintf( tmp, "Ошибки в файле '%s'.\nПодробности в файле NewWarnings.txt", fname );
-		MessageBox( NULL, tmp, "Ошибка", MB_OK | MB_ICONERROR );
+		QueueUserMessage( "Ошибки в файле '%s'.\nПодробности в файле NewWarnings.txt", fname );
 	}
 	return TRUE;
 }
@@ -89,9 +87,7 @@ BOOL LoadCellData(  )
 		if ( !LoadCellFile( fname.c_str(  ) ) && is_plugin == 0 )
 		{
 			WarningPrn( "Cannot load celldata file '%s'", fname.c_str(  ) );
-			char    tmp[100];
-			sprintf( tmp, "Cannot load celldata file '%s'", fname.c_str(  ) );
-			MessageBox( NULL, tmp, "Ошибка", MB_OK | MB_ICONERROR );
+			ReportFatalError( "Невозможно загрузить celldata-файл '%s'.\nПроверьте Morrowind.ini и целостность Data Files.", fname.c_str(  ) );
 			return FALSE;
 		}
 	}

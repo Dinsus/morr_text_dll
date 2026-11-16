@@ -8,11 +8,19 @@
 // Безопасная запись DWORD (32-битного значения) в память
 /////////////////////////////////////////////////////////////////////////////
 VOID* PRIVATE PutDWord(DWORD lpDest, DWORD ch) {
-    DWORD oldDestProt = 0;
     if (!lpDest) return NULL;
-    VirtualProtect((void*)lpDest, 4, PAGE_EXECUTE_READWRITE, &oldDestProt);
+
+    DWORD oldDestProt = 0;
+    DWORD tmp = 0;
+
+    if (!VirtualProtect((void*)lpDest, 4, PAGE_EXECUTE_READWRITE, &oldDestProt)) {
+        ANGEL_LOG("PutDWord: не удалось снять защиту по адресу 0x%08X (%s)", lpDest, GetLastErrorString());
+        return NULL;
+    }
+
     *(DWORD*)(lpDest) = ch;
-    VirtualProtect((void*)lpDest, 4, oldDestProt, &oldDestProt);
+
+    VirtualProtect((void*)lpDest, 4, oldDestProt, &tmp);
     return (void*)lpDest;
 }
 /////////////////////////////////////////////////////////////////////////////

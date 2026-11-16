@@ -106,17 +106,37 @@ void __declspec(naked) ApplyAC_STUB()
 //////////////////////////////////////////////////////////////////////
 void InitArmorFix()
 {
-        int fix_unarmored = GetPrivateProfileInt("Rules","fix_unarmored_bug",0,".\\Angel.ini");
-	if(  fix_unarmored != 0 )
-	{
-/*			if( fix_unarmored == 2)
-/			{
-/			ReplaceCode(INST_CALL, unarmored_fix_addr , (DWORD)&ApplyAC_STUB , 6); 
-/			}
-/			else*/
-		FillBytes(unarmored_fix_addr,0x90,6);
-	}
-        Intercept(INST_CALL, hook_addr_enter_menu , (DWORD)&EnterMenu_STUB , 6); 
-        Intercept(INST_CALL, hook_addr_leave_menu , (DWORD)&LeaveMenu_STUB , 6); 
+    int fix_unarmored = GetPrivateProfileInt("Rules","fix_unarmored_bug",0,".\\Angel.ini");
+    if( fix_unarmored != 0 )
+    {
+        // Оригинальный код на этом месте: 0F 84 6B 02 00 00 (jz ...).
+        // Morrowind Code Patch штатно правит тот же участок (например, EB 04 CC...).
+        // Если байты не совпали — патч уже применён кем-то другим, не трогаем.
+        static const BYTE ORIGINAL_UNARMORED[] = { 0x0F, 0x84, 0x6B, 0x02, 0x00, 0x00 };
+        BYTE actual[6];
+        memset( actual, 0, sizeof( actual ) );
+        ReadProcessBytes( unarmored_fix_addr, actual, sizeof( actual ) );
+
+        if( VerifyBytes( unarmored_fix_addr, ORIGINAL_UNARMORED, sizeof( ORIGINAL_UNARMORED ) ) )
+        {
+            if( !FillBytes( unarmored_fix_addr, 0x90, 6 ) )
+                ANGEL_LOG( "ARMOR: не удалось отключить баг бездоспешного боя (FillBytes)." );
+            else
+                ANGEL_LOG( "ARMOR: баг бездоспешного боя отключён (NOP по 0x%08X).", unarmored_fix_addr );
+        }
+        else if( actual[0] == 0xEB || actual[0] == 0x90 || actual[0] == 0xCC )
+        {
+            ANGEL_LOG( "ARMOR: патч бездоспешного боя уже применён (байты %02X %02X ... по 0x%08X), пропускаю.",
+                       actual[0], actual[1], unarmored_fix_addr );
+        }
+        else
+        {
+            ANGEL_LOG( "ARMOR: неизвестные байты по 0x%08X (%02X %02X %02X %02X %02X %02X), патч пропущен.",
+                       unarmored_fix_addr, actual[0], actual[1], actual[2], actual[3], actual[4], actual[5] );
+            QueueUserMessage( "Патч бездоспешного боя (fix_unarmored_bug) пропущен: код Morrowind.exe не совпал с ожидаемым.\nВозможен конфликт с другим патчем." );
+        }
+    }
+    Intercept(INST_CALL, hook_addr_enter_menu , (DWORD)&EnterMenu_STUB , 6);
+    Intercept(INST_CALL, hook_addr_leave_menu , (DWORD)&LeaveMenu_STUB , 6);
 }
 ///////////////////////////////////////////////////

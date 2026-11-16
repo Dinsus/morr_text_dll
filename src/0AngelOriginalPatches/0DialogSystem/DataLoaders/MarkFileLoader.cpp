@@ -50,9 +50,7 @@ static BOOL LoadMarkFile( const char *fname )
 	};
 	if ( Problems )
 	{
-		char    tmp[100];
-		sprintf( tmp, "Ошибки в файле '%s'.\nПодробности в файле NewWarnings.txt", fname );
-		MessageBox( NULL, tmp, "Ошибка", MB_OK | MB_ICONERROR );
+		QueueUserMessage( "Ошибки в файле '%s'.\nПодробности в файле NewWarnings.txt", fname );
 	};
 	return TRUE;
 }

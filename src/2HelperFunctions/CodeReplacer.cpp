@@ -5,22 +5,36 @@
 /////////////////////////////////////////////////////////////////////////////
 // ReplaceCode
 // --------------------------------------------------------------------------
-// Заменяет код на прыжок в указанное место
+// Заменяет код на прыжок в указанное место (оригинальные байты не переносит).
 /////////////////////////////////////////////////////////////////////////////
 BOOL PRIVATE ReplaceCode(int instruction, DWORD lpSource, DWORD lpDest, int len)
 {
     if (!lpDest || !lpSource)
         return FALSE;
+    if (len < 5) {
+        ANGEL_LOG("ReplaceCode: длина %d меньше 5 байт — патч в 0x%08X невозможен", len, lpSource);
+        return FALSE;
+    }
+
     BYTE* buffer = new BYTE[len];
-    buffer[0] = instruction;
+    if (!buffer) {
+        ANGEL_LOG("ReplaceCode: не хватило памяти под буфер патча 0x%08X", lpSource);
+        return FALSE;
+    }
+    buffer[0] = (BYTE)instruction;
     *(DWORD*)(buffer + 1) = lpDest - (lpSource + 5);
     memset(buffer + 5, 0x90, len - 5);  // nops
 
     // Используем newmemcpy из SafeMemCopy.cpp
     extern VOID* PRIVATE newmemcpy(DWORD lpDest, DWORD lpSource, int len);
-    newmemcpy(lpSource, (DWORD)buffer, len);  // Заменяем оригинал на прыжок
-    
+    VOID* result = newmemcpy(lpSource, (DWORD)buffer, len);
+
     delete[] buffer;
+
+    if (!result) {
+        ANGEL_LOG("ReplaceCode: не удалось записать патч в 0x%08X", lpSource);
+        return FALSE;
+    }
     return TRUE;
 }
 /////////////////////////////////////////////////////////////////////////////

@@ -180,71 +180,234 @@ static DWORD CalcExeCRC()
 	return exe_crc;
 }
 
-// Функция для проверки валидности критических адресов после выбора layout
-static BOOL ValidateLayout() {
-    // Проверяем, что критические указатели инициализированы
-    if (hook_addr_EnterChar == 0 || hook_addr_GetKeyData == 0 || gamedatap == NULL) {
-        return FALSE; // Обнаружена ошибка инициализации
-    }
-    return TRUE; // Layout валиден
+//////////////////////////////////////////////////////////////////////////
+// ЭТАЛОННЫЕ СИГНАТУРЫ MORROWIND.EXE (Bloodmoon, 1.6.1820)
+// ---------------------------------------------------------------------
+// Адреса хуков здесь абсолютные. Если Morrowind.exe окажется другой
+// сборки (иная версия, сильный сторонний патч, "оптимизатор"), запись
+// по старым адресам испортит чужой код. Поэтому перед патчингом
+// сверяем реальные байты с эталоном.
+//
+// Таблица снята с оригинального (непатченного) Morrowind.exe 1.6.1820.
+// unarmored_fix_addr в таблице отсутствует сознательно: Morrowind Code
+// Patch штатно правит этот участок — это норма, а не поломка.
+//////////////////////////////////////////////////////////////////////////
+static const BYTE SIG_HOOK_ADDR_DICTSTR[] = { 0x83, 0xC9, 0xFF, 0x33, 0xC0, 0x8B, 0xFB };
+static const BYTE SIG_HOOK_ADDR_TRAVEL_PRINTF[] = { 0xFF, 0x15, 0x74, 0x62, 0x74, 0x00 };
+static const BYTE SIG_HOOK_ADDR_ALPHAVIT_PRN1[] = { 0xFF, 0x15, 0x74, 0x62, 0x74, 0x00 };
+static const BYTE SIG_HOOK_ADDR_ALPHAVIT_PRN2[] = { 0xFF, 0x15, 0x74, 0x62, 0x74, 0x00 };
+static const BYTE SIG_HOOK_ADDR_ALPHAVIT_CMP[] = { 0xFF, 0x15, 0xB0, 0x62, 0x74, 0x00 };
+static const BYTE SIG_HOOK_ADDR_CHECKTOPIC[] = { 0x8A, 0x08, 0x80, 0xF9, 0x0A, 0x74 };
+static const BYTE SIG_HOOK_ADDR_MARK_TOPIC[] = { 0x83, 0xC9, 0xFF, 0x8B, 0xFE, 0xF2 };
+static const BYTE SIG_ADDR_CHAR_CONVERT_TBL1[] = { 0x41, 0x41, 0x41, 0x41, 0x8E, 0x8F, 0x92, 0x80 };
+static const BYTE SIG_ADDR_CHAR_CONVERT_TBL2[] = { 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0xC6, 0xC7 };
+static const BYTE SIG_ADDR_PAGE_BREAK_STR[] = { 0x3C, 0x50, 0x3E, 0x0A, 0x00, 0x00 };
+static const BYTE SIG_HOOK_ADDR_QUESTSPARSE[] = { 0x8B, 0x54, 0x24, 0x10, 0x43, 0x89 };
+static const BYTE SIG_ADDR_JOURNAL_PARSE[] = { 0x74, 0x04, 0x3C, 0x23, 0x75, 0x01 };
+static const BYTE SIG_HOOK_ADDR_ENTERCHAR[] = { 0x83, 0xC9, 0xFF, 0x33, 0xC0, 0x8D, 0x7C };
+static const BYTE SIG_HOOK_ADDR_ENTERCHAR_MULTISTRING[] = { 0xA1, 0x28, 0x7F, 0x7D, 0x00, 0x6A };
+static const BYTE SIG_HOOK_ADDR_GETKEYDATA[] = { 0x55, 0x68, 0x00, 0x01, 0x00, 0x00 };
+static const BYTE SIG_HOOK_ADDR_ENTER_MENU[] = { 0x8B, 0x15, 0xDC, 0x67, 0x7C, 0x00 };
+static const BYTE SIG_HOOK_ADDR_LEAVE_MENU[] = { 0x8B, 0x0D, 0xDC, 0x67, 0x7C, 0x00 };
+static const BYTE SIG_ADDR_UPDATE_AC[] = { 0x8B, 0x0D, 0xDC, 0x67, 0x7C, 0x00 };
+static const BYTE SIG_HOOK_ADDR_ITEM_INFO[] = { 0x3D, 0x41, 0x52, 0x4D, 0x4F };
+static const BYTE SIG_ADDR_ITEM_INFO_NORMAL_EXIT[] = { 0x0F, 0x8F, 0x02, 0x01, 0x00, 0x00 };
+static const BYTE SIG_ADDR_ITEM_INFO_MY_EXIT[] = { 0x33, 0xC0, 0x8A, 0x46, 0x6B };
+static const BYTE SIG_HOOK_ADDR_CONSOLE[] = { 0x0F, 0x84, 0x18, 0x01, 0x00, 0x00 };
+static const BYTE SIG_GAME_CON_PRINTF[] = { 0x33, 0xC0, 0x66, 0xA1, 0xCC, 0x2E };
+static const BYTE SIG_GAME_POPUP_PRINT[] = { 0x83, 0xEC, 0x08, 0x55, 0x56, 0x57 };
+static const BYTE SIG_HOOK_ADDR_GAMEFRAME[] = { 0x8B, 0x0D, 0xDC, 0x6C, 0x7C, 0x00 };
+
+// Таблица сигнатур Bloodmoon-раскладки (Version=MB/MTB)
+static const CodeSignature BLOODMOON_SIGNATURES[] = {
+	{ "hook_addr_dictstr", 0x0057C6DE, SIG_HOOK_ADDR_DICTSTR, 7 },
+	{ "hook_addr_travel_printf", 0x006194B1, SIG_HOOK_ADDR_TRAVEL_PRINTF, 6 },
+	{ "hook_addr_alphavit_prn1", 0x005D783C, SIG_HOOK_ADDR_ALPHAVIT_PRN1, 6 },
+	{ "hook_addr_alphavit_prn2", 0x005D798E, SIG_HOOK_ADDR_ALPHAVIT_PRN2, 6 },
+	{ "hook_addr_alphavit_cmp", 0x005D75A8, SIG_HOOK_ADDR_ALPHAVIT_CMP, 6 },
+	{ "hook_addr_checktopic", 0x0040B872, SIG_HOOK_ADDR_CHECKTOPIC, 6 },
+	{ "hook_addr_mark_topic", 0x004B1FF5, SIG_HOOK_ADDR_MARK_TOPIC, 6 },
+	{ "addr_char_convert_tbl1", 0x00775AFC, SIG_ADDR_CHAR_CONVERT_TBL1, 8 },
+	{ "addr_char_convert_tbl2", 0x007934B8, SIG_ADDR_CHAR_CONVERT_TBL2, 8 },
+	{ "addr_page_break_str", 0x00776CD0, SIG_ADDR_PAGE_BREAK_STR, 6 },
+	{ "hook_addr_questsparse", 0x00432561, SIG_HOOK_ADDR_QUESTSPARSE, 6 },
+	{ "addr_journal_parse", 0x004B2C50, SIG_ADDR_JOURNAL_PARSE, 6 },
+	{ "hook_addr_enterchar", 0x0064B319, SIG_HOOK_ADDR_ENTERCHAR, 7 },
+	{ "hook_addr_enterchar_multistring", 0x00644D72, SIG_HOOK_ADDR_ENTERCHAR_MULTISTRING, 6 },
+	{ "hook_addr_getkeydata", 0x004066B4, SIG_HOOK_ADDR_GETKEYDATA, 6 },
+	{ "hook_addr_enter_menu", 0x00595020, SIG_HOOK_ADDR_ENTER_MENU, 6 },
+	{ "hook_addr_leave_menu", 0x005951B0, SIG_HOOK_ADDR_LEAVE_MENU, 6 },
+	{ "addr_update_ac", 0x005CDC30, SIG_ADDR_UPDATE_AC, 6 },
+	{ "hook_addr_item_info", 0x00591219, SIG_HOOK_ADDR_ITEM_INFO, 5 },
+	{ "addr_item_info_normal_exit", 0x0059121E, SIG_ADDR_ITEM_INFO_NORMAL_EXIT, 6 },
+	{ "addr_item_info_my_exit", 0x0059146B, SIG_ADDR_ITEM_INFO_MY_EXIT, 5 },
+	{ "hook_addr_console", 0x004FCD20, SIG_HOOK_ADDR_CONSOLE, 6 },
+	{ "game_con_printf", 0x0040F970, SIG_GAME_CON_PRINTF, 6 },
+	{ "game_popup_print", 0x005F90C0, SIG_GAME_POPUP_PRINT, 6 },
+	{ "hook_addr_gameframe", 0x00417227, SIG_HOOK_ADDR_GAMEFRAME, 6 },
+};
+static const int BLOODMOON_SIGNATURE_COUNT = ( int )( sizeof( BLOODMOON_SIGNATURES ) / sizeof( BLOODMOON_SIGNATURES[0] ) );
+
+//////////////////////////////////////////////////////////////////////////
+// Проверка валидности раскладки: указатели + реальные байты Morrowind.exe
+// ---------------------------------------------------------------------
+// Раньше эта функция проверяла только "указатели не NULL", а при
+// неизвестном CRC молча включалась Bloodmoon-раскладка. Теперь любое
+// сомнение — это ошибка с понятным сообщением, а не тихая порча памяти.
+//////////////////////////////////////////////////////////////////////////
+static BOOL ValidateLayout()
+{
+	if ( !hook_addr_EnterChar || !hook_addr_GetKeyData || !gamedatap )
+	{
+		ReportFatalError( "Раскладка Morrowind.exe не инициализирована (нет адресов EnterChar/GetKeyData/gamedatap).\n"
+			"Проверьте [General] Version в Angel.ini. Допустимые значения: M, MT, MB, MTB." );
+		return FALSE;
+	}
+
+	if ( !IsAddressInsideMainImage( (DWORD)gamedatap ) )
+	{
+		ReportFatalError( "Указатель gamedatap = 0x%08X не принадлежит образу Morrowind.exe.\n"
+			"Похоже, в Angel.ini задана неверная версия (Version).", (DWORD)gamedatap );
+		return FALSE;
+	}
+
+	if ( mw_version == MW_MORROWIND )
+	{
+		ReportFatalError( "В Angel.ini указано Version=M (Morrowind без аддонов).\n"
+			"Эта версия text.dll рассчитана на Morrowind с Tribunal или Bloodmoon.\n"
+			"Укажите Version=MT (Tribunal) или Version=MTB (Bloodmoon)." );
+		return FALSE;
+	}
+
+	if ( mw_version == MW_BLOODMOON )
+	{
+		int mismatches = 0;
+		for ( int i = 0; i < BLOODMOON_SIGNATURE_COUNT; i++ )
+		{
+			if ( !VerifySignature( BLOODMOON_SIGNATURES[i] ) )
+				mismatches++;
+		}
+
+		if ( mismatches > 0 )
+		{
+			ReportFatalError( "Не удалось подтвердить версию Morrowind.exe: из %d проверок не совпало %d.\n"
+				"Похоже, установлен exe другой версии или его сильно правил сторонний патчер.\n"
+				"Проверьте [General] Version в Angel.ini (MB или MTB).\n"
+				"Подробности — в 00_text_dll_error.log.", BLOODMOON_SIGNATURE_COUNT, mismatches );
+			return FALSE;
+		}
+		return TRUE;
+	}
+
+	if ( mw_version == MW_TRIBUNAL )
+	{
+		// Сигнатур Tribunal у нас нет, но типичную ошибку "MT на Bloodmoon-exe"
+		// поймать можно: если почти все Bloodmoon-сигнатуры совпали, значит
+		// перед нами Bloodmoon, а Version указан неверно.
+		int matched = CountMatchedSignatures( BLOODMOON_SIGNATURES, BLOODMOON_SIGNATURE_COUNT );
+		if ( matched >= ( BLOODMOON_SIGNATURE_COUNT * 8 ) / 10 )
+		{
+			ReportFatalError( "Похоже, у вас Morrowind с Bloodmoon: совпало %d из %d сигнатур Bloodmoon,\n"
+				"а в Angel.ini указано Version=MT. Исправьте на Version=MTB.", matched, BLOODMOON_SIGNATURE_COUNT );
+			return FALSE;
+		}
+		return TRUE;
+	}
+
+	ReportFatalError( "Неизвестная раскладка Morrowind.exe (mw_version=%d).", (int)mw_version );
+	return FALSE;
 }
 
-// Резервная функция на случай, если выбранный layout окажется невалидным
-static BOOL FallbackToCRC() {
-    DWORD crc = CalcExeCRC();
-    if (crc == TRIBUNAL_CRC) {
-        setup_tribunal_layout();
-        mw_version = MW_TRIBUNAL;
-    }
-    else if (crc == MORROWIND_CRC) {
-        setup_mw_layout();
-        mw_version = MW_MORROWIND;
-    }
-    else {
-        // Если даже CRC не распознан, используем Bloodmoon как самый стабильный вариант
-        setup_bloodmoon_layout();
-        mw_version = MW_BLOODMOON;
-    }
-    return ValidateLayout(); // Проверяем, что fallback сработал
+// Автоопределение версии по CRC секции .text.
+// Если CRC неизвестен (например, exe пропатчен Morrowind Code Patch),
+// Bloodmoon-раскладка включается ТОЛЬКО при совпадении всех сигнатур.
+static BOOL TryAutoDetectLayout()
+{
+	DWORD crc = CalcExeCRC();
+	ANGEL_LOG( "LAYOUT: CRC секции .text = 0x%08X.", crc );
+
+	if ( crc == TRIBUNAL_CRC )
+	{
+		setup_tribunal_layout();
+		mw_version = MW_TRIBUNAL;
+		return ValidateLayout();
+	}
+	if ( crc == BLOODMOON_CRC )
+	{
+		setup_bloodmoon_layout();
+		mw_version = MW_BLOODMOON;
+		return ValidateLayout();
+	}
+	if ( crc == (DWORD)MORROWIND_CRC )
+	{
+		setup_mw_layout();
+		mw_version = MW_MORROWIND;
+		return ValidateLayout();	// заведомо FALSE: без аддонов не поддерживается
+	}
+
+	// CRC не совпал ни с одним известным. Раньше здесь молча включалась
+	// Bloodmoon-раскладка — отсюда и "Unknown morrowind.exe", и порча байтов.
+	// Теперь сначала проверяем сигнатуры.
+	setup_bloodmoon_layout();
+	mw_version = MW_BLOODMOON;
+	int matched = CountMatchedSignatures( BLOODMOON_SIGNATURES, BLOODMOON_SIGNATURE_COUNT );
+	ANGEL_LOG( "LAYOUT: CRC неизвестен; сигнатуры Bloodmoon совпали: %d из %d.",
+			   matched, BLOODMOON_SIGNATURE_COUNT );
+
+	if ( matched == BLOODMOON_SIGNATURE_COUNT )
+		return ValidateLayout();
+
+	ReportFatalError( "Не удалось определить версию Morrowind.exe: CRC не совпал ни с одной известной,\n"
+		"а сигнатуры Bloodmoon совпали лишь частично (%d из %d).\n"
+		"Задайте версию вручную в Angel.ini: [General] Version=MTB (Bloodmoon)\n"
+		"или Version=MT (Tribunal).", matched, BLOODMOON_SIGNATURE_COUNT );
+	return FALSE;
 }
 
 // ОСНОВНАЯ ФУНКЦИЯ ОПРЕДЕЛЕНИЯ ВЕРСИИ
 BOOL DetectVersion()
 {
-    char configVersion[10] = ""; // Буфер для хранения значения из Angel.ini
-    BOOL bResult = FALSE;
-    // ШАГ 1: Пытаемся прочитать настройку пользователя из Angel.ini
-    GetPrivateProfileString("General", "Version", "", configVersion, sizeof(configVersion), ".\\Angel.ini");
-    // ШАГ 2: Если настройка есть и не пуста - используем её
-    if (strlen(configVersion) > 0) {
-        if (strcmp(configVersion, "M") == 0) {
-            setup_mw_layout();
-            mw_version = MW_MORROWIND;
-            bResult = TRUE;
-        }
-        else if (strcmp(configVersion, "MT") == 0) {
-            setup_tribunal_layout();
-            mw_version = MW_TRIBUNAL;
-            bResult = TRUE;
-        }
-        else if (strcmp(configVersion, "MB") == 0 || strcmp(configVersion, "MTB") == 0) {
-            // Для MB и MTB используем настройки Bloodmoon как наиболее полные
-            setup_bloodmoon_layout();
-            mw_version = MW_BLOODMOON;
-            bResult = TRUE;
-        }
+	char configVersion[16] = "";
+	GetPrivateProfileString( "General", "Version", "", configVersion, sizeof( configVersion ), ".\\Angel.ini" );
 
-        // ШАГ 2a: ДОПОЛНИТЕЛЬНАЯ ЗАЩИТКА - проверяем валидность выбранного layout
-        if (bResult && !ValidateLayout()) {
-            // Если выбранный layout невалиден - переходим к резервному варианту
-            bResult = FallbackToCRC();
-        }
-    }
+	if ( strlen( configVersion ) > 0 )
+	{
+		if ( !stricmp( configVersion, "M" ) )
+		{
+			setup_mw_layout();
+			mw_version = MW_MORROWIND;
+		}
+		else if ( !stricmp( configVersion, "MT" ) )
+		{
+			setup_tribunal_layout();
+			mw_version = MW_TRIBUNAL;
+		}
+		else if ( !stricmp( configVersion, "MB" ) || !stricmp( configVersion, "MTB" ) )
+		{
+			setup_bloodmoon_layout();
+			mw_version = MW_BLOODMOON;
+		}
+		else
+		{
+			ReportFatalError( "Angel.ini: неизвестное значение [General] Version=\"%s\".\n"
+				"Допустимые значения: M, MT, MB, MTB.", configVersion );
+			return FALSE;
+		}
 
-    // ШАГ 3: Если настройки нет или она не распознана - используем автоопределение (старая логика с CRC)
-    if (!bResult) {
-        bResult = FallbackToCRC();
-    }
-    return bResult;
+		ANGEL_LOG( "LAYOUT: из Angel.ini выбран Version=%s.", configVersion );
+		if ( !ValidateLayout() )
+			return FALSE;
+
+		ANGEL_LOG( "LAYOUT: раскладка Version=%s подтверждена по байтам Morrowind.exe.", configVersion );
+		return TRUE;
+	}
+
+	ANGEL_LOG( "LAYOUT: [General] Version не задан — автоопределение по CRC." );
+	if ( !TryAutoDetectLayout() )
+		return FALSE;
+
+	ANGEL_LOG( "LAYOUT: версия Morrowind.exe определена автоматически (mw_version=%d, exe_crc=0x%08X).",
+			   (int)mw_version, exe_crc );
+	return TRUE;
 }
 //////////////////////////////////////////////////////////////////////

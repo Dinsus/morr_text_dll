@@ -59,8 +59,11 @@ static BOOL APIENTRY DllMain(HANDLE hModule,
         // --- ЭТАП 1: ЗАПУСК ВСЕХ СИСТЕМ ---
         if (!Initialize())
         {
-            CreateFirstLightLog("ОШИБКА: Initialize() вернула FALSE. Принудительное завершение процесса.");
-            TerminateProcess(GetCurrentProcess(), -1);
+            CreateFirstLightLog("ОШИБКА: Initialize() вернула FALSE. Показываю отложенное сообщение и завершаю процесс.");
+            if (!HasFatalError())
+                ReportFatalError("text.dll: инициализация завершилась ошибкой без подробностей.\nПроверьте 00_text_dll_first_light.log и Angel.ini.");
+            // Окно показывается отдельным потоком: под loader lock нельзя.
+            ShowFatalErrorDeferred();
         }
         break;
 
@@ -89,7 +92,8 @@ BOOL PRIVATE Initialize(void)
     if (!DetectVersion())
     {
         CreateFirstLightLog("Initialize: ОШИБКА! DetectVersion() не смогла определить версию morrowind.exe.");
-        MessageBox(NULL, "Unknown morrowind.exe", "Ошибка", MB_OK | MB_ICONERROR);
+        if (!HasFatalError())
+            ReportFatalError("Не удалось определить версию Morrowind.exe.\nЗадайте [General] Version в Angel.ini: M, MT, MB или MTB.");
         return FALSE;
     }
     CreateFirstLightLog("Initialize: Версия morrowind.exe успешно определена.");
@@ -166,7 +170,9 @@ static BOOL PRIVATE Unload(void)
 
 void WarningPrn( char *error, ... )
 {
+	if ( !error ) return;
 	FILE   *f = fopen( "NewWarnings.txt", "at" );
+	if ( !f ) return;
 	va_list argptr;
 	va_start( argptr, error );
 	vfprintf( f, error, argptr );

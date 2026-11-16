@@ -39,6 +39,8 @@
 #include "Headers_2HelperFunctions/AngelLogger.h"
 #include "Headers_2HelperFunctions/ErrorUtils.h"
 #include "Headers_2HelperFunctions/MemorySafeOps.h"
+#include "Headers_2HelperFunctions/CodeVerifier.h"
+#include "Headers_2HelperFunctions/FatalErrorReporter.h"
 #include "Headers_2HelperFunctions/MorrowindEngineDiagnostic.h"
 #include "Headers_2HelperFunctions/MorrowindEngineNotCriticalWarnings.h"
 
