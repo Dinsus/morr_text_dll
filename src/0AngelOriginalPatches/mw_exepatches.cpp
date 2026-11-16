@@ -66,11 +66,47 @@ static void NoCDPatchVanilla()
 	}
 }
 
+// Отключение проверки диска и пропуск роликов с CD в Morrowind+Tribunal 1.3.1029 (1С).
+// Найдено через IDA (структурно то же, что в ванили 1.2.0722, но адреса свои):
+// A) _WinMain (функция проверки CD, начинается с FindWindowA "Morrowind"):
+//   - 0x416BAB: jz loc_416C0A -> NOP (пустой список дисков: пропускаем ветку ошибки);
+//   - 0x416C02: mov al,[esp+13h] -> mov al,1 (var_59: "диск найден" = истина);
+//   - 0x416C7B: mov al,byte_7BD3CC -> mov al,1 (пропуск каскада "Insert the Morrowind CD.").
+// B) Видеоплеер sub_424540 ищет .bik только на CD ("%c:\Video\%s", byte_7BD3CC)
+//    и при неудаче зовёт sub_4725E0 (сообщение об ошибке); после NOP вызова
+//    плеер молча пропускает ролик:
+//   - 0x4245B8: call sub_4725E0 -> NOP (ветка состояния 1);
+//   - 0x4245C1: mov [esi+4Ch],1 -> mov [esi+4Ch],5 (состояние 1->5, без ретрая);
+//   - 0x424739: call sub_4725E0 -> NOP (ветка состояний 2/3: ролик не ставится в очередь).
+static void NoCDPatchTribunal()
+{
+	struct { DWORD addr; const BYTE* from; int flen; const BYTE* to; } p[] = {
+		{ 0x00416BAB, (BYTE*)"\x74\x5D", 2, (BYTE*)"\x90\x90" },                        // jz -> nop
+		{ 0x00416C02, (BYTE*)"\x8A\x44\x24\x13", 4, (BYTE*)"\xB0\x01\x90\x90" },    // mov al,1
+		{ 0x00416C7B, (BYTE*)"\xA0\xCC\xD3\x7B\x00", 5, (BYTE*)"\xB0\x01\x90\x90\x90" },
+		{ 0x004245B8, (BYTE*)"\xE8\x23\xE0\x04\x00", 5, (BYTE*)"\x90\x90\x90\x90\x90" }, // call sub_4725E0 -> nop
+		{ 0x004245C1, (BYTE*)"\xC7\x46\x4C\x01\x00\x00\x00", 7, (BYTE*)"\xC7\x46\x4C\x05\x00\x00\x00" }, // state 1 -> 5
+		{ 0x00424739, (BYTE*)"\xE8\xA2\xDE\x04\x00", 5, (BYTE*)"\x90\x90\x90\x90\x90" }, // call sub_4725E0 -> nop
+	};
+	for (int i = 0; i < 6; i++)
+	{
+		if (VerifyBytes(p[i].addr, p[i].from, p[i].flen))
+			newmemcpy(p[i].addr, (DWORD)p[i].to, p[i].flen);
+		else
+			ANGEL_LOG("NoCDPatchTribunal: байты по 0x%08X не совпали - патч пропущен.", p[i].addr);
+	}
+}
+
 void NoCDPatch()
 {
 	if( mw_version == MW_MORROWIND )
 	{
 		NoCDPatchVanilla();
+		return;
+	}
+	if( mw_version == MW_TRIBUNAL )
+	{
+		NoCDPatchTribunal();
 		return;
 	}
 	if( mw_version == MW_BLOODMOON )
@@ -166,6 +202,6 @@ void FixLoadBsa()
         if( mw_version == MW_BLOODMOON)
                 FixLoadBsaBM();
         if( mw_version == MW_TRIBUNAL)
-                FixLoadBsaTribunal();
+                ANGEL_LOG("FixLoadBsaTribunal: пропущен для 1.3.1029 (адреса 0x4785F7.. рассчитаны на другую сборку, 1С-эталон BSA не патчил).");
 }
 /////////////////////////////////////////////////////////////////////////////
