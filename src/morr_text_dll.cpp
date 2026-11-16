@@ -88,6 +88,20 @@ extern bool g_EnableRussianLocalization; // Флаг для логирования режима локали
 BOOL PRIVATE Initialize(void)
 {
     CreateFirstLightLog("Initialize: Начало инициализации...");
+#ifdef ANGEL_TEST_BUILD
+    // Тестовый стенд (только для tools-верификатора ординалов):
+    // хост-процессом является test.exe, а не Morrowind.exe, поэтому
+    // проверки версии exe пропускаются. Режим принудительно M.
+    CreateFirstLightLog("Initialize: ANGEL_TEST_BUILD - версия exe не проверяется (режим M).");
+    mw_version = MW_MORROWIND;
+    if (!InitVanillaData())
+    {
+        CreateFirstLightLog("Initialize: ОШИБКА! InitVanillaData() не удалось загрузить ванильные словари.");
+        return FALSE;
+    }
+    CreateFirstLightLog("Initialize: ANGEL_TEST_BUILD - ванильные словари загружены.");
+    return TRUE;
+#endif
     remove("NewWarnings.txt"); // Удаляем старый лог ошибок (это можно будет убрать позже)
     if (!DetectVersion())
     {
@@ -104,29 +118,45 @@ BOOL PRIVATE Initialize(void)
 #endif
 
     // --- ЗАПУСК СТАРЫХ СИСТЕМ ---
-    if (!InitDialogEngine())
+    if (mw_version == MW_MORROWIND)
     {
-        CreateFirstLightLog("Initialize: ОШИБКА! InitDialogEngine() не удалось запустить.");
-        return FALSE;
-    }
-    CreateFirstLightLog("Initialize: InitDialogEngine() успешно запущен.");
-    // --- ЛОГИРОВАНИЕ РЕЖИМА ЛОКАЛИ ---
-    if (g_EnableRussianLocalization)
-    {
-        CreateFirstLightLog("Initialize: Модуль 'EnableRussianLocalization' АКТИВИРОВАН. (Режим 1С)");
+        // Режим M (ванильный Morrowind 1.2.0722): exe сам вызывает наши
+        // ординалы 1-5, хуки памяти не нужны. Грузим ванильные словари.
+        CreateFirstLightLog("Initialize: Режим M (ванильный 1.2.0722) - хуки пропущены.");
+        if (!InitVanillaData())
+        {
+            CreateFirstLightLog("Initialize: ОШИБКА! InitVanillaData() не удалось загрузить ванильные словари.");
+            return FALSE;
+        }
+        CreateFirstLightLog("Initialize: ванильные словари topdata.bin/celldata.bin загружены.");
     }
     else
     {
-        CreateFirstLightLog("Initialize: Модуль 'EnableRussianLocalization' ОТКЛЮЧЕН. (Международный режим)");
+        if (!InitDialogEngine())
+        {
+            CreateFirstLightLog("Initialize: ОШИБКА! InitDialogEngine() не удалось запустить.");
+            return FALSE;
+        }
+        CreateFirstLightLog("Initialize: InitDialogEngine() успешно запущен.");
+        // --- ЛОГИРОВАНИЕ РЕЖИМА ЛОКАЛИ ---
+        if (g_EnableRussianLocalization)
+        {
+            CreateFirstLightLog("Initialize: Модуль 'EnableRussianLocalization' АКТИВИРОВАН. (Режим 1С)");
+        }
+        else
+        {
+            CreateFirstLightLog("Initialize: Модуль 'EnableRussianLocalization' ОТКЛЮЧЕН. (Международный режим)");
+        }
+
+        FixLoadBsa();
+        InitMWKeyboard();
+        InitItemInfo();
+        InitArmorFix();
+        if (GetPrivateProfileInt("Rules", "FixLevelUpMessages", 0, ".\\Angel.ini") != 0)
+            FixLevelUpMessages();
     }
-    
+
     PrioritySet();
-    FixLoadBsa();
-    InitMWKeyboard();
-    InitItemInfo();
-    InitArmorFix();
-    if (GetPrivateProfileInt("Rules", "FixLevelUpMessages", 0, ".\\Angel.ini") != 0)
-        FixLevelUpMessages();
 
     // --- ЗАПУСК НОВЫХ СИСТЕМ (ПРАВИЛЬНЫЙ ПОРЯДОК) ---
     // 1. Активируем "Патологоанатома", если он включен
@@ -143,18 +173,23 @@ BOOL PRIVATE Initialize(void)
         InitNotCriticalWarnings();
     }
 
-    // 3. Активируем нашу модульную консоль
-    if (GetPrivateProfileInt("General", "EnableConsole", 1, ".\\Angel.ini") != 0)
+    // 3-4. Консоль и Глубинный Сканер ставят хуки на адреса Morrowind.exe,
+    // поэтому в режиме M (адресов нет) они пропускаются.
+    if (mw_version != MW_MORROWIND)
     {
-        CreateFirstLightLog("Initialize: Запуск InitConsole (Модульная Консоль)...");
-        InitConsole();
-    }
+        // 3. Активируем нашу модульную консоль
+        if (GetPrivateProfileInt("General", "EnableConsole", 1, ".\\Angel.ini") != 0)
+        {
+            CreateFirstLightLog("Initialize: Запуск InitConsole (Модульная Консоль)...");
+            InitConsole();
+        }
 
-    // 4. Включаем "Глубинный Сканер", если он активирован
-    if (GetPrivateProfileInt("DeepScanner", "Enable", 1, ".\\Angel.ini") != 0)
-    {
-        CreateFirstLightLog("Initialize: Запуск InitCoreScanner (Глубинный Сканер)...");
-        InitCoreScanner();
+        // 4. Включаем "Глубинный Сканер", если он активирован
+        if (GetPrivateProfileInt("DeepScanner", "Enable", 1, ".\\Angel.ini") != 0)
+        {
+            CreateFirstLightLog("Initialize: Запуск InitCoreScanner (Глубинный Сканер)...");
+            InitCoreScanner();
+        }
     }
     CreateFirstLightLog("Initialize: Все системы успешно инициализированы.");
     return TRUE;
@@ -162,6 +197,12 @@ BOOL PRIVATE Initialize(void)
 
 static BOOL PRIVATE Unload(void)
 {
+    if (mw_version == MW_MORROWIND)
+    {
+        // Режим M: хуки не запускались — освобождаем только ванильные словари.
+        FreeVanillaData();
+        return TRUE;
+    }
     // Отключаем модули в обратном порядке
     ShutdownCoreScanner();
     UnloadDialogEngine();

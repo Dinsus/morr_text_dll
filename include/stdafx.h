@@ -30,6 +30,8 @@
 // --- 3.1. Система Диалогов (Dialog System) ---
 #include "Headers_0DialogSystem/DataLoadersMaster.h"
 #include "Headers_0DialogSystem/DialogEngineMaster.h"
+#include "Headers_0DialogSystem/VanillaDataLoader.h"
+#include "Headers_0DialogSystem/VanillaExports.h"
 
 // --- 3.2. Модульная Консоль (Console Engine) ---
 #include "Headers_1ConsoleEngine/ConsoleEngine.h"

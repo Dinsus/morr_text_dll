@@ -370,6 +370,20 @@ static BOOL CheckCrcMatchesDeclaredVersion( DWORD crc )
 		return TRUE;
 	}
 
+	if ( mw_version == MW_MORROWIND )
+	{
+		if ( crc == MORROWIND_1C_CRC )
+		{
+			ANGEL_LOG( "LAYOUT: CRC 0x%08X подтверждает ванильную 1С-версию 1.2.0722 (режим M).", crc );
+			return TRUE;
+		}
+		ReportFatalError( "Не удалось подтвердить ванильную версию Morrowind.exe: CRC секции .text = 0x%08X\n"
+			"не совпал с ожидаемым 0x%08X (1С 1.2.0722).\n"
+			"Если у вас Tribunal или Bloodmoon, укажите Version=MT или Version=MTB в Angel.ini.",
+			crc, (DWORD)MORROWIND_1C_CRC );
+		return FALSE;
+	}
+
 	return TRUE;
 }
 
@@ -398,9 +412,9 @@ static BOOL ValidateLayout()
 
 	if ( mw_version == MW_MORROWIND )
 	{
-		ReportFatalError( "В Angel.ini указано Version=M (Morrowind без аддонов).\n"
-			"Эта версия text.dll рассчитана на Morrowind с Tribunal или Bloodmoon.\n"
-			"Укажите Version=MT (Tribunal) или Version=MTB (Bloodmoon)." );
+		ReportFatalError( "Раскладка Morrowind.exe: mw_version=M, но запрошена проверка адресов хуков.\n"
+			"В режиме M хуки не используются — это означает внутренний сбой\n"
+			"порядка проверок в DetectVersion()." );
 		return FALSE;
 	}
 
@@ -465,6 +479,13 @@ static BOOL TryAutoDetectLayout()
 		mw_version = MW_BLOODMOON;
 		return ValidateLayout();
 	}
+	if ( crc == MORROWIND_1C_CRC )
+	{
+		setup_mw_layout();
+		mw_version = MW_MORROWIND;
+		ANGEL_LOG( "LAYOUT: CRC 0x%08X соответствует ванильной 1С-версии 1.2.0722 — режим M (хуки не требуются).", crc );
+		return TRUE;
+	}
 	if ( crc == (DWORD)MORROWIND_CRC )
 	{
 		setup_mw_layout();
@@ -486,8 +507,8 @@ static BOOL TryAutoDetectLayout()
 
 	ReportFatalError( "Не удалось определить версию Morrowind.exe: CRC не совпал ни с одной известной,\n"
 		"а сигнатуры Bloodmoon совпали лишь частично (%d из %d).\n"
-		"Задайте версию вручную в Angel.ini: [General] Version=MTB (Bloodmoon)\n"
-		"или Version=MT (Tribunal).", matched, BLOODMOON_SIGNATURE_COUNT );
+		"Задайте версию вручную в Angel.ini: [General] Version=M (ванильный 1.2.0722),\n"
+		"Version=MT (Tribunal) или Version=MTB (Bloodmoon).", matched, BLOODMOON_SIGNATURE_COUNT );
 	return FALSE;
 }
 
@@ -527,6 +548,14 @@ BOOL DetectVersion()
 		exe_crc = CalcExeCRC();
 		if ( !CheckCrcMatchesDeclaredVersion( exe_crc ) )
 			return FALSE;
+
+		if ( mw_version == MW_MORROWIND )
+		{
+			// Режим M: адресов-хуков нет, структурная проверка не требуется —
+			// версию уже подтвердил CRC в CheckCrcMatchesDeclaredVersion().
+			ANGEL_LOG( "LAYOUT: режим M (ванильный 1.2.0722) подтверждён по CRC; хуки не требуются." );
+			return TRUE;
+		}
 
 		if ( !ValidateLayout() )
 			return FALSE;

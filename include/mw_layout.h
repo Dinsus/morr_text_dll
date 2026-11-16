@@ -29,6 +29,7 @@
 
 typedef enum { MW_UNKNOWN = 0, MW_MORROWIND = 1, MW_TRIBUNAL, MW_BLOODMOON }mw_version_t;
 #define MORROWIND_CRC -1
+#define MORROWIND_1C_CRC 0x9FAE64F6
 #define TRIBUNAL_CRC 0x6E8390C1 
 #define BLOODMOON_CRC 0x385688af 
 extern mw_version_t mw_version;

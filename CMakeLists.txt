@@ -90,6 +90,9 @@ set(SOURCE_DLL
 	src/0AngelOriginalPatches/0DialogSystem/DialogEngine/DialogEngineCore.cpp
 	src/0AngelOriginalPatches/0DialogSystem/DialogEngine/JournalFixer.cpp
 	src/0AngelOriginalPatches/0DialogSystem/DialogEngine/MemoryPatcher.cpp
+	# 1c. Экспортный режим M (ванильный Morrowind 1.2.0722)
+	src/0AngelOriginalPatches/0DialogSystem/VanillaExports.cpp
+	src/0AngelOriginalPatches/0DialogSystem/VanillaDataLoader.cpp
     
     # --- 2. Модульная Консоль ---
     src/1ConsoleEngine/ConsoleEngine.cpp                    # Ядро-парсер консоли
@@ -146,7 +149,7 @@ set(SOURCE_DLL
 
 # --- ЭТАП 5: Создание Библиотеки ---
 # Собираем "тело" (.cpp) и "кожу" (.rc) в единый организм - нашу text.dll
-add_library(text SHARED ${SOURCE_DLL} ${CMAKE_SOURCE_DIR}/morr_text_dll.rc)
+add_library(text SHARED ${SOURCE_DLL} ${CMAKE_SOURCE_DIR}/morr_text_dll.rc ${CMAKE_SOURCE_DIR}/morr_text_dll.def)
 
 # --- ЭТАП 6: Подключение Внешних "Органов" (Библиотек) ---
 # Указываем линковщику, где найти библиотеку MinHook

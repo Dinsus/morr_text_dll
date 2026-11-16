@@ -25,9 +25,30 @@
 //////////////////////////////////////////////////////////////////////
 #include "stdafx.h"
 #include "Headers_2HelperFunctions/MemorySafeOps.h"
+#include "Headers_2HelperFunctions/CodeVerifier.h"
+
+// Снятие проверки диска в Morrowind 1.2.0722 (ваниль 1С).
+// В _WinMain@16 (0x416B30) стоит: mov al, byte_7B6D4C ; test al,al ; jnz loc_416D61.
+// Если байт-флаг не установлен, игра показывает MessageBox "Morrowind CD Not Found"
+// и сканирует CD-ROM, пока не найдёт диск. Заменяем загрузку флага на "mov al,1":
+// проверка считается пройденной, игра стартует без диска (образа).
+static void NoCDPatchVanilla()
+{
+	static const BYTE vanilla_cd_check[] = { 0xA0, 0x4C, 0x6D, 0x7B, 0x00 }; // mov al, byte_7B6D4C
+	static const BYTE vanilla_cd_patch[] = { 0xB0, 0x01, 0x90, 0x90, 0x90 }; // mov al,1 ; nop x3
+	if (VerifyBytes(0x00416C5B, vanilla_cd_check, 5))
+		newmemcpy(0x00416C5B, (DWORD)&vanilla_cd_patch[0], 5);
+	else
+		ANGEL_LOG("NoCDPatchVanilla: байты по 0x00416C5B не совпали - патч диска пропущен.");
+}
 
 void NoCDPatch()
 {
+	if( mw_version == MW_MORROWIND )
+	{
+		NoCDPatchVanilla();
+		return;
+	}
 	if( mw_version == MW_BLOODMOON )
         {
                 FillBytes( 0x00416EC0, 0x74 );

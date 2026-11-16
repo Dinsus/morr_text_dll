@@ -1,0 +1,7 @@
+LIBRARY text
+EXPORTS
+    VanillaText1 @1 NONAME
+    VanillaText2 @2 NONAME
+    VanillaText3 @3 NONAME
+    VanillaText4 @4 NONAME
+    VanillaText5 @5 NONAME
