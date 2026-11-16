@@ -75,3 +75,10 @@ int __cdecl VanillaText5(char* buffer, const char* format, const char* cell, con
 	}
 	return sprintf(buffer, format, name, a4, a5, a6);
 }
+
+// Именованный экспорт "dummy": в Morrowind.exe 1.3.1029 (Tribunal, 1С)
+// таблица импорта ссылается на имя "dummy" в text.dll, чтобы просто
+// загрузить DLL (в оригинальной 1С-DLL это retn-заглушка).
+void __cdecl dummy()
+{
+}
