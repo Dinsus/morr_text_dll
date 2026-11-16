@@ -72,46 +72,63 @@ static void setup_mw_layout()
 
 static void setup_tribunal_layout()
 {
-    gamedatap = (DWORD*)0x7BE11C;
-        con_hook_error_exit = 0x4FA09E;
-        con_hook_normal_exit = 0x4F9F86;
-        hook_addr_console = 0x4F9F80;
+    // Раскладка Morrowind+Tribunal 1.3.1029 (1С). Адреса сняты из exe
+    // D:\Games\Morrowind_versions\2Morrowind+Tribunal\Morrowind.exe
+    // (CRC .text = 0x84938628) и сверены с таблицей хуков оригинальной
+    // 1С-DLL (Text.dll Tribunal, FileVer 2.050). См. docs/phase-mt/.
+    //
+    // Старая таблица (CRC 0x6E8390C1) относилась к неизвестной сборке
+    // (гипотеза: GOTY 1.6.1629); эталонного exe нет — оставлена справкой:
+    //   gamedatap=0x7BE11C, console=0x4F9F80 (exit 0x4FA09E/normal 0x4F9F86),
+    //   game_con_printf=0x40F990, game_popup_print=0x5F30E0,
+    //   dictstr=0x5768fe, travel_printf=0x613476, prn1=0x5D1B3C,
+    //   prn2=0x5D1C8E, cmp=0x5D18A8, checktopic=0x40b8d2,
+    //   mark_topic=0x4afc85, tbl1=0x76eafc, tbl2=0x78bb88,
+    //   page_break=0x76fc48, QuestsParse=0x431d91, journal_parse=0x4b0910,
+    //   EnterChar=0x645119, EnterCharMultiString=0x63eb72,
+    //   GetKeyData=0x406754, unarmored=0x549B4D, enter_menu=0x58f4d0,
+    //   leave_menu=0x58F660, update_ac=0x5C7F30, item_info=0x58B676,
+    //   normal_exit=0x58B67B, my_exit=0x58B90A, gameframe=0x0416FE7.
 
-        game_con_printf     =   (void (__cdecl *)(DWORD,char *,...))0x40F990;
-        game_popup_print    =   (void (__cdecl *)(char *,DWORD ,DWORD ))0x5F30E0;
+    gamedatap = (DWORD*)0x7BCE1C;
+        con_hook_error_exit = 0x4F79CE;
+        con_hook_normal_exit = 0x4F78B6;
+        hook_addr_console = 0x4F78B0;
+
+        game_con_printf     =   (void (__cdecl *)(DWORD,char *,...))0x40F950;
+        game_popup_print    =   (void (__cdecl *)(char *,DWORD ,DWORD ))0x5F05E0;
 
         //Движок диалогов
-        hook_addr_dictstr			= 0x5768fe;
-        hook_addr_travel_printf		= 0x613476;
-        hook_addr_alphavit_prn1		= 0x5D1B3C;
-        hook_addr_alphavit_prn2		= 0x5D1C8E;
-        hook_addr_alphavit_cmp		= 0x5D18A8;
-        hook_addr_checktopic		= 0x40b8d2;
-        hook_addr_mark_topic		= 0x4afc85;
-        addr_char_convert_tbl1		= 0x76eafc;
-        addr_char_convert_tbl2		= 0x78bb88;
-        addr_page_break_str		    = 0x76fc48;
+        hook_addr_dictstr			= 0x573EBE;
+        hook_addr_travel_printf		= 0x610976;
+        hook_addr_alphavit_prn1		= 0x5CF06C;
+        hook_addr_alphavit_prn2		= 0x5CF1BE;
+        hook_addr_alphavit_cmp		= 0x5CEDD8;
+        hook_addr_checktopic		= 0x40B892;
+        hook_addr_mark_topic		= 0x4AD6E3;
+        addr_char_convert_tbl1		= 0x76DA3C;
+        addr_char_convert_tbl2		= 0x78AA78;
+        addr_page_break_str		    = 0x76EB88;
 
         //конвертация журнала: только Tribunal и Bloodmoon
-        hook_addr_QuestsParse		= 0x431d91; 
-        addr_journal_parse			= 0x4b0910;
+        hook_addr_QuestsParse		= 0x431D31; 
+        addr_journal_parse			= 0x4AE380;
 
         //клавиатура
-        hook_addr_EnterChar			    = 0x645119;
-        hook_addr_EnterCharMultiString  = 0x63eb72;
-        hook_addr_GetKeyData			= 0x406754;
-        unarmored_fix_addr			    = 0x549B4D;
-        hook_addr_enter_menu            = 0x58f4d0;
-        hook_addr_leave_menu            = 0x58F660;
-        addr_update_ac                  = 0x5C7F30;
+        hook_addr_EnterChar			    = 0x642629;
+        hook_addr_EnterCharMultiString  = 0x63C072;
+        hook_addr_GetKeyData			= 0x406724;
+        unarmored_fix_addr			    = 0x5470ED;
+        hook_addr_enter_menu            = 0x58C830;
+        hook_addr_leave_menu            = 0x58C9C0;
+        addr_update_ac                  = 0x5C5460;
 
         //информация о предметах
-        hook_addr_item_info			= 0x58B676;
-        addr_item_info_normal_exit	= 0x58B67B;
-        addr_item_info_my_exit		= 0x58B90A;
-        hook_addr_gameframe         = 0x0416FE7;
+        hook_addr_item_info			= 0x5889D6;
+        addr_item_info_normal_exit	= 0x5889DB;
+        addr_item_info_my_exit		= 0x588C6A;
+        hook_addr_gameframe         = 0x416F67;
 }
-
 static void setup_bloodmoon_layout()
 {
     gamedatap = (DWORD*)0x7C67dC;
@@ -192,9 +209,9 @@ static DWORD CalcExeCRC()
 // unarmored_fix_addr в таблице отсутствует сознательно: Morrowind Code
 // Patch штатно правит этот участок — это норма, а не поломка.
 //
-// Для Tribunal отдельных байтовых сигнатур в этой сборке нет (нет
-// эталонного exe). Вместо них используется CRC секции .text (это хэш
-// байтов, то есть тоже байтовая проверка) плюс проверка адресов.
+// Для Tribunal (1.3.1029) есть собственные байтовые сигнатуры ниже —
+// они сняты с эталонного exe и таблицы хуков оригинальной 1С-DLL.
+// CRC секции .text остаётся основной проверкой.
 //////////////////////////////////////////////////////////////////////////
 static const BYTE SIG_HOOK_ADDR_DICTSTR[] = { 0x83, 0xC9, 0xFF, 0x33, 0xC0, 0x8B, 0xFB };
 static const BYTE SIG_HOOK_ADDR_TRAVEL_PRINTF[] = { 0xFF, 0x15, 0x74, 0x62, 0x74, 0x00 };
@@ -221,6 +238,40 @@ static const BYTE SIG_HOOK_ADDR_CONSOLE[] = { 0x0F, 0x84, 0x18, 0x01, 0x00, 0x00
 static const BYTE SIG_GAME_CON_PRINTF[] = { 0x33, 0xC0, 0x66, 0xA1, 0xCC, 0x2E };
 static const BYTE SIG_GAME_POPUP_PRINT[] = { 0x83, 0xEC, 0x08, 0x55, 0x56, 0x57 };
 static const BYTE SIG_HOOK_ADDR_GAMEFRAME[] = { 0x8B, 0x0D, 0xDC, 0x6C, 0x7C, 0x00 };
+
+
+//////////////////////////////////////////////////////////////////////////
+// ЭТАЛОННЫЕ СИГНАТУРЫ MORROWIND.EXE (Tribunal, 1.3.1029)
+// ---------------------------------------------------------------------
+// Сняты с exe 1.3.1029 (D:\Games\Morrowind_versions\2Morrowind+Tribunal)
+// и с таблицы хуков оригинальной 1С-DLL. unarmored_fix_addr сознательно
+// отсутствует (как и в таблице Bloodmoon).
+//////////////////////////////////////////////////////////////////////////
+static const BYTE SIG_MT_HOOK_ADDR_DICTSTR[] = { 0x83, 0xC9, 0xFF, 0x33, 0xC0, 0x8B, 0xFB };
+static const BYTE SIG_MT_HOOK_ADDR_TRAVEL_PRINTF[] = { 0xFF, 0x15, 0x74, 0xE2, 0x73, 0x00 };
+static const BYTE SIG_MT_HOOK_ADDR_ALPHAVIT_PRN1[] = { 0xFF, 0x15, 0x74, 0xE2, 0x73, 0x00 };
+static const BYTE SIG_MT_HOOK_ADDR_ALPHAVIT_PRN2[] = { 0xFF, 0x15, 0x74, 0xE2, 0x73, 0x00 };
+static const BYTE SIG_MT_HOOK_ADDR_ALPHAVIT_CMP[] = { 0xFF, 0x15, 0xB0, 0xE2, 0x73, 0x00 };
+static const BYTE SIG_MT_HOOK_ADDR_CHECKTOPIC[] = { 0x8A, 0x08, 0x80, 0xF9, 0x0A, 0x74 };
+static const BYTE SIG_MT_HOOK_ADDR_MARK_TOPIC[] = { 0x83, 0xC9, 0xFF, 0x33, 0xC0, 0x8B, 0xFE };
+static const BYTE SIG_MT_ADDR_CHAR_CONVERT_TBL1[] = { 0x41, 0x41, 0x41, 0x41, 0x8E, 0x8F, 0x92, 0x80 };
+static const BYTE SIG_MT_ADDR_CHAR_CONVERT_TBL2[] = { 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0xC6, 0xC7 };
+static const BYTE SIG_MT_ADDR_PAGE_BREAK_STR[] = { 0x3C, 0x50, 0x3E, 0x0A, 0x00, 0x00 };
+static const BYTE SIG_MT_HOOK_ADDR_QUESTSPARSE[] = { 0x8B, 0x54, 0x24, 0x10, 0x43, 0x89 };
+static const BYTE SIG_MT_ADDR_JOURNAL_PARSE[] = { 0x74, 0x04, 0x3C, 0x23, 0x75, 0x01 };
+static const BYTE SIG_MT_HOOK_ADDR_ENTERCHAR[] = { 0x83, 0xC9, 0xFF, 0x33, 0xC0, 0x8D, 0x7C };
+static const BYTE SIG_MT_HOOK_ADDR_ENTERCHAR_MULTISTRING[] = { 0xA1, 0xE0, 0xE4, 0x7C, 0x00 };
+static const BYTE SIG_MT_HOOK_ADDR_GETKEYDATA[] = { 0x55, 0x68, 0x00, 0x01, 0x00, 0x00 };
+static const BYTE SIG_MT_HOOK_ADDR_ENTER_MENU[] = { 0x8B, 0x15, 0x1C, 0xCE, 0x7B, 0x00 };
+static const BYTE SIG_MT_HOOK_ADDR_LEAVE_MENU[] = { 0x8B, 0x0D, 0x1C, 0xCE, 0x7B, 0x00 };
+static const BYTE SIG_MT_ADDR_UPDATE_AC[] = { 0x8B, 0x0D, 0x1C, 0xCE, 0x7B, 0x00 };
+static const BYTE SIG_MT_HOOK_ADDR_ITEM_INFO[] = { 0x3D, 0x41, 0x52, 0x4D, 0x4F };
+static const BYTE SIG_MT_ADDR_ITEM_INFO_NORMAL_EXIT[] = { 0x0F, 0x8F, 0x48, 0x01, 0x00, 0x00 };
+static const BYTE SIG_MT_ADDR_ITEM_INFO_MY_EXIT[] = { 0x33, 0xC0, 0x8A, 0x46, 0x6B };
+static const BYTE SIG_MT_HOOK_ADDR_CONSOLE[] = { 0x0F, 0x84, 0x18, 0x01, 0x00, 0x00 };
+static const BYTE SIG_MT_GAME_CON_PRINTF[] = { 0x33, 0xC0, 0x66, 0xA1, 0x84, 0x94, 0x7C };
+static const BYTE SIG_MT_GAME_POPUP_PRINT[] = { 0x83, 0xEC, 0x08, 0x55, 0x56, 0x57 };
+static const BYTE SIG_MT_HOOK_ADDR_GAMEFRAME[] = { 0x8B, 0x0D, 0x1C, 0xD3, 0x7B, 0x00 };
 
 // Таблица сигнатур Bloodmoon-раскладки (Version=MB/MTB)
 static const CodeSignature BLOODMOON_SIGNATURES[] = {
@@ -251,6 +302,37 @@ static const CodeSignature BLOODMOON_SIGNATURES[] = {
 	{ "hook_addr_gameframe", 0x00417227, SIG_HOOK_ADDR_GAMEFRAME, 6 },
 };
 static const int BLOODMOON_SIGNATURE_COUNT = ( int )( sizeof( BLOODMOON_SIGNATURES ) / sizeof( BLOODMOON_SIGNATURES[0] ) );
+
+
+// Таблица сигнатур Tribunal-раскладки (Version=MT, 1.3.1029)
+static const CodeSignature TRIBUNAL_SIGNATURES[] = {
+	{ "hook_addr_dictstr", 0x00573EBE, SIG_MT_HOOK_ADDR_DICTSTR, 7 },
+	{ "hook_addr_travel_printf", 0x00610976, SIG_MT_HOOK_ADDR_TRAVEL_PRINTF, 6 },
+	{ "hook_addr_alphavit_prn1", 0x005CF06C, SIG_MT_HOOK_ADDR_ALPHAVIT_PRN1, 6 },
+	{ "hook_addr_alphavit_prn2", 0x005CF1BE, SIG_MT_HOOK_ADDR_ALPHAVIT_PRN2, 6 },
+	{ "hook_addr_alphavit_cmp", 0x005CEDD8, SIG_MT_HOOK_ADDR_ALPHAVIT_CMP, 6 },
+	{ "hook_addr_checktopic", 0x0040B892, SIG_MT_HOOK_ADDR_CHECKTOPIC, 6 },
+	{ "hook_addr_mark_topic", 0x004AD6E3, SIG_MT_HOOK_ADDR_MARK_TOPIC, 7 },
+	{ "addr_char_convert_tbl1", 0x0076DA3C, SIG_MT_ADDR_CHAR_CONVERT_TBL1, 8 },
+	{ "addr_char_convert_tbl2", 0x0078AA78, SIG_MT_ADDR_CHAR_CONVERT_TBL2, 8 },
+	{ "addr_page_break_str", 0x0076EB88, SIG_MT_ADDR_PAGE_BREAK_STR, 6 },
+	{ "hook_addr_questsparse", 0x00431D31, SIG_MT_HOOK_ADDR_QUESTSPARSE, 6 },
+	{ "addr_journal_parse", 0x004AE380, SIG_MT_ADDR_JOURNAL_PARSE, 6 },
+	{ "hook_addr_enterchar", 0x00642629, SIG_MT_HOOK_ADDR_ENTERCHAR, 7 },
+	{ "hook_addr_enterchar_multistring", 0x0063C072, SIG_MT_HOOK_ADDR_ENTERCHAR_MULTISTRING, 5 },
+	{ "hook_addr_getkeydata", 0x00406724, SIG_MT_HOOK_ADDR_GETKEYDATA, 6 },
+	{ "hook_addr_enter_menu", 0x0058C830, SIG_MT_HOOK_ADDR_ENTER_MENU, 6 },
+	{ "hook_addr_leave_menu", 0x0058C9C0, SIG_MT_HOOK_ADDR_LEAVE_MENU, 6 },
+	{ "addr_update_ac", 0x005C5460, SIG_MT_ADDR_UPDATE_AC, 6 },
+	{ "hook_addr_item_info", 0x005889D6, SIG_MT_HOOK_ADDR_ITEM_INFO, 5 },
+	{ "addr_item_info_normal_exit", 0x005889DB, SIG_MT_ADDR_ITEM_INFO_NORMAL_EXIT, 6 },
+	{ "addr_item_info_my_exit", 0x00588C6A, SIG_MT_ADDR_ITEM_INFO_MY_EXIT, 5 },
+	{ "hook_addr_console", 0x004F78B0, SIG_MT_HOOK_ADDR_CONSOLE, 6 },
+	{ "game_con_printf", 0x0040F950, SIG_MT_GAME_CON_PRINTF, 7 },
+	{ "game_popup_print", 0x005F05E0, SIG_MT_GAME_POPUP_PRINT, 6 },
+	{ "hook_addr_gameframe", 0x00416F67, SIG_MT_HOOK_ADDR_GAMEFRAME, 6 },
+};
+static const int TRIBUNAL_SIGNATURE_COUNT = ( int )( sizeof( TRIBUNAL_SIGNATURES ) / sizeof( TRIBUNAL_SIGNATURES[0] ) );
 
 //////////////////////////////////////////////////////////////////////////
 // Структурная проверка адресов
@@ -350,9 +432,8 @@ static BOOL CheckCrcMatchesDeclaredVersion( DWORD crc )
 			return FALSE;
 		}
 		ReportFatalError( "Не удалось подтвердить раскладку Tribunal: CRC секции .text = 0x%08X\n"
-			"не совпал с ожидаемым 0x%08X.\n"
-			"В этой сборке text.dll байтовые сигнатуры Tribunal недоступны, поэтому без совпадения CRC\n"
-			"продолжать нельзя. Если у вас Bloodmoon — поставьте Version=MTB.",
+			"не совпал с ожидаемым 0x%08X (Morrowind+Tribunal 1.3.1029).\n"
+			"Если у вас Bloodmoon — поставьте Version=MTB; если ванильная 1С-версия — Version=M.",
 			crc, (DWORD)TRIBUNAL_CRC );
 		return FALSE;
 	}
@@ -444,7 +525,24 @@ static BOOL ValidateLayout()
 	if ( mw_version == MW_TRIBUNAL )
 	{
 		// CRC уже подтверждён в CheckCrcMatchesDeclaredVersion(). Дополнительно
-		// ловим грубую ошибку "MT на Bloodmoon-exe" по совпадению сигнатур.
+		// сверяем байтовые сигнатуры Tribunal (сняты с 1.3.1029): они ловят
+		// расхождения, невидимые для CRC (например, сторонний патч).
+		int mismatches = 0;
+		for ( int i = 0; i < TRIBUNAL_SIGNATURE_COUNT; i++ )
+		{
+			if ( !VerifySignature( TRIBUNAL_SIGNATURES[i] ) )
+				mismatches++;
+		}
+
+		if ( mismatches > 0 )
+		{
+			ReportFatalError( "Не удалось подтвердить версию Morrowind.exe: из %d проверок Tribunal не совпало %d.\n"
+				"Ожидается Morrowind+Tribunal 1.3.1029. Если у вас Bloodmoon — поставьте Version=MTB.\n"
+				"Подробности — в 00_text_dll_error.log.", TRIBUNAL_SIGNATURE_COUNT, mismatches );
+			return FALSE;
+		}
+
+		// Ловим грубую ошибку "MT на Bloodmoon-exe" по совпадению сигнатур Bloodmoon.
 		int matched = CountMatchedSignatures( BLOODMOON_SIGNATURES, BLOODMOON_SIGNATURE_COUNT );
 		if ( matched >= ( BLOODMOON_SIGNATURE_COUNT * 8 ) / 10 )
 		{
