@@ -123,13 +123,72 @@ static void NoCDPatchBloodmoon()
 		{ 0x00424D6C, (BYTE*)"\xE8\x8F\x26\x05\x00", 5, (BYTE*)"\x90\x90\x90\x90\x90" }, // call sub_477400 (диалог) -> nop, ветка state 1
 		{ 0x00424F11, (BYTE*)"\xE8\xEA\x24\x05\x00", 5, (BYTE*)"\x90\x90\x90\x90\x90" }, // call sub_477400 -> nop, ветка state 2/3
 	};
-	for (int i = 0; i < 4; i++)
+	for (int i = 0; i < 6; i++)
 	{
 		if (VerifyBytes(p[i].addr, p[i].from, p[i].flen))
 			newmemcpy(p[i].addr, (DWORD)p[i].to, p[i].flen);
 		else
 			ANGEL_LOG("NoCDPatchBloodmoon: байты по 0x%08X не совпали - узел пропущен.", p[i].addr);
 	}
+}
+
+// Поддержка HD-роликов (например, mw_logo.bik 1280x720 из GOTY-набора 1С).
+// Конвейер видео в exe 1.6.1820 жёстко рассчитан на 640x480:
+//   - буфер кадра выделяется 0x12C000 байт (640*480*4) и обнуляется на 0x4B000 DWORD;
+//   - BinkCopyToBuffer вызывается с destheight=480 и destpitch=2560 (640*4).
+// Для ролика 1280x720 bink пишет 5120 байт на строку и переполняет буфер ->
+// краш 0xC0000005 внутри binkw32.dll (проверено по WER: binkw32.dll+0x1D35E/0x20DF3).
+// Morrowind Code Patch решает это теми же четырьмя узлами (сверено с MCP-exe):
+//   - 0x64F748: malloc 0x12C000 -> 0x800000 (8 МБ);
+//   - 0x64F75C: memset 0x4B000 -> 0x200000 DWORD;
+//   - 0x64F7E8: destheight 0x1E0 -> 0x400 (1024);
+//   - 0x64F7ED: destpitch 0xA00 -> 0x2000 (8192).
+// Если байты уже изменены (например, MCP) - узлы пропускаются с логом.
+static void VideoPatchBloodmoon()
+{
+	// Поддержка HD-роликов (mw_logo.bik 1280x720 из GOTY-набора 1С).
+	// Конвейер видео exe 1.6.1820 рассчитан на мелкий кадр: буфер 0x12C000 байт
+	// (640*480*4), BinkCopyToBuffer(destheight=480, destpitch=2560), цикл копирования
+	// строк на 0x100 итераций с шагом 0x800, объект-текстура 256x512 (push 100h/200h).
+	// Для 720p bink пишет 5120 б/строку -> переполнение буфера -> краш 0xC0000005
+	// в binkw32.dll (WER: binkw32.dll+0x1D35E/0x20DF3). Morrowind Code Patch чинит
+	// это 14 узлами (полный байтовый дифф региона 0x64F000-0x650000 чистый vs MCP exe):
+	//  A) конструктор видеообъекта sub_64F5B0: размер текстуры 256x512 -> 1024x2048;
+	//  B) буфер кадра: malloc 1.2МБ -> 8МБ, memset 0x4B000 -> 0x200000 DWORD,
+	//     BinkCopyToBuffer: destheight 480 -> 1024, destpitch 2560 -> 8192;
+	//  C) цикл копирования строк sub_64F7C0: 0x100 -> 0x400 итераций, шаг 0x800 -> 0x2000,
+	//     второй копирующий блок (stride 512) выброшен (dec eax / jnz / jmp);
+	//  D) [esi+8]==NULL: jz loc_64FA01 -> jmp loc_64FBFD (пропуск блока текстуры);
+	//  E) вторая функция рендера (0x64FC30+): 256x512 -> 1024x2048, jnz -> nop+jmp.
+	// Если байты уже изменены (MCP) - узлы пропускаются с логом.
+	struct { DWORD addr; const BYTE* from; int flen; const BYTE* to; } p[] = {
+		{ 0x0064F5DF, (BYTE*)"\x68\x00\x01\x00\x00", 5, (BYTE*)"\x68\x00\x04\x00\x00" }, // A: ширина текстуры 0x100 -> 0x400
+		{ 0x0064F5E4, (BYTE*)"\x68\x00\x02\x00\x00", 5, (BYTE*)"\x68\x00\x08\x00\x00" }, // A: высота текстуры 0x200 -> 0x800
+		{ 0x0064F748, (BYTE*)"\x68\x00\xC0\x12\x00", 5, (BYTE*)"\x68\x00\x00\x80\x00" }, // B: malloc 1.2МБ -> 8МБ
+		{ 0x0064F75C, (BYTE*)"\xB9\x00\xB0\x04\x00", 5, (BYTE*)"\xB9\x00\x00\x20\x00" }, // B: memset 0x4B000 -> 0x200000 DWORD
+		{ 0x0064F7E8, (BYTE*)"\x68\xE0\x01\x00\x00", 5, (BYTE*)"\x68\x00\x04\x00\x00" }, // B: destheight 480 -> 1024
+		{ 0x0064F7ED, (BYTE*)"\x68\x00\x0A\x00\x00", 5, (BYTE*)"\x68\x00\x20\x00\x00" }, // B: destpitch 2560 -> 8192
+		{ 0x0064F885, (BYTE*)"\xB8\x00\x01\x00\x00", 5, (BYTE*)"\xB8\x00\x04\x00\x00" }, // C: счётчик строк 0x100 -> 0x400
+		{ 0x0064F8AA, (BYTE*)"\x81\xC6\x00\x08\x00\x00", 6, (BYTE*)"\x81\xC6\x00\x20\x00\x00" }, // C: шаг esi 0x800 -> 0x2000
+		{ 0x0064F8B2, (BYTE*)"\x81\xC3\x00\x08\x00\x00", 6, (BYTE*)"\x81\xC3\x00\x20\x00\x00" }, // C: шаг ebx 0x800 -> 0x2000
+		{ 0x0064F8BF, (BYTE*)"\x8B\xF3\x8B\xFD\xF3", 5, (BYTE*)"\x48\x75\xC8\xEB\x17" }, // C: второй копирующий блок -> dec eax / jnz / jmp
+		{ 0x0064FC43, (BYTE*)"\x68\x00\x01\x00\x00", 5, (BYTE*)"\x68\x00\x04\x00\x00" }, // E: ширина 0x100 -> 0x400
+		{ 0x0064FC48, (BYTE*)"\x68\x00\x02\x00\x00", 5, (BYTE*)"\x68\x00\x08\x00\x00" }, // E: высота 0x200 -> 0x800
+		{ 0x0064FC71, (BYTE*)"\x0F\x85\x94\x01\x00\x00", 6, (BYTE*)"\x90\xE9\x94\x01\x00\x00" }, // E: jnz loc_64FE0B -> nop + jmp loc_64FE0B
+	};
+	for (int i = 0; i < 13; i++)
+	{
+		if (VerifyBytes(p[i].addr, p[i].from, p[i].flen))
+			newmemcpy(p[i].addr, (DWORD)p[i].to, p[i].flen);
+		else
+			ANGEL_LOG("VideoPatchBloodmoon: байты по 0x%08X не совпали (возможно, уже пропатчено MCP) - узел пропущен.", p[i].addr);
+	}
+	// Особый случай: jz с rel32=0xF5 (6 байт: 0F 84 F5 00 00 00) -> jmp с rel32=0x2F2
+	// (5 байт: E9 F2 02 00 00); 6-й байт (00) остаётся, он и так был 00.
+	if (VerifyBytes(0x0064F906, (BYTE*)"\x0F\x84\xF5\x00\x00\x00", 6))
+		newmemcpy(0x0064F906, (DWORD)"\xE9\xF2\x02\x00\x00", 5);
+	else
+		ANGEL_LOG("VideoPatchBloodmoon: байты по 0x0064F906 не совпали (возможно, уже пропатчено MCP) - узел пропущен.");
 }
 
 void NoCDPatch()
@@ -147,6 +206,7 @@ void NoCDPatch()
 	if( mw_version == MW_BLOODMOON )
 	{
 		NoCDPatchBloodmoon();
+		VideoPatchBloodmoon();
 		return;
 	}
 }
