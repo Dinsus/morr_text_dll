@@ -112,6 +112,14 @@ BOOL PRIVATE Initialize(void)
         CreateFirstLightLog("Initialize: ANGEL_TEST_BUILD - [Test] CrashNow=1: фильтр установлен, хост упадёт после LoadLibrary.");
         InitCrashDumpSystem();
     }
+    if (GetPrivateProfileIntA("Test", "ScannerRun", 0, ".\\Angel.ini") != 0)
+    {
+        // Фаза 2.2: стенд проверки сканера БЕЗ Morrowind.exe. Хост (he_load_host)
+        // грузит DLL, ждёт и выгружает: InitCoreScanner -> модули -> итоги в Shutdown.
+        // Боевые exe-хуки не ставятся (ANGEL_TEST_BUILD).
+        CreateFirstLightLog("Initialize: ANGEL_TEST_BUILD - [Test] ScannerRun=1: запускаю InitCoreScanner.");
+        InitCoreScanner();
+    }
     return TRUE;
 #endif
     remove("NewWarnings.txt"); // Удаляем старый лог ошибок (это можно будет убрать позже)

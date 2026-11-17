@@ -188,7 +188,7 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 
 ### Фаза 2 — Windows-API мониторы (кросс-версионные) 🔄
 - 2.1 ✅ FileSystemMonitor: + хук CreateFileW (GetProcAddress kernel32), пропуск системных путей (Windows/Program Files/TEMP/text_DLL) из детального лога, отдельная пометка «ФАЙЛ НЕ НАЙДЕН» (код 2/3) + счётчик g_fsNotFound, итоги сессии расширены. Тест: 8/8 живых (M, MT, MB, MTB × 2, тройка, 40 с); CreateFileW-хук и not-found-отчёты в логах.
-- 2.2 ⬜ MemoryMonitor (VirtualAlloc/HeapAlloc/HeapFree): рост кучи, double-free; MinHook-статусы.
+- 2.2 ✅ MemoryMonitor: + хук HeapFree (ошибки = индикатор double-free), байтовые счётчики VirtualAlloc/HeapAlloc, снимки памяти процесса (K32GetProcessMemoryInfo) в Init/Shutdown — рост за сессию, баланс блоков alloc/free, MinHook-статусы 1-9 (все = 0). Стенд-хост tools\he_load_host.cpp (+ [Test] ScannerRun=1 в ANGEL_TEST_BUILD): штатная выгрузка → итоги сессии в логах. Тест: стенд (хуки 1-9, итоги, память 10784→10020 КБ) + 4/4 живых в M/MT/MB/MTB.
 - 2.3 ⬜ GraphicsMonitor (Direct3D 8: vtable IDirect3D8/CreateDevice/ресурсы), текстуры/device lost.
 - 2.4 ⬜ AudioMonitor (DirectSound: CreateSoundBuffer и т.д.).
 - 2.5 ⬜ Производительность: FPS-замер до/после, лимит накладных расходов (≤1-2%), стресс-тест FileSystem.
@@ -242,3 +242,4 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 | 18.11.2026 | 1.5 | EventStream: ринг-буфер + consumer-поток, вывод text_DLL\eventstream\; дефект 7 закрыт; батарея 1.5 5/5 живых | b94f608 |
 | 18.11.2026 | 1.6 | LogAngel на стековых буферах (без аллокаций кучи на строку); финальная батарея Фазы 1: 10/10 живых (MTB 5×тройка+2×все модули, M 3×тройка, все с фильтром) | 0e231d9 |
 | 18.11.2026 | 2.1 | FileSystemMonitor: хук CreateFileW, пропуск системных путей, пометка «ФАЙЛ НЕ НАЙДЕН»; тест 8/8 на всех 4 установках | a16f73e |
+| 18.11.2026 | 2.2 | MemoryMonitor: HeapFree-хук, байтовые счётчики, рост памяти процесса, баланс блоков; стенд-хост he_load_host; 4/4 живых | — |
