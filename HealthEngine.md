@@ -246,4 +246,4 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 | 18.11.2026 | 2.2 | MemoryMonitor: HeapFree-хук, байтовые счётчики, рост памяти процесса, баланс блоков; стенд-хост he_load_host; 4/4 живых | 9e67559 |
 | 18.11.2026 | 2.3 | GraphicsMonitor: vtable D3D8 (CreateDevice/Present/Reset/ресурсы), счётчик кадров, device lost; MTB и M живы | db27df2 |
 | 18.11.2026 | 2.4 | AudioMonitor: DirectSoundCreate8/Create + COM-прокси IDirectSound8/IDirectSoundBuffer (vtable-подмена → вечная рекурсия, 3 смерти C00000FD); стенд he_audio_host зелёный, MTB 2×90 сек живы | 449d0fd |
-| 18.11.2026 | 2.5 | Производительность: MTB 2×300 сек, база vs полный сканер — 106800 кадров (~355 FPS) в обоих, оверхед 0% (±0.56% точность); стресс FileSystem пройден; Фаза 2 закрыта | — |
+| 18.11.2026 | 2.5 | Производительность: MTB 2×300 сек, база vs полный сканер — 106800 кадров (~355 FPS) в обоих, оверхед 0% (±0.56% точность); стресс FileSystem пройден; Фаза 2 закрыта | f6b7c25 |
