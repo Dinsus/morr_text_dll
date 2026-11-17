@@ -185,8 +185,7 @@ BOOL PRIVATE Initialize(void)
         InitNotCriticalWarnings();
     }
 
-    // 3-4. Консоль и Глубинный Сканер ставят хуки на адреса Morrowind.exe,
-    // поэтому в режиме M (адресов нет) они пропускаются.
+    // 3. Консоль ставит хуки на адреса Morrowind.exe — только для не-M.
     if (mw_version != MW_MORROWIND)
     {
         // 3. Активируем нашу модульную консоль
@@ -195,13 +194,15 @@ BOOL PRIVATE Initialize(void)
             CreateFirstLightLog("Initialize: Запуск InitConsole (Модульная Консоль)...");
             InitConsole();
         }
+    }
 
-        // 4. Включаем "Глубинный Сканер", если он активирован
-        if (GetPrivateProfileInt("DeepScanner", "Enable", 1, ".\\Angel.ini") != 0)
-        {
-            CreateFirstLightLog("Initialize: Запуск InitCoreScanner (Глубинный Сканер)...");
-            InitCoreScanner();
-        }
+    // 4. Глубинный Сканер (Фаза 1.4): его хуки — Win-API (CreateFileA, HeapAlloc,
+    // Direct3DCreate8, DirectSoundCreate8) и файловый анализ, они НЕ зависят от
+    // адресов Morrowind.exe, поэтому сканер работает и в режиме M.
+    if (GetPrivateProfileInt("DeepScanner", "Enable", 1, ".\\Angel.ini") != 0)
+    {
+        CreateFirstLightLog("Initialize: Запуск InitCoreScanner (Глубинный Сканер)...");
+        InitCoreScanner();
     }
     CreateFirstLightLog("Initialize: Все системы успешно инициализированы.");
     return TRUE;
@@ -211,8 +212,11 @@ static BOOL PRIVATE Unload(void)
 {
     if (mw_version == MW_MORROWIND)
     {
-        // Режим M: хуки не запускались — освобождаем только ванильные словари.
+        // Режим M: освобождаем ванильные словари. Сканер (Фаза 1.4) теперь может
+        // быть включён и в M, поэтому гасим его тоже; ShutdownCoreScanner сам
+        // проверяет enableScanner и при выключенном сканере просто выходит.
         FreeVanillaData();
+        ShutdownCoreScanner();
         // Выписываем накопленные строки лога перед выходом (Фаза 1.1).
         FlushAngelLogs(false);
         return TRUE;
