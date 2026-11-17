@@ -102,6 +102,11 @@ BOOL PRIVATE Initialize(void)
         return FALSE;
     }
     CreateFirstLightLog("Initialize: ANGEL_TEST_BUILD - ванильные словари загружены.");
+    // Фаза 5.4: стенд не содержит движка. После словарей принудительно ставим
+    // неизвестную версию exe, чтобы движковые мониторы (Model/Script/Physics/
+    // Texture) вернули rva=0 и НЕ верифицировали память маленького хоста.
+    mw_version = MW_UNKNOWN;
+    CreateFirstLightLog("Initialize: ANGEL_TEST_BUILD - mw_version=MW_UNKNOWN: движковые exe-хуки отключены.");
     if (GetPrivateProfileIntA("Test", "CrashNow", 0, ".\\Angel.ini") != 0)
     {
         // Фаза 1.3: харнесс искусственного краша. Устанавливаем фильтр и падаем,
