@@ -239,4 +239,4 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 | 18.11.2026 | 1.2 | MinHook-синглтон; краш тройки FS+GFX+MEM побеждён (TLS-флаг в хуке HeapAlloc = AV до создания TLS-вектора потока; откат на глобальный); MH_DisableHook в фильтре; батарея 1.2h 5/5 | d6853df |
 | 18.11.2026 | 1.3 | g_engineLogPath заполняется (SetEngineLogPath), отчёт+дамп подтверждены харнессом he_crash_host в стенде | d6853df |
 | 18.11.2026 | 1.4 | Сканер в режиме M (ваниль 1.2.0722): DeepScanner вне условия версии, ShutdownCoreScanner в Unload; детуры памяти → счётчики Interlocked (CRT убран), FS → лимиты 200/50; батарея 1.4-counter 8/8 живых | b9fa843 |
-| 18.11.2026 | 1.5 | EventStream: ринг-буфер + consumer-поток, вывод text_DLL\eventstream\; дефект 7 закрыт; батарея 1.5 5/5 живых | — |
+| 18.11.2026 | 1.5 | EventStream: ринг-буфер + consumer-поток, вывод text_DLL\eventstream\; дефект 7 закрыт; батарея 1.5 5/5 живых | b94f608 |
