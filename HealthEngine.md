@@ -146,6 +146,25 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 - Патч-скрипты — Python-скрипты во временной папке (%TEMP%), шаблон: точная замена блоков
   с assert'ами, EOL-нормализация, проверка после записи.
 
+### 4.6. Референсные исходники (вне git, папка `_reference\`)
+
+Пользователь предоставил сторонние исходники — класть в `D:\Games\MFR\game\text_dll-master-neural-revision\_reference\`
+(папка в .gitignore: в git исходники НЕ тащим, они огромные). Подпапки и зачем:
+
+- `gamebryo_1.1_evaluation\`, `gamebryo_1.2_source\`, `gamebryo_1.2_sdks\`, `1 Gamebryo1.1.chm` —
+  САМОЕ ценное: Морровинд построен на NetImmerse/Gamebryo 1.x. .chm — класс-референс Ni*
+  (имена классов, виртуальные таблицы, структуры) → Фаза 4 (ModelMonitor/NIF, TextureMonitor,
+  рендер) и RE в IDA: даёт имена вместо sub_XXXX.
+- `mge\` (MGE XE) — хуки d3d8/Direct3D, рендер-пайплайн → образец для Фазы 2.3 (GraphicsMonitor,
+  vtable-хуки IDirect3D8).
+- `mwse\` — скриптовый VM, структуры диалогов/записей → Фаза 4.4 (ScriptMonitor) + баг
+  «длинные скрипты в диалогах TR» из роадмапа. Осторожно: MWSE целится в английский exe 1.6.1820,
+  адреса на русский переносить нельзя — только структуры/опкоды.
+- `mcp\` — копия исходников MCP (сейчас также в Desktop: «0.5 text.dll refactoring\0.2 исходники»;
+  установленный набор — D:\Games\MFR\game\mcpatch\).
+- `gamebryo_2.6\`, `gamebryo_3.2\` — низкий приоритет (эпохи Oblivion/Fallout); пригодится только
+  для сверки отдельных Ni-классов и vtable-конвенций. Можно не класть.
+
 ## 5. ПЛАН по фазам
 
 ### Фаза 0 — Аудит и базовый стенд ⬜
