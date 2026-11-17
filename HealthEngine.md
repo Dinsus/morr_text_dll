@@ -208,11 +208,11 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 - 4.5 ✅ PhysicsMonitor: события проваливания сквозь мир (подписка на коллизии).
 - 4.6 ✅ Все новые адреса — в tools\verify_layout.py (3 профиля, VerifyBytes в DLL).
 
-### Фаза 5 — Отладка крашей и сводные отчёты ⬜
+### Фаза 5 — Отладка крашей и сводные отчёты ✅
 - 5.1 ✅ CrashDumpSystem end-to-end: искусственный краш → .dmp + текстовый отчёт + стек (без PDB — адреса/модули).
 - 5.2 ✅ StackTracer: StackWalk64, символы только по адресам модулей; зафиксировать ограничения.
 - 5.3 ✅ Интеграция NotCriticalWarnings → EventStream (консольные сообщения как события).
-- 5.4 ⬜ Единый формат отчётов; документация docs/health-engine/.
+- 5.4 ✅ Единый формат отчётов и вывод по «итогам при штатном выходе»: docs/health-engine/05-reports-and-exit.md (игра виснет при WM_CLOSE даже без Text.dll — среда; стенд FreeLibrary/ExitProcess дописывает всё; стенд-краш 10 модулей закрыт фиксом mw_version=MW_UNKNOWN в тест-ветке).
 
 ### Фаза 6 — Полировка, тесты, релиз ⬜
 - 6.1 ⬜ Долгие тесты (1+ час) на всех 4 установках, проверка логов/утечек.
@@ -258,3 +258,4 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 | 18.11.2026 | 5.1 | CrashDumpSystem end-to-end подтверждён харнессом (стенд he-crash-stand, свежая _build_test): log_session_crash_*.txt полный (код 0xC0000005, адрес, модуль, регистры, стек 4 кадра) + дамп 5.3 МБ | 44797e7 |
 | 18.11.2026 | 5.2 | StackTracer: уже использует SymInitialize+StackWalk64(I386)+SymFromAddr (dbghelp.lib), 100 кадров; ограничение «нет PDB движка — имена только из экспортов» зафиксировано в 5.4 | 44797e7 |
 | 18.11.2026 | 5.3 | NotCriticalWarnings → EventStream: оба хука буферизованы через AngelLogRaw (дефект 3 закрыт) + LogEvent в ринг; стенд TestNcw зелёный (3 строки в файл, событие NotCriticalWarnings в eventstream, чистая выгрузка); живой тест MTB — хуки встали, 0 сообщений в меню (норма) | 44797e7 |
+| 18.11.2026 | 5.4 | Единый формат отчётов (таблица артефактов) + вывод по «итогам при штатном выходе»: игра виснет при WM_CLOSE даже без Text.dll (среда автоматизации, не дефект сканера); стенд FreeLibrary/ExitProcess дописывает все итоги; стенд-краш «10 модулей» закрыт фиксом mw_version=MW_UNKNOWN в тест-ветке; док docs/health-engine/05-reports-and-exit.md | e7a9457 |
