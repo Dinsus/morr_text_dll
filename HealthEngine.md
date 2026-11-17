@@ -247,5 +247,5 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 | 18.11.2026 | 2.3 | GraphicsMonitor: vtable D3D8 (CreateDevice/Present/Reset/ресурсы), счётчик кадров, device lost; MTB и M живы | db27df2 |
 | 18.11.2026 | 2.4 | AudioMonitor: DirectSoundCreate8/Create + COM-прокси IDirectSound8/IDirectSoundBuffer (vtable-подмена → вечная рекурсия, 3 смерти C00000FD); стенд he_audio_host зелёный, MTB 2×90 сек живы | 449d0fd |
 | 18.11.2026 | 2.5 | Производительность: MTB 2×300 сек, база vs полный сканер — 106800 кадров (~355 FPS) в обоих, оверхед 0% (±0.56% точность); стресс FileSystem пройден; Фаза 2 закрыта | f6b7c25 |
-| 18.11.2026 | 3.1+3.2 | PatternMatcher (штормы/повторы/не-найденные, вооружение 30 сек) и TemporalAnalyzer (пульс, шторм, тренд) — фоновые аналитики на SnapshotEventsSince ринга | — |
+| 18.11.2026 | 3.1+3.2 | PatternMatcher (штормы/повторы/не-найденные, вооружение 30 сек) и TemporalAnalyzer (пульс, шторм, тренд) — фоновые аналитики на SnapshotEventsSince ринга | e5ec3e6 |
 | 18.11.2026 | 3.3-3.5 | CorrelationEngine «Пророк», ConflictReporter (conflicts_<ts>.txt), ModConflictAnalyzer (порядок модов, дедуп), EspParser: все типы TES3 (Morrowind.esm 18361 объект, 46.7К записей, HEDR-фикс); тест 150 сек зелёный | — |
