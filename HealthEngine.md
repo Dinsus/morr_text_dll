@@ -251,4 +251,4 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 | 18.11.2026 | 3.3-3.5 | CorrelationEngine «Пророк», ConflictReporter (conflicts_<ts>.txt), ModConflictAnalyzer (порядок модов, дедуп), EspParser: все типы TES3 (Morrowind.esm 18361 объект, 46.7К записей, HEDR-фикс); тест 150 сек зелёный | e5ec3e6 |
 | 18.11.2026 | 4.1 | Карта адресов движка по 3 exe (IDA): NIF-валидатор/DDS-парсер/VM-интерпретатор/коллизионная сетка; док docs/health-engine/04-engine-map.md | 66eedba |
 | 18.11.2026 | 4.2 | ModelMonitor: хук NIF-валидатора (RVA по версии, VerifyBytes, лимиты); живой тест 60 сек на M (0x2AE290), MT (0x2BAA60), MTB (0x2C3790) — все живы | 66eedba |
-| 18.11.2026 | 4.3 | TextureMonitor: хук DDS-парсера движка (RVA 0x2F2670/0x2FEF90/0x307C10, сигнатура 32 б, VerifyBytes); лог ширина/высота после оригинала, лимит 100; ошибки — лимит 50. Тесты M/MT/MTB живы, 100 проверок OK, 0 ошибок | 48BF81E6 |
+| 18.11.2026 | 4.3 | TextureMonitor: хук DDS-парсера движка (RVA 0x2F2670/0x2FEF90/0x307C10, сигнатура 32 б, VerifyBytes); лог ширина/высота после оригинала, лимит 100; ошибки — лимит 50. Тесты M/MT/MTB живы, 100 проверок OK, 0 ошибок | 6f897ab |
