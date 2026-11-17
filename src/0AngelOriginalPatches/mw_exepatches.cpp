@@ -366,79 +366,93 @@ void NoCDPatch()
 }
 
 
+static void FixLoadBsaBM();
+static void FixLoadBsaTribunal();
+static void ApplyFixLoadBsa(const struct FixLoadBsaNode* nodes, int count, const char* label);
+
+// ---- Фикс загрузки BSA (порт Angel Death с проверкой байтов) ----
+// В оригинальном движке (включая русскую 1С-сборку) файл ресурса ищется
+// СНАЧАЛА в BSA-архивах (ключ Morrowind.ini [General] TryArchiveFirst) и только
+// потом в Data Files - распакованный файл мода проигрывал файлу в архиве.
+// Патч переворачивает порядок: Data Files -> BSA -> как есть -> повтор с
+// исходным расширением (.dds -> .tga/.bmp). Узлы сняты с sub_47A960 (1.6.1820)
+// и sub_476290 (1.3.1029) в IDA; старые слепые адреса tribunal (0x4785F7..)
+// указывали на реестровый код и удалены.
+struct FixLoadBsaNode
+{
+	DWORD addr;
+	const char* original;
+	int originalLen;
+	const char* patched;
+	int patchedLen;
+};
+
+static BOOL BytesMatch(DWORD addr, const char* bytes, int len)
+{
+	for (int i = 0; i < len; i++)
+		if (*((BYTE*)(addr + i)) != (BYTE)bytes[i])
+			return FALSE;
+	return TRUE;
+}
+
+static const FixLoadBsaNode FIXLOADBSA_BM_NODES[] =
+{
+	{ 0x0047AA37, "\x1A", 1, "\x38", 1 },
+	{ 0x0047AA5B, "\x14", 1, "\xDC", 1 },
+	{ 0x0047AA5C, "\x6A\x00\x8D\x44\x24\x1C", 6, "\x90\x90\x90\x90\x6A\x00", 6 },
+	{ 0x0047AA68, "\x84\xC0\x0F\x85\xAD\x00\x00\x00", 6, "\xE9\x80\x00\x00\x00", 5 },
+	{ 0x0047AAE5, "\x4C", 1, "\x44", 1 },
+	{ 0x0047AAE8, "\x6A\x00\x51\xFF\xD3\x83", 6, "\xE9\x65\xFF\xFF\xFF", 5 },
+	{ 0x0047AAED, "\x83\xC4\x08\x83\xF8\xFF\x0F\x85\x8A\x00\x00\x00", 12, "\x84\xC0\x75\x2C\xE9\x42\xFF\xFF\xFF\x90\x90\x90", 12 },
+};
+
+static const FixLoadBsaNode FIXLOADBSA_TRIBUNAL_NODES[] =
+{
+	{ 0x00476367, "\x1A", 1, "\x38", 1 },
+	{ 0x0047638B, "\x14", 1, "\xDC", 1 },
+	{ 0x0047638C, "\x6A\x00\x8D\x44\x24\x1C", 6, "\x90\x90\x90\x90\x6A\x00", 6 },
+	{ 0x00476398, "\x84\xC0\x0F\x85\xAD\x00\x00\x00", 6, "\xE9\x80\x00\x00\x00", 5 },
+	{ 0x00476415, "\x4C", 1, "\x44", 1 },
+	{ 0x00476418, "\x6A\x00\x51\xFF\xD3\x83", 6, "\xE9\x65\xFF\xFF\xFF", 5 },
+	{ 0x0047641D, "\x83\xC4\x08\x83\xF8\xFF\x0F\x85\x8A\x00\x00\x00", 12, "\x84\xC0\x75\x2C\xE9\x42\xFF\xFF\xFF\x90\x90\x90", 12 },
+};
+
+static void ApplyFixLoadBsa(const FixLoadBsaNode* nodes, int count, const char* label)
+{
+	for (int i = 0; i < count; i++)
+	{
+		const FixLoadBsaNode& n = nodes[i];
+		if (BytesMatch(n.addr, n.patched, n.patchedLen))
+		{
+			ANGEL_LOG("FixLoadBsa %s: узел 0x%08X уже применён.", label, n.addr);
+			continue;
+		}
+		if (!VerifyBytes(n.addr, (const BYTE*)n.original, n.originalLen))
+		{
+			ANGEL_LOG("FixLoadBsa %s: НЕОЖИДАННЫЕ байты по 0x%08X - узел пропущен.", label, n.addr);
+			continue;
+		}
+		newmemcpy(n.addr, (DWORD)n.patched, n.patchedLen);
+		ANGEL_LOG("FixLoadBsa %s: узел 0x%08X применён.", label, n.addr);
+	}
+}
+
 static void FixLoadBsaBM()
 {
-        FillBytes(0x47AA37,0x38);
-        FillBytes(0x47AA5B,0xDC);
-        FillBytes(0x47AA5C,0x90);
-        FillBytes(0x47AA5D,0x90);
-        FillBytes(0x47AA5E,0x90);
-        FillBytes(0x47AA5F,0x90);
-        FillBytes(0x47AA60,0x6A);
-        FillBytes(0x47AA61,0x00);
-        FillBytes(0x47AA68,0xE9);
-        FillBytes(0x47AA69,0x80);
-        FillBytes(0x47AA6A,0x00);
-        FillBytes(0x47AA6B,0x00);
-        FillBytes(0x47AA6C,0x00);
-        FillBytes(0x47AAE5,0x44);
-        FillBytes(0x47AAE8,0xE9);
-        FillBytes(0x47AAE9,0x65);
-        FillBytes(0x47AAEA,0xFF);
-        FillBytes(0x47AAEC,0xFF);
-        FillBytes(0x47AAED,0x84);
-        FillBytes(0x47AAEE,0xC0);
-        FillBytes(0x47AAEF,0x75);
-        FillBytes(0x47AAF0,0x2C);
-        FillBytes(0x47AAF1,0xE9);
-        FillBytes(0x47AAF2,0x42);
-        FillBytes(0x47AAF3,0xFF);
-        FillBytes(0x47AAF4,0xFF);
-        FillBytes(0x47AAF5,0xFF);
-        FillBytes(0x47AAF6,0x90);
-        FillBytes(0x47AAF7,0x90);
-        FillBytes(0x47AAF8,0x90);
+	ApplyFixLoadBsa(FIXLOADBSA_BM_NODES, 7, "1.6.1820");
 }
 
 static void FixLoadBsaTribunal()
 {
-        FillBytes(0x4785f7,0x38);//47AA37
-        FillBytes(0x47861b,0xDC);
-        FillBytes(0x47861C,0x90);
-        FillBytes(0x47861D,0x90);
-        FillBytes(0x47861E,0x90);
-        FillBytes(0x47861F,0x90);
-        FillBytes(0x478620,0x6A);
-        FillBytes(0x478621,0x00);
-        FillBytes(0x478628,0xE9);
-        FillBytes(0x478629,0x80);
-        FillBytes(0x47862A,0x00);
-        FillBytes(0x47862B,0x00);
-        FillBytes(0x47862C,0x00);
-        FillBytes(0x4786a5,0x44);
-        FillBytes(0x4786A8,0xE9);
-        FillBytes(0x4786A9,0x65);
-        FillBytes(0x4786AA,0xFF);
-        FillBytes(0x4786AC,0xFF);
-        FillBytes(0x4786AD,0x84);
-        FillBytes(0x4786AE,0xC0);
-        FillBytes(0x4786AF,0x75);
-        FillBytes(0x4786B0,0x2C);
-        FillBytes(0x4786B1,0xE9);
-        FillBytes(0x4786B2,0x42);
-        FillBytes(0x4786B3,0xFF);
-        FillBytes(0x4786B4,0xFF);
-        FillBytes(0x4786B5,0xFF);
-        FillBytes(0x4786B6,0x90);
-        FillBytes(0x4786B7,0x90);
-        FillBytes(0x4786B8,0x90);
+	ApplyFixLoadBsa(FIXLOADBSA_TRIBUNAL_NODES, 7, "1.3.1029");
 }
 
 void FixLoadBsa()
 {
-        if( mw_version == MW_BLOODMOON)
-                ANGEL_LOG("FixLoadBsaBM: пропущен для 1С-сборки 1.6.1820 (адреса 0x47AA37.. рассчитаны на английский exe, 1С-эталон BSA не патчил).");
-        if( mw_version == MW_TRIBUNAL)
-                ANGEL_LOG("FixLoadBsaTribunal: пропущен для 1.3.1029 (адреса 0x4785F7.. рассчитаны на другую сборку, 1С-эталон BSA не патчил).");
+	if( mw_version == MW_BLOODMOON )
+		FixLoadBsaBM();
+	if( mw_version == MW_TRIBUNAL )
+		FixLoadBsaTribunal();
 }
+
 /////////////////////////////////////////////////////////////////////////////
