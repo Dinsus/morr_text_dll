@@ -8,6 +8,9 @@
 // Нам нужно сохранить указатель на настоящую CreateFileA, чтобы вызвать её после нашей работы.
 typedef HANDLE(WINAPI* CREATEFILEA_T)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
 CREATEFILEA_T pOriginal_CreateFileA = NULL;
+static volatile bool g_inFileDetour = false; // Фаза 1.2: НЕ __declspec(thread)! CreateFileA может вызваться из ранней
+// инициализации потока (LdrpGetNewTlsVector), когда TLS-вектор потока ещё не создан - доступ
+// к TLS-переменной даст AV по нулевому __tls_array (см. MemoryMonitor.cpp).
 /////////////////////////////////////////////////////////////////////////////
 // Detour_CreateFileA
 // --------------------------------------------------------------------------
@@ -23,6 +26,14 @@ static HANDLE WINAPI Detour_CreateFileA(
     HANDLE hTemplateFile
 )
 {
+    // Защита от рекурсии: CreateFileA вызывается и из нашего же флаша логов.
+    // Логируем только самый внешний вызов, вложенные пропускаем молча.
+    if (g_inFileDetour)
+    {
+        return pOriginal_CreateFileA(lpFileName, dwDesiredAccess, dwShareMode, lpSecurityAttributes,
+            dwCreationDisposition, dwFlagsAndAttributes, hTemplateFile);
+    }
+    g_inFileDetour = true;
     // --- Шаг А: Логируем сам факт запроса ---
     // Мы записываем, какой файл игра пытается открыть, ещё до того, как операция произошла.
     DEEP_SCAN_LOG("Перехвачен вызов CreateFileA. Файл: \"%s\"", lpFileName);
@@ -54,6 +65,7 @@ static HANDLE WINAPI Detour_CreateFileA(
     // --- Шаг Г: Возвращаем результат обратно в игру ---
     // Игра получает тот же самый результат, который она получила бы без нашего вмешательства.
     // Она даже не подозревает, что за ней следят.
+    g_inFileDetour = false;
     return hFile;
 }
 /////////////////////////////////////////////////////////////////////////////

@@ -9,6 +9,21 @@
 // Глобальная переменная для хранения пути к нашему лог-файлу.
 // Она нужна, чтобы обработчик исключений знал, куда писать отчёт.
 char g_engineLogPath[MAX_PATH] = { 0 };
+
+// --------------------------------------------------------------------------
+// SetEngineLogPath (Фаза 1.3): формирует имя отчёта log_session_crash_<ts>.txt
+// в текущем каталоге игры (как log_session_Not_Critical_Warnings_*.txt).
+// --------------------------------------------------------------------------
+void SetEngineLogPath(void)
+{
+    time_t rawtime;
+    struct tm timeinfo;
+    time(&rawtime);
+    localtime_s(&timeinfo, &rawtime);
+    char timeBuffer[80];
+    strftime(timeBuffer, sizeof(timeBuffer), "%Y-%m-%d_%H-%M-%S", &timeinfo);
+    sprintf_s(g_engineLogPath, MAX_PATH, "log_session_crash_%s.txt", timeBuffer);
+}
 /////////////////////////////////////////////////////////////////////////////
 // GenerateTextualCrashReport
 // --------------------------------------------------------------------------
@@ -83,6 +98,6 @@ LONG WINAPI GenerateTextualCrashReport(LPEXCEPTION_POINTERS pExceptionInfo)
             fprintf(logFile, "\n============================================================\n");
             fclose(logFile);
     }
-    return EXCEPTION_EXECUTE_HANDLER;
+    return EXCEPTION_CONTINUE_SEARCH; // Продолжаем поиск обработчика (Фаза 1.3)
 }
 /////////////////////////////////////////////////////////////////////////////

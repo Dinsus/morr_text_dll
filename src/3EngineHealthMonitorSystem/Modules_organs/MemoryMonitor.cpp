@@ -8,7 +8,9 @@
 
 // Флаги для отладки и безопасного логирования
 static volatile bool g_memoryMonitorInitialized = false;
-static volatile bool g_inDetour = false;
+static volatile bool g_inDetour = false; // Фаза 1.2: НЕ __declspec(thread)! Хук HeapAlloc вызывается из LdrpGetNewTlsVector
+// (ntdll) ДО создания TLS-вектора потока: доступ к TLS-переменной внутри хука = чтение [fs:2Ch+idx*4]
+// с нулевым __tls_array = AV C0000005 (краш всех 10 прогонов батареи 1.2g).
 
 // Безопасная функция логирования БЕЗ рекурсии 
 void SafeMemoryLog(const char* format, ...)
@@ -172,12 +174,12 @@ void InitMemoryMonitor()
     SafeMemoryLog(" ИНИЦИАЛИЗАЦИЯ МОНИТОРА ПАМЯТИ - НАЧАЛО");
     SafeMemoryLog("================================================");
     
-    // Проверяем, что MinHook готов
-    MH_STATUS initStatus = MH_Initialize();
-    SafeMemoryLog("1. MinHook инициализация: статус = %d", initStatus);
+    // MinHook инициализируется ТОЛЬКО Ядром Сканера (синглтон, Фаза 1.2).
+    // Здесь мы лишь проверяем флаг готовности и не трогаем MH_Initialize.
+    SafeMemoryLog("1. MinHook готов (инициализирован Ядром Сканера).");
     
-    if (initStatus != MH_OK) {
-        SafeMemoryLog(" ОШИБКА: MinHook не инициализирован правильно!");
+    if (!g_minHookInitialized) {
+        SafeMemoryLog(" ОШИБКА: MinHook не инициализирован Ядром Сканера! Хуки не установлены.");
         return;
     }
     

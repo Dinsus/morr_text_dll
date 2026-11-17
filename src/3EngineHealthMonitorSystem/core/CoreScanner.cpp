@@ -40,6 +40,7 @@ void InitCorrelationEngine();
 void ShutdownCorrelationEngine();
 // Определяем нашу глобальную структуру конфигурации
 ScannerConfig g_scannerConfig;
+volatile bool g_minHookInitialized = false; // MinHook инициализируется только здесь (синглтон, Фаза 1.2)
 /////////////////////////////////////////////////////////////////////////////
 // InitCoreScanner
 // --------------------------------------------------------------------------
@@ -84,6 +85,7 @@ void InitCoreScanner()
         return; // Прерываем всю дальнейшую инициализацию
     }
     DEEP_SCAN_LOG("Библиотека MinHook успешно инициализирована.");
+    g_minHookInitialized = true; // Единственная точка инициализации MinHook (Фаза 1.2)
     // --- Шаг 4: Запускаем дочерние модули в соответствии с конфигурацией ---
     if (g_scannerConfig.fileSystemMonitor)
     {
@@ -193,6 +195,7 @@ void ShutdownCoreScanner()
     {
         DEEP_SCAN_LOG("Библиотека MinHook успешно деинициализирована.");
     }
+    g_minHookInitialized = false;
     ShutdownEventStream();
     DEEP_SCAN_LOG("Отключение Ядра Сканера завершено.");
 }

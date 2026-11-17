@@ -30,4 +30,8 @@ struct ScannerConfig {
 };
 
 extern ScannerConfig g_scannerConfig; // ќбъ€вл€ем глобальную структуру конфигурации
+
+// ‘лаг ЂMinHook инициализирован ядром —канераї (синглтон, ‘аза 1.2).
+// ћодули только ѕ–ќ¬≈–яё“ его и не вызывают MH_Initialize повторно.
+extern volatile bool g_minHookInitialized;
 /////////////////////////////////////////////////////////////////////////////

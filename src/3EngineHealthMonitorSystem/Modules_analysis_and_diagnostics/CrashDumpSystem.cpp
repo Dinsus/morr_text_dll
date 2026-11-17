@@ -10,6 +10,7 @@
 #include "Headers_2HelperFunctions/MorrowindEngineDiagnostic.h"
 #include "Headers_2HelperFunctions/AngelLogger.h" // Фаза 1.1: FlushAngelLogs при краше
 #include "Headers_2HelperFunctions/ErrorUtils.h"
+#include "MinHook.h" // Фаза 1.2: MH_DisableHook(MH_ALL_HOOKS) в краш-обработчике
 /////////////////////////////////////////////////////////////////////////////
 // AngelCrashHandler
 // --------------------------------------------------------------------------
@@ -17,6 +18,14 @@
 /////////////////////////////////////////////////////////////////////////////
 static LONG WINAPI AngelCrashHandler(LPEXCEPTION_POINTERS pExceptionInfo)
 {
+    // --- ШАГ 0.0: СНИМАЕМ ВСЕ ХУКИ СКАНЕРА (Фаза 1.2) ---
+    // Обработка краша не должна идти через наши же детуры: fopen отчёта и дампа,
+    // флаш логов и аллокации вызывали бы CreateFileA/HeapAlloc и вторичный AV
+    // прямо внутри фильтра (тихая смерть без отчёта и WER-дампа).
+    if (g_minHookInitialized)
+    {
+        MH_DisableHook(MH_ALL_HOOKS);
+    }
     // --- ШАГ 0.5: ВЫПИСЫВАЕМ НАКОПЛЕННЫЙ ЛОГ (Фаза 1.1) ---
     // В аварийном режиме: без аллокаций и без ожидания чужого замка.
     // Так последние события перед крашем не потеряются в буфере.
@@ -74,6 +83,16 @@ static LONG WINAPI AngelCrashHandler(LPEXCEPTION_POINTERS pExceptionInfo)
     {
         DEEP_SCAN_LOG("КРИТИЧЕСКАЯ ОШИБКА: Не удалось создать файл для дампа!%s", GetLastErrorString());
     }
+    // --- ШАГ 4: Дописываем в отчёт, где лежит дамп (Фаза 1.3) ---
+    if (g_engineLogPath[0] != 0)
+    {
+        FILE* reportFile = NULL;
+        if (fopen_s(&reportFile, g_engineLogPath, "a") == 0)
+        {
+            fprintf(reportFile, "Аварийный дамп: %s", finalDumpPath);
+            fclose(reportFile);
+        }
+    }
     // Выписываем и строки, созданные самим краш-обработчиком (Фаза 1.1).
     FlushAngelLogs(true);
     // Возвращаем управление, чтобы система могла показать стандартное окно "приложение не отвечает"
@@ -86,6 +105,9 @@ static LONG WINAPI AngelCrashHandler(LPEXCEPTION_POINTERS pExceptionInfo)
 /////////////////////////////////////////////////////////////////////////////
 void InitCrashDumpSystem()
 {
+    // Формируем путь отчёта о краше (Фаза 1.3): log_session_crash_<ts>.txt в каталоге игры.
+    SetEngineLogPath();
+    DEEP_SCAN_LOG("Путь отчёта о краше: %s", g_engineLogPath);
     // Устанавливаем наш обработчик как главный по перехвату всех необработанных исключений.
     SetUnhandledExceptionFilter(AngelCrashHandler);
     DEEP_SCAN_LOG("Система Аварийных Дампов активирована. 'Патологоанатом' на дежурстве.");

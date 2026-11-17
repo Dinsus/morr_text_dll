@@ -26,6 +26,7 @@
 #include <windows.h>
 #include <stdio.h> // <-- Добавлено для нашего "лога первого вздоха"
 #include "Headers_2HelperFunctions/AngelLogger.h" // Фаза 1.1: FlushAngelLogs при выгрузке
+#include "Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/CrashDumpSystem.h" // Фаза 1.3: CrashNow-харнесс (ANGEL_TEST_BUILD)
 
 HMODULE g_hModule = NULL; // Память для хранения хэндла нашей DLL
 BOOL PRIVATE Initialize(void);
@@ -101,6 +102,16 @@ BOOL PRIVATE Initialize(void)
         return FALSE;
     }
     CreateFirstLightLog("Initialize: ANGEL_TEST_BUILD - ванильные словари загружены.");
+    if (GetPrivateProfileIntA("Test", "CrashNow", 0, ".\\Angel.ini") != 0)
+    {
+        // Фаза 1.3: харнесс искусственного краша. Устанавливаем фильтр и падаем,
+        // чтобы проверить отчёт log_session_crash_*.txt и аварийный дамп.
+        // Крашить ВНУТРИ DllMain нельзя: SEH загрузчика проглотит исключение и
+        // LoadLibrary вернёт NULL без вызова нашего фильтра. Поэтому здесь мы
+        // только ставим фильтр, а падает хост (he_crash_host) ПОСЛЕ LoadLibrary.
+        CreateFirstLightLog("Initialize: ANGEL_TEST_BUILD - [Test] CrashNow=1: фильтр установлен, хост упадёт после LoadLibrary.");
+        InitCrashDumpSystem();
+    }
     return TRUE;
 #endif
     remove("NewWarnings.txt"); // Удаляем старый лог ошибок (это можно будет убрать позже)
