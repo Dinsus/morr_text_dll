@@ -236,7 +236,7 @@ BOOL PRIVATE Initialize(void)
     // 4. Глубинный Сканер (Фаза 1.4): его хуки — Win-API (CreateFileA, HeapAlloc,
     // Direct3DCreate8, DirectSoundCreate8) и файловый анализ, они НЕ зависят от
     // адресов Morrowind.exe, поэтому сканер работает и в режиме M.
-    if (GetPrivateProfileInt("DeepScanner", "Enable", 1, ".\\Angel.ini") != 0)
+    if ((GetPrivateProfileInt("DeepScanner", "Enable", 0, ".\\Angel.ini") != 0) || (GetPrivateProfileInt("DeepScanner", "enableScanner", 0, ".\\Angel.ini") != 0))
     {
         CreateFirstLightLog("Initialize: Запуск InitCoreScanner (Глубинный Сканер)...");
         InitCoreScanner();

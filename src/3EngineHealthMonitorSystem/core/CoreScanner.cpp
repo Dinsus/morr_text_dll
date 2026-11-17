@@ -51,8 +51,9 @@ void InitCoreScanner()
     DEEP_SCAN_LOG("Инициализация Ядра Сканера...");
     
     // --- Шаг 1: Читаем конфигурацию из angel.ini ---
-    // СНАЧАЛА читаем главный флаг enableScanner
-    g_scannerConfig.enableScanner = GetPrivateProfileInt("DeepScanner", "Enable", 0, ".\\Angel.ini") != 0;
+    // Фаза 6.2: главный флаг читается под ДВУМЯ именами — новый "Enable" и старый "enableScanner" (совместимость с прежними angel.ini).
+    g_scannerConfig.enableScanner = (GetPrivateProfileInt("DeepScanner", "Enable", 0, ".\\Angel.ini") != 0)
+                                 || (GetPrivateProfileInt("DeepScanner", "enableScanner", 0, ".\\Angel.ini") != 0);
     
     // Если главный выключатель выключен - немедленно выходим
     if (!g_scannerConfig.enableScanner)
@@ -72,6 +73,14 @@ void InitCoreScanner()
     g_scannerConfig.textureMonitor      = GetPrivateProfileInt("DeepScanner", "TextureMonitor",  0, ".\\Angel.ini") != 0;
     g_scannerConfig.modConflictAnalyzer = GetPrivateProfileInt("DeepScanner", "ModConflictAnalyzer",  0, ".\\Angel.ini") != 0;
     g_scannerConfig.correlationEngine   = GetPrivateProfileInt("DeepScanner", "CorrelationEngine",  0, ".\\Angel.ini") != 0;
+
+    // Фаза 6.2: EnableAll=1 включает ВСЕ модули разом (индивидуальные ключи игнорируются).
+    if (GetPrivateProfileInt("DeepScanner", "EnableAll", 0, ".\\Angel.ini") != 0)
+    {
+        g_scannerConfig.fileSystemMonitor = g_scannerConfig.graphicsMonitor = g_scannerConfig.memoryMonitor = g_scannerConfig.modelMonitor =
+        g_scannerConfig.scriptMonitor = g_scannerConfig.physicsMonitor = g_scannerConfig.audioMonitor = g_scannerConfig.textureMonitor =
+        g_scannerConfig.modConflictAnalyzer = g_scannerConfig.correlationEngine = true;
+    }
     
     DEEP_SCAN_LOG("Конфигурация загружена: enableScanner=%d, FileSystemMonitor=%d, GraphicsMonitor=%d, MemoryMonitor=%d, ModelMonitor=%d, ScriptMonitor=%d, PhysicsMonitor=%d, AudioMonitor=%d, TextureMonitor=%d, ModConflictAnalyzer=%d, CorrelationEngine=%d",
         g_scannerConfig.enableScanner, g_scannerConfig.fileSystemMonitor, g_scannerConfig.graphicsMonitor, g_scannerConfig.memoryMonitor, g_scannerConfig.modelMonitor, g_scannerConfig.scriptMonitor, g_scannerConfig.physicsMonitor, g_scannerConfig.audioMonitor, g_scannerConfig.textureMonitor, g_scannerConfig.modConflictAnalyzer, g_scannerConfig.correlationEngine);
