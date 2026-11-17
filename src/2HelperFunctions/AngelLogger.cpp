@@ -154,7 +154,7 @@ void FlushAngelLogs(bool crashSafe)
 
 //  ладЄт строку в очередь и, если накопилось достаточно или подошло врем€,
 // запускает выписку (уже вне блокировки).
-static void QueueLogLine(const char* filePath, const std::string& line)
+static void QueueLogLine(const char* filePath, const char* line)
 {
     EnsureLogQueueReady();
 
@@ -216,14 +216,14 @@ void PRIVATE LogAngel(const char* functionName, const char* sourceFile, int line
     }
 
     // --- Ё“јѕ 1: ѕќƒ√ќ“ќ¬ ј ƒјЌЌџ’ ---
-    // ‘орматируем сообщение в динамический буфер, чтобы не расходовать стек при глубоком сканировании
-    // ”величиваем размер динамического буфера логгера до 16K Ч может понадобитьс€ при больших списках модов
-    std::vector<char> messageBufferVec(16384);
+    // ‘аза 1.6: стековый буфер вместо vector-аллокации на каждый вызов.
+    // (√ор€чий путь: хуки мониторов зовут логгер тыс€чами строк - лишн€€
+    // аллокаци€ кучи на строку сдвигала карту кучи игры.)
+    char messageBuffer[4096];
     va_list args;
     va_start(args, format);
-    _vsnprintf_s(messageBufferVec.data(), messageBufferVec.size(), _TRUNCATE, format, args);
+    _vsnprintf_s(messageBuffer, sizeof(messageBuffer), _TRUNCATE, format, args);
     va_end(args);
-    const char* messageBuffer = messageBufferVec.data();
 
     time_t rawtime;
     time(&rawtime);
@@ -258,14 +258,9 @@ void PRIVATE LogAngel(const char* functionName, const char* sourceFile, int line
     char dllPath[MAX_PATH];
     char logDirPath[MAX_PATH];
     const char* finalMessage = messageBuffer;
-    const size_t kMaxConsoleLen = 4096;
-    std::string truncatedForConsole;
-    if (strlen(finalMessage) > kMaxConsoleLen) {
-        truncatedForConsole.assign(finalMessage, kMaxConsoleLen - 16);
-        truncatedForConsole += " ...(truncated)";
-    } else {
-        truncatedForConsole = finalMessage;
-    }
+    // ‘аза 1.6: стековый буфер консоли вместо std::string-аллокации.
+    char consoleBuffer[4096];
+    _snprintf_s(consoleBuffer, sizeof(consoleBuffer), _TRUNCATE, "%s", finalMessage);
 
     GetModuleFileNameA(g_hModule, dllPath, MAX_PATH);
     PathRemoveFileSpecA(dllPath);
@@ -286,11 +281,12 @@ void PRIVATE LogAngel(const char* functionName, const char* sourceFile, int line
     strftime(timeBuffer, sizeof(timeBuffer), "%Y-%m-%d %H:%M:%S", &timeinfo);
     char head[160];
     sprintf_s(head, sizeof(head), "[%s] [Thread: %lu] [%s:%d] ", timeBuffer, GetCurrentThreadId(), functionName, line);
-    std::string formattedLine = head;
-    formattedLine += finalMessage;
+    // ‘аза 1.6: стековый буфер вместо std::string-аллокации.
+    char formattedLine[4096 + 160];
+    sprintf_s(formattedLine, sizeof(formattedLine), "%s%s", head, finalMessage);
     QueueLogLine(finalLogPath, formattedLine);
 
     // ¬ыводим сокращЄнную версию в буфер отладки Windows
-    OutputDebugStringA(truncatedForConsole.c_str());
+    OutputDebugStringA(consoleBuffer);
 }
 /////////////////////////////////////////////////////////////////////////////
