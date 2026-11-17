@@ -180,8 +180,8 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 
 ### Фаза 1 — Ядро и инфраструктура (все версии) 🔄
 - 1.1 ✅ Единый логгер: буферизованный писатель в AngelLogger (общая очередь, порог 16 строк / таймер 2 с, FlushAngelLogs при выгрузке DLL и в краш-обработчике); дефект 8 исправлен (убран SecureZeroMemory до записи в файл). Тест MTB: тексты сообщений восстановлены во всех логах (CreateFileA/Direct3DCreate8 с полными сообщениями), режим enableScanner=0 не задет.
-- 1.2 ⬜ MinHook-синглтон: убрать повторный MH_Initialize из MemoryMonitor; статусы в CoreScanner.
-- 1.3 ⬜ CrashDumpSystem: заполнить g_engineLogPath (log_session_crash_<ts>.txt), отчёт+дамп, EXCEPTION_CONTINUE_SEARCH; тест искусственного краша (харнесс).
+- 1.2 ✅ MinHook-синглтон: повторный MH_Initialize убран из MemoryMonitor (глобальный g_minHookInitialized в CoreScanner, хуки ставятся только при OK); параллельно вылечен детерминированный краш тройки FS+GFX+MEM (батарея 1.2h 5/5 зелёная, 45 с каждый): причина — __declspec(thread)-флаг в хуке HeapAlloc читался из LdrpGetNewTlsVector ДО создания TLS-вектора потока (AV по нулевому __tls_array), TLS-флаги откачены в глобальные; в краш-фильтр добавлен MH_DisableHook(MH_ALL_HOOKS) первым делом.
+- 1.3 ✅ CrashDumpSystem: SetEngineLogPath() заполняет g_engineLogPath (log_session_crash_<ts>.txt); отчёт (код/адрес/регистры/стек) + минидамп + строка пути к дампу в отчёте; EXCEPTION_CONTINUE_SEARCH; харнесс he_crash_host (краш после LoadLibrary) подтвердил отчёт+дамп (564 КБ) в стенде he-crash-stand.
 - 1.4 ⬜ Включить сканер в режиме M (CoreScanner без консоли; мониторы — только Win-API).
 - 1.5 ⬜ EventStream: ринг-буфер событий + consumer-поток + буферизованный вывод (text_DLL\eventstream\…).
 - 1.6 ⬜ Защита горячих путей: лёгкие прологи мониторов, агрегация счётчиков, лимиты логов.
@@ -236,3 +236,5 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 | 17.11.2026 | 0.3 | Ветка health-engine создана от main (b46ec1a), базовый коммит без правок | — |
 | 17.11.2026 | 0.2 | Прогон MTB × 10 модулей: падений нет; дефект 8 (пустые логи), подтверждён 7; док 01-run-0.2.md | 2615e50 |
 | 18.11.2026 | 1.1 | Буферизованный логгер (FlushAngelLogs, порог/таймер, флаш в Unload и краш-обработчике); дефект 8 исправлен; тест MTB: сообщения с текстом | 1f95322 |
+| 18.11.2026 | 1.2 | MinHook-синглтон; краш тройки FS+GFX+MEM побеждён (TLS-флаг в хуке HeapAlloc = AV до создания TLS-вектора потока; откат на глобальный); MH_DisableHook в фильтре; батарея 1.2h 5/5 | d6853df |
+| 18.11.2026 | 1.3 | g_engineLogPath заполняется (SetEngineLogPath), отчёт+дамп подтверждены харнессом he_crash_host в стенде | d6853df |
