@@ -33,6 +33,15 @@ void AddEventToStream(const LogEvent& event);
 // (остановка потока + финальный сброс буфера в eventstream_<ts>.log)
 void ShutdownEventStream();
 
+// --- Фаза 3: публичное чтение для аналитиков (PatternMatcher и др.) ---
+// Возвращает монотонный счётчик записей (можно использовать как курсор).
+long GetEventCount();
+
+// Копирует события с индекса sinceIndex (не старше EVENT_RING_CAPACITY)
+// в out (максимум maxOut), НЕ трогая курсор потребителя. Возвращает число
+// скопированных. Вызывающий продолжает с sinceIndex + count.
+int SnapshotEventsSince(long sinceIndex, LogEvent* out, int maxOut);
+
 // Флаг, указывающий что EventStream инициализирован и готов принимать события
 extern volatile bool g_eventStreamInitialized;
 /////////////////////////////////////////////////////////////////////////////

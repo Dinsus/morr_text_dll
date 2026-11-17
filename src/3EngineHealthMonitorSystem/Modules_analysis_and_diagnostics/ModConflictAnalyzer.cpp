@@ -9,6 +9,7 @@
 #include <vector>
 #include <string>
 #include <map>
+#include <algorithm>
 
 // +++ ДОБАВЛЯЕМ: Флаги и состояние модуля +++
 static volatile bool g_analyzerInitialized = false;
@@ -20,6 +21,11 @@ static DWORD g_analysisThreadId = 0;
 // --- ГЛАВНАЯ КАРТОТЕКА ОСТАЁТСЯ ЗДЕСЬ ---
 // "ID Объекта" -> { "Мод1.esp", "Мод2.esp" }
 std::map<std::string, std::vector<std::string>> g_conflictMap;
+
+// --- Фаза 3.3: порядок загрузки модов (публикуется для CorrelationEngine) ---
+static std::vector<std::string> g_activeMods;
+static CRITICAL_SECTION g_modsLock;
+static volatile bool g_modsLockInited = false;
 
 /////////////////////////////////////////////////////////////////////////////
 // AnalysisThread
@@ -40,12 +46,21 @@ static DWORD WINAPI AnalysisThread(LPVOID lpParam)
         std::vector<std::string> modLoadOrder = ReadMorrowindIni();
         
         if (modLoadOrder.empty()) {
-            DEEP_SCAN_LOG("? Список модов пуст. Анализ невозможен.");
+            DEEP_SCAN_LOG("? Список модов пуст. Анализ конфликтов невозможен.");
+            // Фаза 3.4: отчёт всё равно генерируем (сводка из летописи).
+            GenerateConflictReport(g_conflictMap);
             g_analysisInProgress = false;
             return 0;
         }
         
         DEEP_SCAN_LOG("? Загружен порядок модов: %u модов", modLoadOrder.size());
+
+        // --- Фаза 3.3: публикуем порядок загрузки для CorrelationEngine ---
+        if (g_modsLockInited) {
+            EnterCriticalSection(&g_modsLock);
+            g_activeMods = modLoadOrder;
+            LeaveCriticalSection(&g_modsLock);
+        }
         
         // --- Шаг 2: Приказ "Парсеру" для каждого мода ---
         DEEP_SCAN_LOG("2. Анализ .esp файлов...");
@@ -66,8 +81,14 @@ static DWORD WINAPI AnalysisThread(LPVOID lpParam)
             for (const auto& objectId : objectIds)
             {
                 // +++ ИСПРАВЛЯЕМ: Сохраняем в ГЛОБАЛЬНУЮ карту +++
-                g_conflictMap[objectId].push_back(modName);
-                totalRecords++;
+                // Фаза 3.5: дедуп по моду - один объект в одном моде
+                // может встретиться несколько раз (уровневые NPC,
+                // внешние+внутренние CELL с одним именем) - это НЕ конфликт.
+                std::vector<std::string>& mods = g_conflictMap[objectId];
+                if (std::find(mods.begin(), mods.end(), modName) == mods.end()) {
+                    mods.push_back(modName);
+                    totalRecords++;
+                }
             }
             
             processedMods++;
@@ -127,6 +148,12 @@ void InitModConflictAnalyzer()
     }
     
     g_analyzerInitialized = true;
+
+    // --- Фаза 3.3: инициализация секции порядка загрузки модов ---
+    if (!g_modsLockInited) {
+        InitializeCriticalSection(&g_modsLock);
+        g_modsLockInited = true;
+    }
     
     // +++ ЗАПУСКАЕМ ФОНОВЫЙ ПОТОК вместо немедленного анализа +++
     g_analysisThread = CreateThread(
@@ -141,6 +168,17 @@ void InitModConflictAnalyzer()
     if (g_analysisThread == NULL) {
         DEEP_SCAN_LOG("? ОШИБКА: Не удалось создать поток анализа!");
         g_analyzerInitialized = false;
+    g_analysisInProgress = false;
+    g_analysisCompleted = false;
+
+    // +++ ФАЗА 3.3: очистка порядка загрузки +++
+    if (g_modsLockInited) {
+        EnterCriticalSection(&g_modsLock);
+        g_activeMods.clear();
+        LeaveCriticalSection(&g_modsLock);
+        DeleteCriticalSection(&g_modsLock);
+        g_modsLockInited = false;
+    }
         return;
     }
     
@@ -178,6 +216,15 @@ void ShutdownModConflictAnalyzer()
     g_analyzerInitialized = false;
     g_analysisInProgress = false;
     g_analysisCompleted = false;
+
+    // +++ ФАЗА 3.3: очистка порядка загрузки +++
+    if (g_modsLockInited) {
+        EnterCriticalSection(&g_modsLock);
+        g_activeMods.clear();
+        LeaveCriticalSection(&g_modsLock);
+        DeleteCriticalSection(&g_modsLock);
+        g_modsLockInited = false;
+    }
     
     // Очищаем карту конфликтов
     g_conflictMap.clear();
@@ -202,6 +249,41 @@ bool IsModConflictAnalysisCompleted()
 const std::map<std::string, std::vector<std::string>>& GetModConflictResults()
 {
     return g_conflictMap;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+// Фаза 3.3: доступ к порядку загрузки модов
+/////////////////////////////////////////////////////////////////////////////
+int GetActiveModCount()
+{
+    if (!g_modsLockInited) {
+        return 0;
+    }
+    EnterCriticalSection(&g_modsLock);
+    int n = (int)g_activeMods.size();
+    LeaveCriticalSection(&g_modsLock);
+    return n;
+}
+
+bool GetActiveModName(int index, char* out, size_t outSize)
+{
+    if (out == NULL || outSize == 0 || !g_modsLockInited || index < 0) {
+        return false;
+    }
+    EnterCriticalSection(&g_modsLock);
+    bool ok = false;
+    if (index < (int)g_activeMods.size()) {
+        const std::string& name = g_activeMods[(size_t)index];
+        size_t len = name.size();
+        if (len >= outSize) {
+            len = outSize - 1;
+        }
+        memcpy(out, name.c_str(), len);
+        out[len] = 0;
+        ok = true;
+    }
+    LeaveCriticalSection(&g_modsLock);
+    return ok;
 }
 
 // +++ ДОБАВЛЯЕМ: Функция проверки конфликтов для конкретного объекта +++

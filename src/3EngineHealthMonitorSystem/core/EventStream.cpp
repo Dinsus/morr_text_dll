@@ -91,6 +91,35 @@ static DWORD WINAPI EventStreamConsumer(LPVOID /*param*/) {
     return 0;
 }
 /////////////////////////////////////////////////////////////////////////////
+// GetEventCount / SnapshotEventsSince (Фаза 3)
+// --------------------------------------------------------------------------
+// Публичное чтение ринга для аналитиков. НЕ трогаем g_readPos (курсор
+// потребителя) - каждый аналитик ведёт собственный курсор sinceIndex.
+/////////////////////////////////////////////////////////////////////////////
+long GetEventCount()
+{
+    return g_writePos;
+}
+
+int SnapshotEventsSince(long sinceIndex, LogEvent* out, int maxOut)
+{
+    if (out == NULL || maxOut <= 0) {
+        return 0;
+    }
+    EnterCriticalSection(&g_eventStreamLock);
+    long w = g_writePos;
+    long first = w - EVENT_RING_CAPACITY;  // старейший ещё живой индекс
+    long from = (sinceIndex < first) ? first : sinceIndex;
+    int count = 0;
+    while (from < w && count < maxOut) {
+        out[count] = g_ring[from & EVENT_RING_MASK];
+        count++;
+        from++;
+    }
+    LeaveCriticalSection(&g_eventStreamLock);
+    return count;
+}
+/////////////////////////////////////////////////////////////////////////////
 // InitEventStream
 // --------------------------------------------------------------------------
 // Готовит "Хранителя" к работе: ринг, файл eventstream_<ts>.log, поток.

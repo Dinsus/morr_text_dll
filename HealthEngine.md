@@ -193,12 +193,12 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 - 2.4 ✅ AudioMonitor: хук DirectSoundCreate8/DirectSoundCreate + COM-прокси (вместо vtable-подмены — та даёт вечную рекурсию: dsound.dll сам обращается к слоту 3, в т.ч. у Bink-объектов, 3 смерти C00000FD). Игре возвращается прокси IDirectSound8 (11 методов), буферы оборачиваются в прокси IDirectSoundBuffer (21 метод); счётчики буферов/CoopLevel/Play/Stop/Restore + лимит логов 100, Restore без лимита; итоги аудиосессии. dxguid.lib (IID_*). Стенд he_audio_host: полная прокси-цепочка (44100/2/16/352800 → Play → Stop), итоги, exit 0; живой тест MTB 2×90 сек — живы, звук создаётся и играет (буфер 176400 б, Play из 2 потоков).
 - 2.5 ✅ Производительность: замер MTB 2×300 сек через Present-счётчик (лог «Кадр N» каждые 600 кадров). База (только Graphics) = 106800 кадров, полный сканер (все 10 модулей) = 106800 кадров → ~355 FPS в обоих; оверхед 0% в пределах точности измерения ±0.56% (шаг лога). Порог ≤1-2% пройден. Стресс FileSystem: 117+ пар перехватов CreateFile за 5 мин в меню + 602 события eventstream — FPS не изменился; лимиты 200/50 работают.
 
-### Фаза 3 — Аналитика на базе EventStream ⬜
-- 3.1 ⬜ PatternMatcher: правила (топ отсутствующих файлов, штормы открытий, повторы ошибок).
-- 3.2 ⬜ TemporalAnalyzer: тренды (рост памяти, частота событий по времени).
-- 3.3 ⬜ CorrelationEngine: связки «мод X → событие Y» (данные из ModConflictAnalyzer).
-- 3.4 ⬜ ConflictReporter: читаемые отчёты text_DLL\reports\conflicts_<ts>.txt.
-- 3.5 ⬜ ModConflictAnalyzer: расширить EspParser (все записи TES3, не только NAME) + порядок загрузки из Morrowind.ini; таблица конфликтов.
+### Фаза 3 — Аналитика на базе EventStream ✅
+- 3.1 ✅ PatternMatcher: правила (топ отсутствующих файлов, штормы открытий, повторы ошибок).
+- 3.2 ✅ TemporalAnalyzer: тренды (рост памяти, частота событий по времени).
+- 3.3 ✅ CorrelationEngine: связки «мод X → событие Y» (данные из ModConflictAnalyzer).
+- 3.4 ✅ ConflictReporter: читаемые отчёты text_DLL\reports\conflicts_<ts>.txt.
+- 3.5 ✅ ModConflictAnalyzer: расширить EspParser (все записи TES3, не только NAME) + порядок загрузки из Morrowind.ini; таблица конфликтов.
 
 ### Фаза 4 — Движковые мониторы (требуют адресов exe; IDA MCP) ⬜
 - 4.1 ⬜ Карта адресов по 3 exe (аналогично port-фазам): NIF-загрузчик, текстуры, скриптовый VM, физика; сигнатуры в verify_layout.py.
@@ -247,3 +247,5 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 | 18.11.2026 | 2.3 | GraphicsMonitor: vtable D3D8 (CreateDevice/Present/Reset/ресурсы), счётчик кадров, device lost; MTB и M живы | db27df2 |
 | 18.11.2026 | 2.4 | AudioMonitor: DirectSoundCreate8/Create + COM-прокси IDirectSound8/IDirectSoundBuffer (vtable-подмена → вечная рекурсия, 3 смерти C00000FD); стенд he_audio_host зелёный, MTB 2×90 сек живы | 449d0fd |
 | 18.11.2026 | 2.5 | Производительность: MTB 2×300 сек, база vs полный сканер — 106800 кадров (~355 FPS) в обоих, оверхед 0% (±0.56% точность); стресс FileSystem пройден; Фаза 2 закрыта | f6b7c25 |
+| 18.11.2026 | 3.1+3.2 | PatternMatcher (штормы/повторы/не-найденные, вооружение 30 сек) и TemporalAnalyzer (пульс, шторм, тренд) — фоновые аналитики на SnapshotEventsSince ринга | — |
+| 18.11.2026 | 3.3-3.5 | CorrelationEngine «Пророк», ConflictReporter (conflicts_<ts>.txt), ModConflictAnalyzer (порядок модов, дедуп), EspParser: все типы TES3 (Morrowind.esm 18361 объект, 46.7К записей, HEDR-фикс); тест 150 сек зелёный | — |
