@@ -155,8 +155,9 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
   САМОЕ ценное: Морровинд построен на NetImmerse/Gamebryo 1.x. .chm — класс-референс Ni*
   (имена классов, виртуальные таблицы, структуры) → Фаза 4 (ModelMonitor/NIF, TextureMonitor,
   рендер) и RE в IDA: даёт имена вместо sub_XXXX.
-- `mge\` (MGE XE) — хуки d3d8/Direct3D, рендер-пайплайн → образец для Фазы 2.3 (GraphicsMonitor,
-  vtable-хуки IDirect3D8).
+- `mge\` (MGE XE, брать **MGE-XE-master-Hrnchamd** — основной апстрим; форк NullCascade —
+  исторический, MWSE-ветка в него давно влита) — хуки d3d8/Direct3D, рендер-пайплайн → образец
+  для Фазы 2.3 (GraphicsMonitor, vtable-хуки IDirect3D8).
 - `mwse\` — скриптовый VM, структуры диалогов/записей → Фаза 4.4 (ScriptMonitor) + баг
   «длинные скрипты в диалогах TR» из роадмапа. Осторожно: MWSE целится в английский exe 1.6.1820,
   адреса на русский переносить нельзя — только структуры/опкоды.
