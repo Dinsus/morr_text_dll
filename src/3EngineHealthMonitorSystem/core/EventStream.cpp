@@ -2,16 +2,32 @@
 #include "stdafx.h"
 #include <windows.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <time.h>
+#include <shlwapi.h>
 #include "Headers_3EngineHealthMonitorSystem/Core/CoreScannerDefines.h"
 #include "Headers_3EngineHealthMonitorSystem/Core/EventStream.h"
 
-// --- Наша "летопись" и её "страж" ---
-std::vector<LogEvent> g_eventStream;
-CRITICAL_SECTION g_eventStreamLock; // "Замок" для защиты от хаоса многопоточности
-// Флаг, указывающий что EventStream инициализирован и готов принимать события
+// --- Фаза 1.5: ринг-буфер + consumer-поток ---
+// Раньше события копились в std::vector бесконечно и НИКОГДА не выписывались
+// (дефект 7). Теперь: фиксированный ринг на EVENT_RING_CAPACITY слотов,
+// вставка без аллокаций (memcpy фиксированного размера), фоновый поток
+// снимает события и пишет их батчами в text_DLL\eventstream\eventstream_<ts>.log.
+// При переполнении старейшие события перезаписываются (ринг, не unbounded).
+
+// --- Наш "свиток" (ринг-буфер) и координация ---
+static LogEvent g_ring[EVENT_RING_CAPACITY];
+static volatile LONG g_writePos = 0;  // монотонный счётчик записей (next slot)
+static volatile LONG g_readPos  = 0;  // монотонный счётчик чтений (next slot)
+CRITICAL_SECTION g_eventStreamLock;   // "Замок" координации производитель/потребитель
 volatile bool g_eventStreamInitialized = false;
-// Фикс Логирования без рекурсии - ТЕПЕРЬ С ПРОВЕРКОЙ СКАНЕРА
+
+static HANDLE  g_wakeEvent      = NULL;  // сигнал "в буфере есть данные" / "стоп"
+static HANDLE  g_consumerThread = NULL;
+static volatile bool g_consumerStop = false;
+static FILE*   g_outFile = NULL;
+
+// Прямое логирование только для старта/останова (не из горячих путей).
 void DirectLogToFile(const char* message) {
     // ПРОВЕРЯЕМ: если сканер выключен - НЕ создаём лог!
     if (!g_scannerConfig.enableScanner) {
@@ -20,7 +36,7 @@ void DirectLogToFile(const char* message) {
     char logPath[MAX_PATH];
     GetCurrentDirectoryA(MAX_PATH, logPath);
     strcat_s(logPath, "\\text_DLL\\text_DLL_logs\\eventstream_direct.log");
-    
+
     FILE* logFile = NULL;
     if (fopen_s(&logFile, logPath, "a") == 0) {
         time_t rawtime;
@@ -29,57 +45,151 @@ void DirectLogToFile(const char* message) {
         localtime_s(&timeinfo, &rawtime);
         char timeBuffer[80];
         strftime(timeBuffer, sizeof(timeBuffer), "%Y-%m-%d %H:%M:%S", &timeinfo);
-        
+
         fprintf(logFile, "[%s] [EventStream] %s\n", timeBuffer, message);
         fclose(logFile);
     }
 }
+
+// Вывод одного события в открытый файл.
+static void WriteEventLine(const LogEvent& e) {
+    if (g_outFile == NULL) {
+        return;
+    }
+    fprintf(g_outFile, "[%.3f] [Thread: %lu] [%s|%s:%d] %s\n",
+            e.timestamp, e.threadId, e.sourceModule, e.functionName, e.line, e.message);
+}
+
+// Фоновый потребитель: ждёт сигнал (или таймаут 1 с), снимает всё накопленное.
+static DWORD WINAPI EventStreamConsumer(LPVOID /*param*/) {
+    for (;;) {
+        WaitForSingleObject(g_wakeEvent, 1000);
+
+        // Снимаем всё, что есть (батчем, под короткими блокировками).
+        for (;;) {
+            EnterCriticalSection(&g_eventStreamLock);
+            LONG w = g_writePos;
+            LONG r = g_readPos;
+            if (w == r) {
+                LeaveCriticalSection(&g_eventStreamLock);
+                break;
+            }
+            LogEvent copy = g_ring[r & EVENT_RING_MASK];
+            g_readPos = r + 1;
+            LeaveCriticalSection(&g_eventStreamLock);
+            WriteEventLine(copy);
+        }
+
+        if (g_outFile != NULL) {
+            fflush(g_outFile);  // события видны на диске сразу (устойчивость к крашу)
+        }
+
+        if (g_consumerStop) {
+            break;  // ShutdownEventStream взвёл стоп-флаг и сигнал: выходим после drain
+        }
+    }
+    return 0;
+}
 /////////////////////////////////////////////////////////////////////////////
 // InitEventStream
 // --------------------------------------------------------------------------
-// Готовит "Хранителя" к работе.
+// Готовит "Хранителя" к работе: ринг, файл eventstream_<ts>.log, поток.
 /////////////////////////////////////////////////////////////////////////////
 void InitEventStream()
 {
-    // Заменяем DEEP_SCAN_LOG на прямое логирование
-    DirectLogToFile("EventStream: Инициализация 'Хранителя Летописи'...");
+    DirectLogToFile("EventStream: Инициализация ринг-буфера (Фаза 1.5)...");
     InitializeCriticalSection(&g_eventStreamLock);
-    DirectLogToFile("EventStream: 'Хранитель Летописи' готов к приёму данных.");
+    g_writePos = 0;
+    g_readPos  = 0;
+    g_consumerStop = false;
+
+    // Файл летописи: <каталог процесса>\text_DLL\eventstream\eventstream_<ts>.log
+    char exePath[MAX_PATH];
+    char dir[MAX_PATH];
+    char filePath[MAX_PATH];
+    GetModuleFileNameA(NULL, exePath, MAX_PATH);
+    PathRemoveFileSpecA(exePath);
+    PathCombineA(dir, exePath, "text_DLL");
+    CreateDirectoryA(dir, NULL);
+    PathCombineA(dir, dir, "eventstream");
+    CreateDirectoryA(dir, NULL);
+
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    char ts[32];
+    sprintf_s(ts, sizeof(ts), "%04d-%02d-%02d_%02d-%02d-%02d",
+              (int)st.wYear, (int)st.wMonth, (int)st.wDay,
+              (int)st.wHour, (int)st.wMinute, (int)st.wSecond);
+    sprintf_s(filePath, MAX_PATH, "%s\\eventstream_%s.log", dir, ts);
+    fopen_s(&g_outFile, filePath, "w");
+
+    g_wakeEvent = CreateEventA(NULL, FALSE, FALSE, NULL);  // auto-reset
+    if (g_wakeEvent != NULL) {
+        g_consumerThread = CreateThread(NULL, 0, EventStreamConsumer, NULL, 0, NULL);
+    }
+
     g_eventStreamInitialized = true;
+    DirectLogToFile("EventStream: 'Хранитель Летописи' готов к приёму данных.");
 }
 /////////////////////////////////////////////////////////////////////////////
 // AddEventToStream
 // --------------------------------------------------------------------------
-// Безопасно добавляет новую запись в "летопись".
+// Быстро и безопасно добавляет событие в ринг (без аллокаций).
 /////////////////////////////////////////////////////////////////////////////
 void AddEventToStream(const LogEvent& event)
 {
-    // ВАЖНО: проверяем, что сканер включен перед записью
+    // ВАЖНО: проверяем, что сканер включен и поток инициализирован
     if (!g_scannerConfig.enableScanner) {
         return;
     }
-    // Также проверяем, что EventStream инициализирован
     if (!g_eventStreamInitialized) {
         return;
     }
-    EnterCriticalSection(&g_eventStreamLock); // Закрываем "летопись" на "замок"
-    g_eventStream.push_back(event);           // Добавляем запись
-    LeaveCriticalSection(&g_eventStreamLock); // Открываем "замок"
+    EnterCriticalSection(&g_eventStreamLock);
+    LONG w = g_writePos;
+    LONG r = g_readPos;
+    if (w - r >= EVENT_RING_CAPACITY) {
+        // Переполнение: перезаписываем старейшее событие (ринг, не unbounded).
+        g_readPos = w - EVENT_RING_CAPACITY + 1;
+    }
+    g_ring[w & EVENT_RING_MASK] = event;  // memcpy фиксированного размера
+    g_writePos = w + 1;
+    LeaveCriticalSection(&g_eventStreamLock);
+
+    if (g_wakeEvent != NULL) {
+        SetEvent(g_wakeEvent);  // разбудить потребителя
+    }
 }
 /////////////////////////////////////////////////////////////////////////////
 // ShutdownEventStream
 // --------------------------------------------------------------------------
-// Корректно завершает работу "Хранителя".
+// Корректно завершает работу "Хранителя": стоп-флаг, drain, закрытие файла.
 /////////////////////////////////////////////////////////////////////////////
 void ShutdownEventStream()
 {
+    if (!g_eventStreamInitialized) {
+        return;
+    }
     DirectLogToFile("EventStream: Отключение 'Хранителя Летописи'...");
-    EnterCriticalSection(&g_eventStreamLock); // Закрываем на "замок" на всякий случай
-    g_eventStream.clear();                    // Очищаем всю "летопись"
-    LeaveCriticalSection(&g_eventStreamLock); // Открываем "замок"
-    DeleteCriticalSection(&g_eventStreamLock); // Уничтожаем "замок"
-    DirectLogToFile("EventStream: 'Хранитель Летописи' отключен, память очищена.");
-        // Отмечаем, что поток событий больше не доступен
-        g_eventStreamInitialized = false;
+    g_consumerStop = true;
+    if (g_wakeEvent != NULL) {
+        SetEvent(g_wakeEvent);
+    }
+    if (g_consumerThread != NULL) {
+        WaitForSingleObject(g_consumerThread, 3000);  // даём выписать остаток
+        CloseHandle(g_consumerThread);
+        g_consumerThread = NULL;
+    }
+    if (g_outFile != NULL) {
+        fclose(g_outFile);
+        g_outFile = NULL;
+    }
+    if (g_wakeEvent != NULL) {
+        CloseHandle(g_wakeEvent);
+        g_wakeEvent = NULL;
+    }
+    g_eventStreamInitialized = false;
+    DeleteCriticalSection(&g_eventStreamLock);
+    DirectLogToFile("EventStream: 'Хранитель Летописи' отключен, буфер выписан в eventstream_*.log.");
 }
 /////////////////////////////////////////////////////////////////////////////

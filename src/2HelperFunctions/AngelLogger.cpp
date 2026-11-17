@@ -237,12 +237,13 @@ void PRIVATE LogAngel(const char* functionName, const char* sourceFile, int line
     if (g_eventStreamInitialized && g_scannerConfig.enableScanner)
     {
         LogEvent event;
-        event.timestamp     = static_cast<double>(rawtime);
+        // Фаза 1.5: заполняем фиксированные массивы (без std::string-копий).
+        event.timestamp     = static_cast<double>(GetTickCount64()) / 1000.0;
         event.threadId      = GetCurrentThreadId();
-        event.sourceModule  = cleanFileName;
-        event.functionName  = functionName;
         event.line          = line;
-        event.message       = messageBuffer;
+        _snprintf_s(event.sourceModule, EVENT_NAME_MAX, _TRUNCATE, "%s", cleanFileName);
+        _snprintf_s(event.functionName, EVENT_NAME_MAX, _TRUNCATE, "%s", functionName);
+        _snprintf_s(event.message, EVENT_TEXT_MAX, _TRUNCATE, "%s", messageBuffer);
 
         AddEventToStream(event);
         // ВАЖНО (дефект 8): буфер сообщения здесь НЕ обнуляем -
