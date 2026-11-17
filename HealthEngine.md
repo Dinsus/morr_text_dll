@@ -186,12 +186,12 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 - 1.5 ✅ EventStream: ринг-буфер 8192 слотов с фиксированными char-массивами (push без аллокаций/CRT — безопасен из горячих путей), фоновый consumer-поток выписывает события батчами в text_DLL\eventstream\eventstream_<ts>.log (fflush после каждого батча); переполнение — перезапись старейших событий; Shutdown = стоп + drain + close; AngelLogger этап 2 переведён на _snprintf_s в массивы (GetTickCount64 вместо CRT-time); дефект 7 закрыт. Батарея 1.5 (MTB): 5/5 живых × 45 с, eventstream ~8 КБ событий за прогон; при Enable=0 файл не создаётся.
 - 1.6 ✅ Защита горячих путей: детуры памяти — только Interlocked-счётчики, FS — лимиты 200/50 (сделано в 1.4); EventStream-push — без аллокаций (1.5); LogAngel переведён на стековые буферы (сообщение 4 КБ, консоль 4 КБ, строка 4 КБ+160) — убраны 3 аллокации кучи на строку лога. Финальная батарея 1.6: 10/10 живых × 45 с с фильтром (MTB: 5×тройка + 2×все 10 модулей; M: 3×тройка), eventstream 65-110 строк/прогон.
 
-### Фаза 2 — Windows-API мониторы (кросс-версионные) 🔄
+### Фаза 2 — Windows-API мониторы (кросс-версионные) ✅
 - 2.1 ✅ FileSystemMonitor: + хук CreateFileW (GetProcAddress kernel32), пропуск системных путей (Windows/Program Files/TEMP/text_DLL) из детального лога, отдельная пометка «ФАЙЛ НЕ НАЙДЕН» (код 2/3) + счётчик g_fsNotFound, итоги сессии расширены. Тест: 8/8 живых (M, MT, MB, MTB × 2, тройка, 40 с); CreateFileW-хук и not-found-отчёты в логах.
 - 2.2 ✅ MemoryMonitor: + хук HeapFree (ошибки = индикатор double-free), байтовые счётчики VirtualAlloc/HeapAlloc, снимки памяти процесса (K32GetProcessMemoryInfo) в Init/Shutdown — рост за сессию, баланс блоков alloc/free, MinHook-статусы 1-9 (все = 0). Стенд-хост tools\he_load_host.cpp (+ [Test] ScannerRun=1 в ANGEL_TEST_BUILD): штатная выгрузка → итоги сессии в логах. Тест: стенд (хуки 1-9, итоги, память 10784→10020 КБ) + 4/4 живых в M/MT/MB/MTB.
 - 2.3 ✅ GraphicsMonitor: vtable-хуки Direct3D 8 — IDirect3D8::CreateDevice (слот 15), IDirect3DDevice8::Reset(14)/Present(15, счётчик кадров + D3DERR_DEVICELOST)/CreateTexture(20)/CreateVertexBuffer(23)/CreateIndexBuffer(24) через VirtualProtect-подмену с восстановлением в Shutdown; итоги графической сессии (кадры/средний FPS/lost/resets/ресурсы). Тест: MTB и M живы, цепочка Direct3DCreate8→CreateDevice→5 хуков устройства в логах, «Кадр N 600» фиксируется; фикс имени типа D3DPRESENT_PARAMETERS (в D3D8 без суффикса 8).
 - 2.4 ✅ AudioMonitor: хук DirectSoundCreate8/DirectSoundCreate + COM-прокси (вместо vtable-подмены — та даёт вечную рекурсию: dsound.dll сам обращается к слоту 3, в т.ч. у Bink-объектов, 3 смерти C00000FD). Игре возвращается прокси IDirectSound8 (11 методов), буферы оборачиваются в прокси IDirectSoundBuffer (21 метод); счётчики буферов/CoopLevel/Play/Stop/Restore + лимит логов 100, Restore без лимита; итоги аудиосессии. dxguid.lib (IID_*). Стенд he_audio_host: полная прокси-цепочка (44100/2/16/352800 → Play → Stop), итоги, exit 0; живой тест MTB 2×90 сек — живы, звук создаётся и играет (буфер 176400 б, Play из 2 потоков).
-- 2.5 ⬜ Производительность: FPS-замер до/после, лимит накладных расходов (≤1-2%), стресс-тест FileSystem.
+- 2.5 ✅ Производительность: замер MTB 2×300 сек через Present-счётчик (лог «Кадр N» каждые 600 кадров). База (только Graphics) = 106800 кадров, полный сканер (все 10 модулей) = 106800 кадров → ~355 FPS в обоих; оверхед 0% в пределах точности измерения ±0.56% (шаг лога). Порог ≤1-2% пройден. Стресс FileSystem: 117+ пар перехватов CreateFile за 5 мин в меню + 602 события eventstream — FPS не изменился; лимиты 200/50 работают.
 
 ### Фаза 3 — Аналитика на базе EventStream ⬜
 - 3.1 ⬜ PatternMatcher: правила (топ отсутствующих файлов, штормы открытий, повторы ошибок).
@@ -227,6 +227,7 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 - Взаимодействие с MCP-патченным exe (основная игра): адреса те же, но некоторые регионы уже
   изменены MCP — все движковые патчи только через VerifyBytes.
 - Вопрос автора: нужен ли DeepScanner вообще в режиме M (решение — в 1.4, по умолчанию ДА для Win-API мониторов).
+- БАГ (найден в 2.5): при ШТАТНОМ выходе из игры (WM_CLOSE → ExitProcess) итоги сессии мониторов не дописываются в логи — DETACH-цепочка обрывается после «Начало процедуры отключения Ядра Сканера...» (eventstream/eventstream_direct не обновляются; при FreeLibrary в стенде всё пишется). Разобрать в 5.4/6.1.
 
 ## 7. Журнал выполнения
 | Дата | Шаг | Результат | Коммит |
@@ -245,3 +246,4 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 | 18.11.2026 | 2.2 | MemoryMonitor: HeapFree-хук, байтовые счётчики, рост памяти процесса, баланс блоков; стенд-хост he_load_host; 4/4 живых | 9e67559 |
 | 18.11.2026 | 2.3 | GraphicsMonitor: vtable D3D8 (CreateDevice/Present/Reset/ресурсы), счётчик кадров, device lost; MTB и M живы | db27df2 |
 | 18.11.2026 | 2.4 | AudioMonitor: DirectSoundCreate8/Create + COM-прокси IDirectSound8/IDirectSoundBuffer (vtable-подмена → вечная рекурсия, 3 смерти C00000FD); стенд he_audio_host зелёный, MTB 2×90 сек живы | 449d0fd |
+| 18.11.2026 | 2.5 | Производительность: MTB 2×300 сек, база vs полный сканер — 106800 кадров (~355 FPS) в обоих, оверхед 0% (±0.56% точность); стресс FileSystem пройден; Фаза 2 закрыта | — |
