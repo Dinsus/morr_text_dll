@@ -97,6 +97,86 @@ static void NoCDPatchTribunal()
 	}
 }
 
+// Локальный путь роликов для ванили 1.2.0722 и Tribunal 1.3.1029.
+// Плееры этих exe ищут .bik ТОЛЬКО на CD ("%c:\Video\%s", буква из
+// byte_7B6D4C/byte_7BD3CC); локальную папку Data Files\Video умеет только
+// плеер 1.6.1820. Порт: снимаем jz-пропуск при отсутствии буквы CD и
+// подменяем call ds:sprintf хуком, который пишет локальный путь.
+// При отсутствии ролика срабатывают уже существующие узлы NoCDPatch*:
+// NOP диалога об ошибке и state 1 -> 5 (ролик молча пропускается).
+static void PRIVATE MoviePathFill( char *buf, const char *name )
+{
+	// Буфер игры - объектный scratch (unk_7BB348/unk_7C1AB8 + 512), места достаточно.
+	if ( buf && name )
+		sprintf( buf, "Data Files\\Video\\%s", name );
+}
+
+void __declspec( naked ) MoviePathSTUB(  )
+{
+	__asm {
+		nop
+		nop
+		nop
+		nop
+		nop
+		nop                                 // 6 байт под оригинальный call ds:sprintf
+		pushad
+		mov eax, [esp + 36]                 // [esp+32+4] = буфер (1-й аргумент sprintf)
+		mov ecx, [esp + 48]                 // [esp+32+16] = имя ролика (4-й аргумент)
+		push ecx
+		push eax
+		call MoviePathFill
+		add esp, 8
+		popad
+		ret
+	}
+}
+
+static void MoviePathPatchVanilla()
+{
+	// Р’РєР»СЋС‡Р°РµРј РІРµС‚РєРё РїР»РµРµСЂР° Р±РµР· CD: РІРјРµСЃС‚Рѕ byte_7B6D4C РІСЃРµРіРґР° Р±СѓРєРІР° 'C'.
+	// jz-РїРµСЂРµС…РѕРґС‹ РќР• С‚СЂРѕРіР°РµРј: РїСЂРё al!=0 РІРµС‚РєРё РёСЃРїРѕР»РЅСЏСЋС‚СЃСЏ С€С‚Р°С‚РЅРѕ.
+	if ( VerifyBytes( 0x00424545, (BYTE*)"\xA0\x4C\x6D\x7B\x00", 5 ) )
+		newmemcpy( 0x00424545, (DWORD)"\xB0\x43\x90\x90\x90", 5 ); // mov al,'C'
+	else
+		ANGEL_LOG( "MoviePathPatchVanilla: Р±Р°Р№С‚С‹ РїРѕ 0x00424545 РЅРµ СЃРѕРІРїР°Р»Рё - СѓР·РµР» РїСЂРѕРїСѓС‰РµРЅ." );
+	if ( VerifyBytes( 0x004246C6, (BYTE*)"\xA0\x4C\x6D\x7B\x00", 5 ) )
+		newmemcpy( 0x004246C6, (DWORD)"\xB0\x43\x90\x90\x90", 5 ); // mov al,'C'
+	else
+		ANGEL_LOG( "MoviePathPatchVanilla: Р±Р°Р№С‚С‹ РїРѕ 0x004246C6 РЅРµ СЃРѕРІРїР°Р»Рё - СѓР·РµР» РїСЂРѕРїСѓС‰РµРЅ." );
+	// РҐСѓРєРё sprintf: РѕСЂРёРіРёРЅР°Р» РќР• РёСЃРїРѕР»РЅСЏРµС‚СЃСЏ (РІ РІРµС‚РєРµ 2/3 Р±СѓРєРІР° РїРµСЂРµРґР°С‘С‚СЃСЏ РєР°Рє %s - РѕРїР°СЃРЅРѕ),
+	// СЃС‚Р°Р± СЃСЂР°Р·Сѓ РїРёС€РµС‚ "Data Files\Video\<РёРјСЏ>" РІ Р±СѓС„РµСЂ.
+	if ( VerifyBytes( 0x00424559, (BYTE*)"\xFF\x15\x6C\x82\x73\x00", 6 ) )
+		ReplaceCode( INST_CALL, 0x00424559, ( DWORD ) &MoviePathSTUB, 6 );
+	else
+		ANGEL_LOG( "MoviePathPatchVanilla: Р±Р°Р№С‚С‹ РїРѕ 0x00424559 РЅРµ СЃРѕРІРїР°Р»Рё - СѓР·РµР» РїСЂРѕРїСѓС‰РµРЅ." );
+	if ( VerifyBytes( 0x004246DC, (BYTE*)"\xFF\x15\x6C\x82\x73\x00", 6 ) )
+		ReplaceCode( INST_CALL, 0x004246DC, ( DWORD ) &MoviePathSTUB, 6 );
+	else
+		ANGEL_LOG( "MoviePathPatchVanilla: Р±Р°Р№С‚С‹ РїРѕ 0x004246DC РЅРµ СЃРѕРІРїР°Р»Рё - СѓР·РµР» РїСЂРѕРїСѓС‰РµРЅ." );
+}
+
+static void MoviePathPatchTribunal()
+{
+	if ( VerifyBytes( 0x00424585, (BYTE*)"\xA0\xCC\xD3\x7B\x00", 5 ) )
+		newmemcpy( 0x00424585, (DWORD)"\xB0\x43\x90\x90\x90", 5 ); // mov al,'C'
+	else
+		ANGEL_LOG( "MoviePathPatchTribunal: Р±Р°Р№С‚С‹ РїРѕ 0x00424585 РЅРµ СЃРѕРІРїР°Р»Рё - СѓР·РµР» РїСЂРѕРїСѓС‰РµРЅ." );
+	if ( VerifyBytes( 0x00424706, (BYTE*)"\xA0\xCC\xD3\x7B\x00", 5 ) )
+		newmemcpy( 0x00424706, (DWORD)"\xB0\x43\x90\x90\x90", 5 ); // mov al,'C'
+	else
+		ANGEL_LOG( "MoviePathPatchTribunal: Р±Р°Р№С‚С‹ РїРѕ 0x00424706 РЅРµ СЃРѕРІРїР°Р»Рё - СѓР·РµР» РїСЂРѕРїСѓС‰РµРЅ." );
+	if ( VerifyBytes( 0x00424599, (BYTE*)"\xFF\x15\x74\xE2\x73\x00", 6 ) )
+		ReplaceCode( INST_CALL, 0x00424599, ( DWORD ) &MoviePathSTUB, 6 );
+	else
+		ANGEL_LOG( "MoviePathPatchTribunal: Р±Р°Р№С‚С‹ РїРѕ 0x00424599 РЅРµ СЃРѕРІРїР°Р»Рё - СѓР·РµР» РїСЂРѕРїСѓС‰РµРЅ." );
+	if ( VerifyBytes( 0x0042471C, (BYTE*)"\xFF\x15\x74\xE2\x73\x00", 6 ) )
+		ReplaceCode( INST_CALL, 0x0042471C, ( DWORD ) &MoviePathSTUB, 6 );
+	else
+		ANGEL_LOG( "MoviePathPatchTribunal: Р±Р°Р№С‚С‹ РїРѕ 0x0042471C РЅРµ СЃРѕРІРїР°Р»Рё - СѓР·РµР» РїСЂРѕРїСѓС‰РµРЅ." );
+}
+
+
 static void NoCDPatchBloodmoon()
 {
 	// Снятие проверки диска в Morrowind 1.6.1820 (1С, GOTY-exe; тот же exe у M+B и M+T+B).
@@ -191,16 +271,90 @@ static void VideoPatchBloodmoon()
 		ANGEL_LOG("VideoPatchBloodmoon: байты по 0x0064F906 не совпали (возможно, уже пропатчено MCP) - узел пропущен.");
 }
 
+// Поддержка HD-роликов (mw_logo.bik 1280x720 из GOTY-набора 1С) в 1.2.0722.
+// Конвейер видео идентичен 1.6.1820 (те же 14 узлов Morrowind Code Patch,
+// только адреса другие). Без патча bink переполняет буфер 640x480 и игра
+// падает (0xC0000005). Если байты уже изменены (MCP) - узлы пропускаются с логом.
+static void VideoPatchVanilla()
+{
+	struct { DWORD addr; const BYTE* from; int flen; const BYTE* to; } p[] = {
+		{ 0x0063C84F, (BYTE*)"\x68\x00\x01\x00\x00", 5, (BYTE*)"\x68\x00\x04\x00\x00" },
+		{ 0x0063C854, (BYTE*)"\x68\x00\x02\x00\x00", 5, (BYTE*)"\x68\x00\x08\x00\x00" },
+		{ 0x0063C9B8, (BYTE*)"\x68\x00\xC0\x12\x00", 5, (BYTE*)"\x68\x00\x00\x80\x00" },
+		{ 0x0063C9CC, (BYTE*)"\xB9\x00\xB0\x04\x00", 5, (BYTE*)"\xB9\x00\x00\x20\x00" },
+		{ 0x0063CA58, (BYTE*)"\x68\xE0\x01\x00\x00", 5, (BYTE*)"\x68\x00\x04\x00\x00" },
+		{ 0x0063CA5D, (BYTE*)"\x68\x00\x0A\x00\x00", 5, (BYTE*)"\x68\x00\x20\x00\x00" },
+		{ 0x0063CAF5, (BYTE*)"\xB8\x00\x01\x00\x00", 5, (BYTE*)"\xB8\x00\x04\x00\x00" },
+		{ 0x0063CB1A, (BYTE*)"\x81\xC6\x00\x08\x00\x00", 6, (BYTE*)"\x81\xC6\x00\x20\x00\x00" },
+		{ 0x0063CB22, (BYTE*)"\x81\xC3\x00\x08\x00\x00", 6, (BYTE*)"\x81\xC3\x00\x20\x00\x00" },
+		{ 0x0063CB2F, (BYTE*)"\x8B\xF3\x8B\xFD\xF3", 5, (BYTE*)"\x48\x75\xC8\xEB\x17" },
+		{ 0x0063CEB3, (BYTE*)"\x68\x00\x01\x00\x00", 5, (BYTE*)"\x68\x00\x04\x00\x00" },
+		{ 0x0063CEB8, (BYTE*)"\x68\x00\x02\x00\x00", 5, (BYTE*)"\x68\x00\x08\x00\x00" },
+		{ 0x0063CEE1, (BYTE*)"\x0F\x85\x94\x01\x00\x00", 6, (BYTE*)"\x90\xE9\x94\x01\x00\x00" },
+	};
+	for (int i = 0; i < 13; i++)
+	{
+		if (VerifyBytes(p[i].addr, p[i].from, p[i].flen))
+			newmemcpy(p[i].addr, (DWORD)p[i].to, p[i].flen);
+		else
+			ANGEL_LOG("VideoPatchVanilla: байты по 0x%08X не совпали (возможно, уже пропатчено MCP) - узел пропущен.", p[i].addr);
+	}
+	// Особый случай: jz с rel32=0xF5 (6 байт: 0F 84 F5 00 00 00) -> jmp с rel32=0x2F2
+	// (5 байт: E9 F2 02 00 00); 6-й байт (00) остаётся, он и так был 00.
+	if (VerifyBytes(0x0063CB76, (BYTE*)"\x0F\x84\xF5\x00\x00\x00", 6))
+		newmemcpy(0x0063CB76, (DWORD)"\xE9\xF2\x02\x00\x00", 5);
+	else
+		ANGEL_LOG("VideoPatchVanilla: байты по 0x0063CB76 не совпали (возможно, уже пропатчено MCP) - узел пропущен.");
+}
+// Поддержка HD-роликов (mw_logo.bik 1280x720 из GOTY-набора 1С) в 1.3.1029.
+// Конвейер видео идентичен 1.6.1820 (те же 14 узлов Morrowind Code Patch,
+// только адреса другие). Без патча bink переполняет буфер 640x480 и игра
+// падает (0xC0000005). Если байты уже изменены (MCP) - узлы пропускаются с логом.
+static void VideoPatchTribunal()
+{
+	struct { DWORD addr; const BYTE* from; int flen; const BYTE* to; } p[] = {
+		{ 0x006468EF, (BYTE*)"\x68\x00\x01\x00\x00", 5, (BYTE*)"\x68\x00\x04\x00\x00" },
+		{ 0x006468F4, (BYTE*)"\x68\x00\x02\x00\x00", 5, (BYTE*)"\x68\x00\x08\x00\x00" },
+		{ 0x00646A58, (BYTE*)"\x68\x00\xC0\x12\x00", 5, (BYTE*)"\x68\x00\x00\x80\x00" },
+		{ 0x00646A6C, (BYTE*)"\xB9\x00\xB0\x04\x00", 5, (BYTE*)"\xB9\x00\x00\x20\x00" },
+		{ 0x00646AF8, (BYTE*)"\x68\xE0\x01\x00\x00", 5, (BYTE*)"\x68\x00\x04\x00\x00" },
+		{ 0x00646AFD, (BYTE*)"\x68\x00\x0A\x00\x00", 5, (BYTE*)"\x68\x00\x20\x00\x00" },
+		{ 0x00646B95, (BYTE*)"\xB8\x00\x01\x00\x00", 5, (BYTE*)"\xB8\x00\x04\x00\x00" },
+		{ 0x00646BBA, (BYTE*)"\x81\xC6\x00\x08\x00\x00", 6, (BYTE*)"\x81\xC6\x00\x20\x00\x00" },
+		{ 0x00646BC2, (BYTE*)"\x81\xC3\x00\x08\x00\x00", 6, (BYTE*)"\x81\xC3\x00\x20\x00\x00" },
+		{ 0x00646BCF, (BYTE*)"\x8B\xF3\x8B\xFD\xF3", 5, (BYTE*)"\x48\x75\xC8\xEB\x17" },
+		{ 0x00646F53, (BYTE*)"\x68\x00\x01\x00\x00", 5, (BYTE*)"\x68\x00\x04\x00\x00" },
+		{ 0x00646F58, (BYTE*)"\x68\x00\x02\x00\x00", 5, (BYTE*)"\x68\x00\x08\x00\x00" },
+		{ 0x00646F81, (BYTE*)"\x0F\x85\x94\x01\x00\x00", 6, (BYTE*)"\x90\xE9\x94\x01\x00\x00" },
+	};
+	for (int i = 0; i < 13; i++)
+	{
+		if (VerifyBytes(p[i].addr, p[i].from, p[i].flen))
+			newmemcpy(p[i].addr, (DWORD)p[i].to, p[i].flen);
+		else
+			ANGEL_LOG("VideoPatchTribunal: байты по 0x%08X не совпали (возможно, уже пропатчено MCP) - узел пропущен.", p[i].addr);
+	}
+	// Особый случай: jz с rel32=0xF5 (6 байт: 0F 84 F5 00 00 00) -> jmp с rel32=0x2F2
+	// (5 байт: E9 F2 02 00 00); 6-й байт (00) остаётся, он и так был 00.
+	if (VerifyBytes(0x00646C16, (BYTE*)"\x0F\x84\xF5\x00\x00\x00", 6))
+		newmemcpy(0x00646C16, (DWORD)"\xE9\xF2\x02\x00\x00", 5);
+	else
+		ANGEL_LOG("VideoPatchTribunal: байты по 0x00646C16 не совпали (возможно, уже пропатчено MCP) - узел пропущен.");
+}
 void NoCDPatch()
 {
 	if( mw_version == MW_MORROWIND )
 	{
 		NoCDPatchVanilla();
+		MoviePathPatchVanilla();
+		VideoPatchVanilla();
 		return;
 	}
 	if( mw_version == MW_TRIBUNAL )
 	{
 		NoCDPatchTribunal();
+		MoviePathPatchTribunal();
+		VideoPatchTribunal();
 		return;
 	}
 	if( mw_version == MW_BLOODMOON )
