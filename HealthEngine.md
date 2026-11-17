@@ -200,9 +200,9 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 - 3.4 ✅ ConflictReporter: читаемые отчёты text_DLL\reports\conflicts_<ts>.txt.
 - 3.5 ✅ ModConflictAnalyzer: расширить EspParser (все записи TES3, не только NAME) + порядок загрузки из Morrowind.ini; таблица конфликтов.
 
-### Фаза 4 — Движковые мониторы (требуют адресов exe; IDA MCP) ⬜
-- 4.1 ⬜ Карта адресов по 3 exe (аналогично port-фазам): NIF-загрузчик, текстуры, скриптовый VM, физика; сигнатуры в verify_layout.py.
-- 4.2 ⬜ ModelMonitor: валидация .nif в памяти (заголовок, версия, ссылки на текстуры).
+### Фаза 4 — Движковые мониторы (требуют адресов exe; IDA MCP) 🔄
+- 4.1 ✅ Карта адресов по 3 exe — docs/health-engine/04-engine-map.md: NIF-валидатор, DDS-парсер, VM-интерпретатор, коллизионная сетка (сигнатуры VerifyBytes).
+- 4.2 ✅ ModelMonitor: хук NIF-валидатора движка (3 RVA по версиям, VerifyBytes 27 байт, лимит логов, счётчик ошибок валидации); проверено M/MT/MTB.
 - 4.3 ⬜ TextureMonitor: валидация .dds (заголовок, размеры, форматы).
 - 4.4 ⬜ ScriptMonitor: обнаружение бесконечных циклов скриптов (глубина/счётчик инструкций).
 - 4.5 ⬜ PhysicsMonitor: события проваливания сквозь мир (подписка на коллизии).
@@ -248,4 +248,6 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 | 18.11.2026 | 2.4 | AudioMonitor: DirectSoundCreate8/Create + COM-прокси IDirectSound8/IDirectSoundBuffer (vtable-подмена → вечная рекурсия, 3 смерти C00000FD); стенд he_audio_host зелёный, MTB 2×90 сек живы | 449d0fd |
 | 18.11.2026 | 2.5 | Производительность: MTB 2×300 сек, база vs полный сканер — 106800 кадров (~355 FPS) в обоих, оверхед 0% (±0.56% точность); стресс FileSystem пройден; Фаза 2 закрыта | f6b7c25 |
 | 18.11.2026 | 3.1+3.2 | PatternMatcher (штормы/повторы/не-найденные, вооружение 30 сек) и TemporalAnalyzer (пульс, шторм, тренд) — фоновые аналитики на SnapshotEventsSince ринга | e5ec3e6 |
-| 18.11.2026 | 3.3-3.5 | CorrelationEngine «Пророк», ConflictReporter (conflicts_<ts>.txt), ModConflictAnalyzer (порядок модов, дедуп), EspParser: все типы TES3 (Morrowind.esm 18361 объект, 46.7К записей, HEDR-фикс); тест 150 сек зелёный | — |
+| 18.11.2026 | 3.3-3.5 | CorrelationEngine «Пророк», ConflictReporter (conflicts_<ts>.txt), ModConflictAnalyzer (порядок модов, дедуп), EspParser: все типы TES3 (Morrowind.esm 18361 объект, 46.7К записей, HEDR-фикс); тест 150 сек зелёный | e5ec3e6 |
+| 18.11.2026 | 4.1 | Карта адресов движка по 3 exe (IDA): NIF-валидатор/DDS-парсер/VM-интерпретатор/коллизионная сетка; док docs/health-engine/04-engine-map.md | — |
+| 18.11.2026 | 4.2 | ModelMonitor: хук NIF-валидатора (RVA по версии, VerifyBytes, лимиты); живой тест 60 сек на M (0x2AE290), MT (0x2BAA60), MTB (0x2C3790) — все живы | — |
