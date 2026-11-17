@@ -148,23 +148,28 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 
 ### 4.6. Референсные исходники (вне git, папка `_reference\`)
 
-Пользователь предоставил сторонние исходники — класть в `D:\Games\MFR\game\text_dll-master-neural-revision\_reference\`
-(папка в .gitignore: в git исходники НЕ тащим, они огромные). Подпапки и зачем:
+Сторонние исходники лежат в `D:\Games\MFR\game\text_dll-master-neural-revision\_reference\`
+(папка в .gitignore: в git исходники НЕ тащим, они огромные). ФАКТИЧЕСКОЕ содержимое (17.11.2026):
 
-- `gamebryo_1.1_evaluation\`, `gamebryo_1.2_source\`, `gamebryo_1.2_sdks\`, `1 Gamebryo1.1.chm` —
-  САМОЕ ценное: Морровинд построен на NetImmerse/Gamebryo 1.x. .chm — класс-референс Ni*
-  (имена классов, виртуальные таблицы, структуры) → Фаза 4 (ModelMonitor/NIF, TextureMonitor,
-  рендер) и RE в IDA: даёт имена вместо sub_XXXX.
-- `mge\` (MGE XE, брать **MGE-XE-master-Hrnchamd** — основной апстрим; форк NullCascade —
-  исторический, MWSE-ветка в него давно влита) — хуки d3d8/Direct3D, рендер-пайплайн → образец
-  для Фазы 2.3 (GraphicsMonitor, vtable-хуки IDirect3D8).
-- `mwse\` — скриптовый VM, структуры диалогов/записей → Фаза 4.4 (ScriptMonitor) + баг
-  «длинные скрипты в диалогах TR» из роадмапа. Осторожно: MWSE целится в английский exe 1.6.1820,
-  адреса на русский переносить нельзя — только структуры/опкоды.
-- `mcp\` — копия исходников MCP (сейчас также в Desktop: «0.5 text.dll refactoring\0.2 исходники»;
-  установленный набор — D:\Games\MFR\game\mcpatch\).
-- `gamebryo_2.6\`, `gamebryo_3.2\` — низкий приоритет (эпохи Oblivion/Fallout); пригодится только
-  для сверки отдельных Ni-классов и vtable-конвенций. Можно не класть.
+- `Gamebryo\` (4.2 ГБ, 25001 файл):
+  * `Gamebryo 1.2 Source\` — исходники Gamebryo 1.2 (ближайший к движку Морровинда);
+  * `gamebryo_1.1_evaluation\` — оценочная версия 1.1;
+  * `gamebryo_1.2 sdks\` — SDK 1.2;
+  * `Gamebryo_1.1.chm` (18 МБ) — САМОЕ ценное: класс-референс Ni* (имена классов, виртуальные
+    таблицы, структуры) → Фаза 4 (ModelMonitor/NIF, TextureMonitor, рендер) и подписи в IDA.
+  * Gamebryo 2.6/3.2 НЕ скопированы (низкий приоритет — эпохи Oblivion/Fallout).
+- `mge\` (24 МБ, 1370 файлов) — **MGE-XE-master-Hrnchamd** (основной апстрим; подтверждено
+  build.md «Builds with CMake 2.8... d3d8.dll, intercepts standard Morrowind D3D functions»).
+  Хуки d3d8/Direct3D, рендер-пайплайн → образец для Фазы 2.3 (GraphicsMonitor, vtable-хуки
+  IDirect3D8). Машинно-специфичные *.vcxproj.user удалены.
+- `mwse\` (57 МБ, 10553 файла, полный репозиторий MWSE: MWSE\, SharedSE\ (Ni*-классы!),
+  CSSE\, deps\, docs\) — скриптовый VM, структуры диалогов/записей → Фаза 4.4 (ScriptMonitor) +
+  баг «длинные скрипты в диалогах TR» из роадмапа. Осторожно: MWSE целится в английский exe
+  1.6.1820, адреса на русский переносить нельзя — только структуры/опкоды.
+- `mcp\` (9 МБ): `MCP_Python_Version_2-4\` (исходники, mcp.py) и `MCP_Version_2-4\` (бинарный
+  релиз). Рабочая копия исходников также на Desktop («0.5 text.dll refactoring\0.2 исходники»);
+  установленный набор патчей — D:\Games\MFR\game\mcpatch\.
+
 
 ## 5. ПЛАН по фазам
 
