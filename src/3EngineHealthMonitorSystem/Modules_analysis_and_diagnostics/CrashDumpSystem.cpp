@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <time.h>
 #include "Headers_2HelperFunctions/MorrowindEngineDiagnostic.h"
+#include "Headers_2HelperFunctions/AngelLogger.h" // Фаза 1.1: FlushAngelLogs при краше
 #include "Headers_2HelperFunctions/ErrorUtils.h"
 /////////////////////////////////////////////////////////////////////////////
 // AngelCrashHandler
@@ -16,6 +17,10 @@
 /////////////////////////////////////////////////////////////////////////////
 static LONG WINAPI AngelCrashHandler(LPEXCEPTION_POINTERS pExceptionInfo)
 {
+    // --- ШАГ 0.5: ВЫПИСЫВАЕМ НАКОПЛЕННЫЙ ЛОГ (Фаза 1.1) ---
+    // В аварийном режиме: без аллокаций и без ожидания чужого замка.
+    // Так последние события перед крашем не потеряются в буфере.
+    FlushAngelLogs(true);
     // --- ШАГ 0: ВЫЗЫВАЕМ "ПАРАМЕДИКА" ДЛЯ БЫСТРОГО ОТЧЁТА ---
     // Прежде чем делать что-либо ещё, мы создаём простой текстовый лог.
     GenerateTextualCrashReport(pExceptionInfo);
@@ -69,6 +74,8 @@ static LONG WINAPI AngelCrashHandler(LPEXCEPTION_POINTERS pExceptionInfo)
     {
         DEEP_SCAN_LOG("КРИТИЧЕСКАЯ ОШИБКА: Не удалось создать файл для дампа!%s", GetLastErrorString());
     }
+    // Выписываем и строки, созданные самим краш-обработчиком (Фаза 1.1).
+    FlushAngelLogs(true);
     // Возвращаем управление, чтобы система могла показать стандартное окно "приложение не отвечает"
     return EXCEPTION_CONTINUE_SEARCH;
 }

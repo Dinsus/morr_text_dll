@@ -25,6 +25,7 @@
 #include "stdafx.h"
 #include <windows.h>
 #include <stdio.h> // <-- Добавлено для нашего "лога первого вздоха"
+#include "Headers_2HelperFunctions/AngelLogger.h" // Фаза 1.1: FlushAngelLogs при выгрузке
 
 HMODULE g_hModule = NULL; // Память для хранения хэндла нашей DLL
 BOOL PRIVATE Initialize(void);
@@ -201,11 +202,15 @@ static BOOL PRIVATE Unload(void)
     {
         // Режим M: хуки не запускались — освобождаем только ванильные словари.
         FreeVanillaData();
+        // Выписываем накопленные строки лога перед выходом (Фаза 1.1).
+        FlushAngelLogs(false);
         return TRUE;
     }
     // Отключаем модули в обратном порядке
     ShutdownCoreScanner();
     UnloadDialogEngine();
+    // Выписываем накопленные строки лога перед выходом (Фаза 1.1).
+    FlushAngelLogs(false);
     return TRUE;
 }
 

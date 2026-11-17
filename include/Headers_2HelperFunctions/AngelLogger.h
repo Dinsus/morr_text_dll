@@ -8,4 +8,8 @@
 
 // Основная функция логирования, определение в AngelLogger.cpp
 void PRIVATE LogAngel(const char* functionName, const char* sourceFile, int line, const char* format, ...);
+
+// Принудительная выписка буфера логгера (Фаза 1.1 HealthEngine).
+// crashSafe=true - режим краш-обработчика (без аллокаций, TryEnterCriticalSection).
+void FlushAngelLogs(bool crashSafe);
 //////////////////////////////////////////////////////////////////////

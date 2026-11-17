@@ -178,8 +178,8 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 - 0.2 ✅ Тестовый прогон MTB с enableScanner=1 (10 модулей × 45 сек): падений нет, хуки работают (CreateFileA/Direct3DCreate8/VirtualAlloc); найден дефект 8 (сообщения логов пусты после InitEventStream — SecureZeroMemory до записи в файл), подтверждён дефект 7. Итоги: docs/health-engine/01-run-0.2.md, сырые логи he-phase0-run\2026-11-17_23-46-13\.
 - 0.3 ✅ Ветка health-engine, базовый коммит (без правок).
 
-### Фаза 1 — Ядро и инфраструктура (все версии) ⬜
-- 1.1 ⬜ Единый логгер: DEEP_SCAN_LOG/ANGEL_LOG в одну систему, буферизованная запись (без fopen на строку).
+### Фаза 1 — Ядро и инфраструктура (все версии) 🔄
+- 1.1 ✅ Единый логгер: буферизованный писатель в AngelLogger (общая очередь, порог 16 строк / таймер 2 с, FlushAngelLogs при выгрузке DLL и в краш-обработчике); дефект 8 исправлен (убран SecureZeroMemory до записи в файл). Тест MTB: тексты сообщений восстановлены во всех логах (CreateFileA/Direct3DCreate8 с полными сообщениями), режим enableScanner=0 не задет.
 - 1.2 ⬜ MinHook-синглтон: убрать повторный MH_Initialize из MemoryMonitor; статусы в CoreScanner.
 - 1.3 ⬜ CrashDumpSystem: заполнить g_engineLogPath (log_session_crash_<ts>.txt), отчёт+дамп, EXCEPTION_CONTINUE_SEARCH; тест искусственного краша (харнесс).
 - 1.4 ⬜ Включить сканер в режиме M (CoreScanner без консоли; мониторы — только Win-API).
@@ -235,3 +235,4 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 | 17.11.2026 | 0.1 | Аудит зафиксирован в docs/health-engine/00-audit.md (19 модулей, цепочка запуска, 7 дефектов, строки подтверждены чтением исходников) | — |
 | 17.11.2026 | 0.3 | Ветка health-engine создана от main (b46ec1a), базовый коммит без правок | — |
 | 17.11.2026 | 0.2 | Прогон MTB × 10 модулей: падений нет; дефект 8 (пустые логи), подтверждён 7; док 01-run-0.2.md | 2615e50 |
+| 18.11.2026 | 1.1 | Буферизованный логгер (FlushAngelLogs, порог/таймер, флаш в Unload и краш-обработчике); дефект 8 исправлен; тест MTB: сообщения с текстом | HASH |
