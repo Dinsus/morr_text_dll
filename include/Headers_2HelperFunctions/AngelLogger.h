@@ -13,3 +13,5 @@ void PRIVATE LogAngel(const char* functionName, const char* sourceFile, int line
 // crashSafe=true - режим краш-обработчика (без аллокаций, TryEnterCriticalSection).
 void FlushAngelLogs(bool crashSafe);
 //////////////////////////////////////////////////////////////////////
+// Прямая запись строки в файл через общую очередь логгера (Фаза 5.3).
+void AngelLogRaw(const char* filePath, const char* line);

@@ -6,6 +6,10 @@
 #include <time.h>
 #include <vector>
 #include <string>
+#include "Headers_2HelperFunctions/AngelLogger.h"
+#include "Headers_3EngineHealthMonitorSystem/Core/EventStream.h"
+#include "Headers_2HelperFunctions/AngelLogger.h"
+#include "Headers_3EngineHealthMonitorSystem/Core/EventStream.h"
 // --- Глобальные переменные для хранения оригинальных функций ---
 // Нам нужно "запомнить" оригинальные функции, чтобы вызывать их после нашей работы.
 void (*pOriginal_game_con_printf) (DWORD,char*,...);
@@ -28,19 +32,31 @@ static void Angel_ConsolePrintf_Hook(DWORD data, char* format, ...)
     _vsnprintf_s(messageBufferVec.data(), messageBufferVec.size(), _TRUNCATE, format, args);
     va_end(args);
     const char* messageBuffer = messageBufferVec.data();
-    FILE* logFile;
-    if (g_notCriticalLogPath[0] != 0 && fopen_s(&logFile, g_notCriticalLogPath, "a") == 0)
+
+    // Фаза 5.3: буферизованная запись через общую очередь логгера (без fopen
+    // на каждое сообщение - дефект 3) + событие в EventStream для аналитиков.
+    if (g_notCriticalLogPath[0] != 0)
     {
-        // Получаем время
         time_t rawtime;
         struct tm timeinfo;
         time(&rawtime);
         localtime_s(&timeinfo, &rawtime);
         char timeBuffer[80];
         strftime(timeBuffer, sizeof(timeBuffer), "%Y-%m-%d %H:%M:%S", &timeinfo);
-        fprintf(logFile, "[%s] [Источник: Игровая консоль] %s\n", timeBuffer, messageBuffer);
-        fflush(logFile); // Немедленно записываем на диск
-        fclose(logFile);
+        char line[4200];
+        sprintf_s(line, sizeof(line), "[%s] [Источник: Игровая консоль] %s", timeBuffer, messageBuffer);
+        AngelLogRaw(g_notCriticalLogPath, line);
+    }
+    if (g_eventStreamInitialized)
+    {
+        LogEvent ev;
+        ev.timestamp = static_cast<double>(GetTickCount64()) / 1000.0;
+        ev.threadId = GetCurrentThreadId();
+        ev.line = 0;
+        _snprintf_s(ev.sourceModule, sizeof(ev.sourceModule), _TRUNCATE, "%s", "NotCriticalWarnings");
+        _snprintf_s(ev.functionName, sizeof(ev.functionName), _TRUNCATE, "%s", "ConsolePrintf");
+        _snprintf_s(ev.message, sizeof(ev.message), _TRUNCATE, "%s", messageBuffer);
+        AddEventToStream(ev);
     }
 
     // --- 2. ВЫЗЫВАЕМ ОРИГИНАЛЬНУЮ ФУНКЦИЮ ---
@@ -66,20 +82,18 @@ static void Angel_ConsolePrintf_Hook(DWORD data, char* format, ...)
 
     // OutputDebugString оставляем для отладки
     OutputDebugStringA(truncated.c_str());
-    
+
     // Очистим буфер с полными данными
     SecureZeroMemory(messageBufferVec.data(), messageBufferVec.size());
-}
-/////////////////////////////////////////////////////////////////////////////
+}/////////////////////////////////////////////////////////////////////////////
 // Angel_PopupPrint_Hook
 // --------------------------------------------------------------------------
 // НАШ ШПИОН, который перехватывает ВСЕ всплывающие сообщения (MessageBox).
 /////////////////////////////////////////////////////////////////////////////
 static void Angel_PopupPrint_Hook(char* message, DWORD arg1, DWORD arg2)
 {
-    // --- 1. Записываем сообщение в НАШ лог ---
-    FILE* logFile;
-    if (g_notCriticalLogPath[0] != 0 && fopen_s(&logFile, g_notCriticalLogPath, "a") == 0)
+    // --- 1. Буферизованная запись в наш лог (Фаза 5.3) + событие EventStream ---
+    if (g_notCriticalLogPath[0] != 0)
     {
         time_t rawtime;
         struct tm timeinfo;
@@ -87,9 +101,20 @@ static void Angel_PopupPrint_Hook(char* message, DWORD arg1, DWORD arg2)
         localtime_s(&timeinfo, &rawtime);
         char timeBuffer[80];
         strftime(timeBuffer, sizeof(timeBuffer), "%Y-%m-%d %H:%M:%S", &timeinfo);
-        fprintf(logFile, "[%s] [Источник: Всплывающее сообщение] %s\n", timeBuffer, message);
-        fflush(logFile);
-        fclose(logFile);
+        char line[4200];
+        sprintf_s(line, sizeof(line), "[%s] [Источник: Всплывающее сообщение] %s", timeBuffer, message);
+        AngelLogRaw(g_notCriticalLogPath, line);
+    }
+    if (g_eventStreamInitialized)
+    {
+        LogEvent ev;
+        ev.timestamp = static_cast<double>(GetTickCount64()) / 1000.0;
+        ev.threadId = GetCurrentThreadId();
+        ev.line = 0;
+        _snprintf_s(ev.sourceModule, sizeof(ev.sourceModule), _TRUNCATE, "%s", "NotCriticalWarnings");
+        _snprintf_s(ev.functionName, sizeof(ev.functionName), _TRUNCATE, "%s", "PopupPrint");
+        _snprintf_s(ev.message, sizeof(ev.message), _TRUNCATE, "%s", message);
+        AddEventToStream(ev);
     }
 
     // --- 2. ВЫЗЫВАЕМ ОРИГИНАЛЬНУЮ ФУНКЦИЮ ---
@@ -97,8 +122,7 @@ static void Angel_PopupPrint_Hook(char* message, DWORD arg1, DWORD arg2)
     if (pOriginal_game_popup_print) {
         pOriginal_game_popup_print(message, arg1, arg2);
     }
-}
-/////////////////////////////////////////////////////////////////////////////
+}/////////////////////////////////////////////////////////////////////////////
 // InitNotCriticalWarnings
 // --------------------------------------------------------------------------
 // Инициализация и активация "Монитора Здоровья"

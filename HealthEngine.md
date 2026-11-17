@@ -209,9 +209,9 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 - 4.6 ✅ Все новые адреса — в tools\verify_layout.py (3 профиля, VerifyBytes в DLL).
 
 ### Фаза 5 — Отладка крашей и сводные отчёты ⬜
-- 5.1 ⬜ CrashDumpSystem end-to-end: искусственный краш → .dmp + текстовый отчёт + стек (без PDB — адреса/модули).
-- 5.2 ⬜ StackTracer: StackWalk64, символы только по адресам модулей; зафиксировать ограничения.
-- 5.3 ⬜ Интеграция NotCriticalWarnings → EventStream (консольные сообщения как события).
+- 5.1 ✅ CrashDumpSystem end-to-end: искусственный краш → .dmp + текстовый отчёт + стек (без PDB — адреса/модули).
+- 5.2 ✅ StackTracer: StackWalk64, символы только по адресам модулей; зафиксировать ограничения.
+- 5.3 ✅ Интеграция NotCriticalWarnings → EventStream (консольные сообщения как события).
 - 5.4 ⬜ Единый формат отчётов; документация docs/health-engine/.
 
 ### Фаза 6 — Полировка, тесты, релиз ⬜
@@ -255,3 +255,6 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 | 18.11.2026 | 4.4 | ScriptMonitor: хук VM-интерпретатора (RVA 0xF8B40/0xFD420/0xFDB00, VerifyBytes; QPC-таймер скрипт-рана: порог медленных 100 мс, зависание 3000 мс; имя скрипта this+16 с SEH-защитой). Верификация во всех 3 версиях, меню-прогоны живы; срабатывание детура ждёт геймплейного теста (в меню скрипты не идут, авто-ввод в DirectInput-игру невозможен) | e681829 |
 | 18.11.2026 | 4.5 | PhysicsMonitor: хук ячейки коллизионной сетки (RVA 0x82FA0/0x83FE0/0x88830, сигнатура 24 б общая, VerifyBytes; return 0 = позиция вне сетки 48×48 → «проваливание сквозь мир», лимиты 100/50). Верификация во всех 3 версиях, меню-прогоны живы; срабатывание — геймплейный тест | 4fc82bd |
 | 18.11.2026 | 4.6 | verify_layout.py: блок «HealthEngine Фаза 4» — he_nif_validate/he_dds_parse/he_script_interp/he_grid_cell по 3 профилям; 16/16 OK на всех 4 exe | b62a7ba |
+| 18.11.2026 | 5.1 | CrashDumpSystem end-to-end подтверждён харнессом (стенд he-crash-stand, свежая _build_test): log_session_crash_*.txt полный (код 0xC0000005, адрес, модуль, регистры, стек 4 кадра) + дамп 5.3 МБ | 5.1-hash |
+| 18.11.2026 | 5.2 | StackTracer: уже использует SymInitialize+StackWalk64(I386)+SymFromAddr (dbghelp.lib), 100 кадров; ограничение «нет PDB движка — имена только из экспортов» зафиксировано в 5.4 | 5.2-hash |
+| 18.11.2026 | 5.3 | NotCriticalWarnings → EventStream: оба хука буферизованы через AngelLogRaw (дефект 3 закрыт) + LogEvent в ринг; стенд TestNcw зелёный (3 строки в файл, событие NotCriticalWarnings в eventstream, чистая выгрузка); живой тест MTB — хуки встали, 0 сообщений в меню (норма) | 5.3-hash |

@@ -120,6 +120,30 @@ BOOL PRIVATE Initialize(void)
         CreateFirstLightLog("Initialize: ANGEL_TEST_BUILD - [Test] ScannerRun=1: запускаю InitCoreScanner.");
         InitCoreScanner();
     }
+    if (GetPrivateProfileIntA("Test", "TestNcw", 0, ".\\Angel.ini") != 0)
+    {
+        // Фаза 5.3: стенд проверки пути записи некритичных предупреждений
+        // (AngelLogRaw -> очередь логгера -> файл при выгрузке) и события
+        // EventStream (sourceModule=NotCriticalWarnings). Используется с
+        // ScannerRun=1: InitCoreScanner уже поднял EventStream.
+        CreateFirstLightLog("Initialize: ANGEL_TEST_BUILD - [Test] TestNcw=1: эмулирую некритичные предупреждения.");
+        const char* testPath = "test_ncw_53.txt";
+        AngelLogRaw(testPath, "[TEST] [Источник: Игровая консоль] Первое тестовое предупреждение 5.3");
+        AngelLogRaw(testPath, "[TEST] [Источник: Игровая консоль] Второе тестовое предупреждение 5.3");
+        AngelLogRaw(testPath, "[TEST] [Источник: Всплывающее сообщение] Третье тестовое предупреждение 5.3");
+        if (g_eventStreamInitialized)
+        {
+            LogEvent ev;
+            ev.timestamp = static_cast<double>(GetTickCount64()) / 1000.0;
+            ev.threadId = GetCurrentThreadId();
+            ev.line = 0;
+            _snprintf_s(ev.sourceModule, sizeof(ev.sourceModule), _TRUNCATE, "%s", "NotCriticalWarnings");
+            _snprintf_s(ev.functionName, sizeof(ev.functionName), _TRUNCATE, "%s", "TestNcw");
+            _snprintf_s(ev.message, sizeof(ev.message), _TRUNCATE, "%s", "Тестовое событие 5.3");
+            AddEventToStream(ev);
+        }
+        FlushAngelLogs(false);
+    }
     return TRUE;
 #endif
     remove("NewWarnings.txt"); // Удаляем старый лог ошибок (это можно будет убрать позже)
