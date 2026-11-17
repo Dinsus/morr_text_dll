@@ -24,7 +24,7 @@ int __cdecl VanillaText1(char* dest, const char* src)
 	const char* value = VanillaLookupTopic(key);
 	if (!value) value = key;
 	strcpy(dest, value);
-	return (int)strlen(value);
+	return n; // PARITY-1C: return KEY length (exe sub_40B520 allocs glyph-run of n glyphs)
 }
 
 // Ординал 2. Заголовок буквы индекса; возврат — код следующей буквы.
