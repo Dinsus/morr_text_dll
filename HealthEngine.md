@@ -216,8 +216,8 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 
 ### Фаза 6 — Полировка, тесты, релиз ⬜
 - 6.1 ⬜ Долгие тесты (1+ час) на всех 4 установках, проверка логов/утечек.
-- 6.2 ⬜ angel.ini: финальные ключи + описания RU/EN, унификация «Enable» vs «enableScanner», EnableAll.
-- 6.3 ⬜ CI: verify_layout.py по 5 exe + прогон харнесса; сборка Release и _build_test.
+- 6.2 🔄 angel.ini: финальные ключи + описания RU/EN, унификация «Enable» vs «enableScanner», EnableAll. Код закоммичен (f6c26c1); живые прогоны ключей — после 6.1.
+- 6.3 ✅ CI: verify_layout.py по 5 exe (original/m_10722/mt_11029/mb_11620/mtb_goty — все exit 0, 0 BAD) + стенд-харнесс 10 модулей (he_load_host: FreeLibrary-режим exit 0, полный DETACH за ~19 сек; exit-режим проверен в 5.4); Release и _build_test пересобраны.
 - 6.4 ⬜ Документация, changelog (versions.txt, cp866), релиз-сборка, обновление universal zip.
 
 ## 6. Риски и открытые вопросы
@@ -258,4 +258,6 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 | 18.11.2026 | 5.1 | CrashDumpSystem end-to-end подтверждён харнессом (стенд he-crash-stand, свежая _build_test): log_session_crash_*.txt полный (код 0xC0000005, адрес, модуль, регистры, стек 4 кадра) + дамп 5.3 МБ | 44797e7 |
 | 18.11.2026 | 5.2 | StackTracer: уже использует SymInitialize+StackWalk64(I386)+SymFromAddr (dbghelp.lib), 100 кадров; ограничение «нет PDB движка — имена только из экспортов» зафиксировано в 5.4 | 44797e7 |
 | 18.11.2026 | 5.3 | NotCriticalWarnings → EventStream: оба хука буферизованы через AngelLogRaw (дефект 3 закрыт) + LogEvent в ринг; стенд TestNcw зелёный (3 строки в файл, событие NotCriticalWarnings в eventstream, чистая выгрузка); живой тест MTB — хуки встали, 0 сообщений в меню (норма) | 44797e7 |
+| 18.11.2026 | 6.3 | CI: verify_layout 5/5 exe (0 BAD) + стенд-харнесс 10 модулей (exit 0, DETACH полный, ~19 сек); Release и _build_test пересобраны | f6c26c1 |
+| 18.11.2026 | 6.2 | angel.ini: Enable+enableScanner (default 0/0 согласован), EnableAll=1; живые прогоны после 6.1 | f6c26c1 |
 | 18.11.2026 | 5.4 | Единый формат отчётов (таблица артефактов) + вывод по «итогам при штатном выходе»: игра виснет при WM_CLOSE даже без Text.dll (среда автоматизации, не дефект сканера); стенд FreeLibrary/ExitProcess дописывает все итоги; стенд-краш «10 модулей» закрыт фиксом mw_version=MW_UNKNOWN в тест-ветке; док docs/health-engine/05-reports-and-exit.md | e7a9457 |
