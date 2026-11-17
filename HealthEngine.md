@@ -186,8 +186,8 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 - 1.5 ✅ EventStream: ринг-буфер 8192 слотов с фиксированными char-массивами (push без аллокаций/CRT — безопасен из горячих путей), фоновый consumer-поток выписывает события батчами в text_DLL\eventstream\eventstream_<ts>.log (fflush после каждого батча); переполнение — перезапись старейших событий; Shutdown = стоп + drain + close; AngelLogger этап 2 переведён на _snprintf_s в массивы (GetTickCount64 вместо CRT-time); дефект 7 закрыт. Батарея 1.5 (MTB): 5/5 живых × 45 с, eventstream ~8 КБ событий за прогон; при Enable=0 файл не создаётся.
 - 1.6 ✅ Защита горячих путей: детуры памяти — только Interlocked-счётчики, FS — лимиты 200/50 (сделано в 1.4); EventStream-push — без аллокаций (1.5); LogAngel переведён на стековые буферы (сообщение 4 КБ, консоль 4 КБ, строка 4 КБ+160) — убраны 3 аллокации кучи на строку лога. Финальная батарея 1.6: 10/10 живых × 45 с с фильтром (MTB: 5×тройка + 2×все 10 модулей; M: 3×тройка), eventstream 65-110 строк/прогон.
 
-### Фаза 2 — Windows-API мониторы (кросс-версионные) ⬜
-- 2.1 ⬜ FileSystemMonitor (CreateFileA/W): пропуски системных путей, отчёт «файл не найден», тест на всех 4 установках.
+### Фаза 2 — Windows-API мониторы (кросс-версионные) 🔄
+- 2.1 ✅ FileSystemMonitor: + хук CreateFileW (GetProcAddress kernel32), пропуск системных путей (Windows/Program Files/TEMP/text_DLL) из детального лога, отдельная пометка «ФАЙЛ НЕ НАЙДЕН» (код 2/3) + счётчик g_fsNotFound, итоги сессии расширены. Тест: 8/8 живых (M, MT, MB, MTB × 2, тройка, 40 с); CreateFileW-хук и not-found-отчёты в логах.
 - 2.2 ⬜ MemoryMonitor (VirtualAlloc/HeapAlloc/HeapFree): рост кучи, double-free; MinHook-статусы.
 - 2.3 ⬜ GraphicsMonitor (Direct3D 8: vtable IDirect3D8/CreateDevice/ресурсы), текстуры/device lost.
 - 2.4 ⬜ AudioMonitor (DirectSound: CreateSoundBuffer и т.д.).
@@ -241,3 +241,4 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 | 18.11.2026 | 1.4 | Сканер в режиме M (ваниль 1.2.0722): DeepScanner вне условия версии, ShutdownCoreScanner в Unload; детуры памяти → счётчики Interlocked (CRT убран), FS → лимиты 200/50; батарея 1.4-counter 8/8 живых | b9fa843 |
 | 18.11.2026 | 1.5 | EventStream: ринг-буфер + consumer-поток, вывод text_DLL\eventstream\; дефект 7 закрыт; батарея 1.5 5/5 живых | b94f608 |
 | 18.11.2026 | 1.6 | LogAngel на стековых буферах (без аллокаций кучи на строку); финальная батарея Фазы 1: 10/10 живых (MTB 5×тройка+2×все модули, M 3×тройка, все с фильтром) | 0e231d9 |
+| 18.11.2026 | 2.1 | FileSystemMonitor: хук CreateFileW, пропуск системных путей, пометка «ФАЙЛ НЕ НАЙДЕН»; тест 8/8 на всех 4 установках | — |
