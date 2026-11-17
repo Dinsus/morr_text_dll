@@ -200,13 +200,13 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 - 3.4 ✅ ConflictReporter: читаемые отчёты text_DLL\reports\conflicts_<ts>.txt.
 - 3.5 ✅ ModConflictAnalyzer: расширить EspParser (все записи TES3, не только NAME) + порядок загрузки из Morrowind.ini; таблица конфликтов.
 
-### Фаза 4 — Движковые мониторы (требуют адресов exe; IDA MCP) 🔄
+### Фаза 4 — Движковые мониторы (требуют адресов exe; IDA MCP) ✅
 - 4.1 ✅ Карта адресов по 3 exe — docs/health-engine/04-engine-map.md: NIF-валидатор, DDS-парсер, VM-интерпретатор, коллизионная сетка (сигнатуры VerifyBytes).
 - 4.2 ✅ ModelMonitor: хук NIF-валидатора движка (3 RVA по версиям, VerifyBytes 27 байт, лимит логов, счётчик ошибок валидации); проверено M/MT/MTB.
 - 4.3 ✅ TextureMonitor: валидация .dds (заголовок, размеры, форматы).
 - 4.4 ✅ ScriptMonitor: обнаружение бесконечных циклов скриптов (глубина/счётчик инструкций).
 - 4.5 ✅ PhysicsMonitor: события проваливания сквозь мир (подписка на коллизии).
-- 4.6 ⬜ Все новые адреса — в tools\verify_layout.py (3 профиля, VerifyBytes в DLL).
+- 4.6 ✅ Все новые адреса — в tools\verify_layout.py (3 профиля, VerifyBytes в DLL).
 
 ### Фаза 5 — Отладка крашей и сводные отчёты ⬜
 - 5.1 ⬜ CrashDumpSystem end-to-end: искусственный краш → .dmp + текстовый отчёт + стек (без PDB — адреса/модули).
@@ -254,3 +254,4 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 | 18.11.2026 | 4.3 | TextureMonitor: хук DDS-парсера движка (RVA 0x2F2670/0x2FEF90/0x307C10, сигнатура 32 б, VerifyBytes); лог ширина/высота после оригинала, лимит 100; ошибки — лимит 50. Тесты M/MT/MTB живы, 100 проверок OK, 0 ошибок | 6f897ab |
 | 18.11.2026 | 4.4 | ScriptMonitor: хук VM-интерпретатора (RVA 0xF8B40/0xFD420/0xFDB00, VerifyBytes; QPC-таймер скрипт-рана: порог медленных 100 мс, зависание 3000 мс; имя скрипта this+16 с SEH-защитой). Верификация во всех 3 версиях, меню-прогоны живы; срабатывание детура ждёт геймплейного теста (в меню скрипты не идут, авто-ввод в DirectInput-игру невозможен) | e681829 |
 | 18.11.2026 | 4.5 | PhysicsMonitor: хук ячейки коллизионной сетки (RVA 0x82FA0/0x83FE0/0x88830, сигнатура 24 б общая, VerifyBytes; return 0 = позиция вне сетки 48×48 → «проваливание сквозь мир», лимиты 100/50). Верификация во всех 3 версиях, меню-прогоны живы; срабатывание — геймплейный тест | 4fc82bd |
+| 18.11.2026 | 4.6 | verify_layout.py: блок «HealthEngine Фаза 4» — he_nif_validate/he_dds_parse/he_script_interp/he_grid_cell по 3 профилям; 16/16 OK на всех 4 exe | 4.6-hash |
