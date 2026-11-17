@@ -167,6 +167,8 @@
 - `NoCDPatchBloodmoon()` — 4 узла с VerifyBytes (CD-каскады _WinMain 0x416E6B/0x416EC2/0x416F3B + пропуск роликов 0x424D75 state 1→5).
 - `FixLoadBsaBM` и `FixLevelUpMessages` отключены для 1С-сборки (ANGEL_LOG-пропуск с пояснением).
 - `tools/verify_layout.py`: + `BLOODMOON_NO_CD_SITES`; MB-прогон: 25/25 + 4/4 exit 0 на чистом и MCP-exe.
+- HD-патч 14 узлов MCP-паритета (720p-ролики на 640x480-конвейере: краш binkw32 при mw_logo.bik 1280x720) + глушилка диалога «Could not find the movie file…» (NOP sub_477400) — коммиты 71beaf2, be34744, 6426d25.
+- Порт плееров в M/M+T (заказ пользователя): локальный путь `Data Files\Video` вместо CD. Схема: `mov al,'C'` вместо чтения буквы диска (jz НЕ трогаем — в ветке 2/3 буква передаётся в sprintf как %s-указатель!) + ReplaceCode-хук на sprintf-сайтах (оригинальный sprintf не вызывается, стаб пишет локальный путь). Vanilla mov-al узлы 0x424545/0x4246C6, tribunal 0x424585/0x424706; хуки vanilla 0x424559/0x4246DC, tribunal 0x424599/0x42471C. HD-патчи ванили (0x63Cxxx) и трибунала (0x646xxx) тоже портированы. Коммит 94af6b8; подтверждено пользователем: ролики грузятся в M и M+T.
 
 ### 3.3 🔄 Игровой тест на чистой установке
 - DLL в `3Morrowind+BloodMoon` (бэкап), `angel.ini` (`Version=MB`), переводы `morrowind.*` + `bloodmoon.*`.
