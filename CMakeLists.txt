@@ -163,6 +163,7 @@ target_link_libraries(text
     Shlwapi.lib         									# Для работы с путями файлов (используется в логгерах)
    ${CMAKE_SOURCE_DIR}/libs/minhook/lib/minhook.x86.lib     # Наш "хирургический набор" для установки хуков
     DbgHelp.lib         									# Для создания дампов и трассировки стека
+    dxguid.lib          									# IID_IDirectSound* для AudioMonitor (COM-прокси)
 )
 
 set_target_properties(text PROPERTIES
