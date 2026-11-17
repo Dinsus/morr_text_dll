@@ -244,4 +244,4 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 | 18.11.2026 | 2.1 | FileSystemMonitor: хук CreateFileW, пропуск системных путей, пометка «ФАЙЛ НЕ НАЙДЕН»; тест 8/8 на всех 4 установках | a16f73e |
 | 18.11.2026 | 2.2 | MemoryMonitor: HeapFree-хук, байтовые счётчики, рост памяти процесса, баланс блоков; стенд-хост he_load_host; 4/4 живых | 9e67559 |
 | 18.11.2026 | 2.3 | GraphicsMonitor: vtable D3D8 (CreateDevice/Present/Reset/ресурсы), счётчик кадров, device lost; MTB и M живы | db27df2 |
-| 18.11.2026 | 2.4 | AudioMonitor: DirectSoundCreate8/Create + COM-прокси IDirectSound8/IDirectSoundBuffer (vtable-подмена → вечная рекурсия, 3 смерти C00000FD); стенд he_audio_host зелёный, MTB 2×90 сек живы | — |
+| 18.11.2026 | 2.4 | AudioMonitor: DirectSoundCreate8/Create + COM-прокси IDirectSound8/IDirectSoundBuffer (vtable-подмена → вечная рекурсия, 3 смерти C00000FD); стенд he_audio_host зелёный, MTB 2×90 сек живы | 449d0fd |
