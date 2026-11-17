@@ -1,0 +1,209 @@
+# HealthEngine.md — план доводки «Глубинного Сканера» (3EngineHealthMonitorSystem)
+
+> Документ-навигатор. Содержит: контекст, аудит текущего состояния, матрицу версий игры,
+> полный список инструментов, подробный план по фазам с отметками и промт для новой сессии.
+
+## 0. Промт для новой сессии (скопировать в новый чат)
+
+```
+Проект «HealthEngine» — доводка системы мониторинга здоровья движка (папка
+src\3EngineHealthMonitorSystem) в text.dll для руссификации Морровинда от 1С.
+ПЕРВЫМ ДЕЛОМ прочитай D:\Games\MFR\game\text_dll-master-neural-revision\HealthEngine.md —
+там полный план по фазам/подфазам с отметками (⬜ не начато / 🔄 в работе / ✅ готово),
+журнал выполнения и список инструментов. Продолжи работу с первой незакрытой подфазы.
+Правила: рабочий репозиторий — D:\Games\MFR\game\text_dll-master-neural-revision
+(эталон text_dll-master-v_3.01.3 НЕ трогать); исходники .cpp/.h в cp1251 (CRLF),
+документы/CMakeLists — UTF-8; любой патч exe — только с проверкой байтов (VerifyBytes);
+после КАЖДОГО закрытого шага ставь отметку в HealthEngine.md и пиши короткий отчёт.
+```
+
+---
+
+## 1. Контекст
+
+text.dll (наш форк «Text.dll 2025», релиз v3.01.4) — DLL русификатора Морровинда:
+переводы (.cel/.top/.mrk или .bin), патчинг Morrowind.exe хуками, модульная консоль,
+система диагностики. Порты на все версии завершены:
+
+| Режим | Версия exe | CRC секции .text | Установка |
+|---|---|---|---|
+| M | 1.2.0722 | 0x9FAE64F6 | D:\Games\Morrowind_versions\1morrowind_clean |
+| MT | 1.3.1029 | 0x84938628 | D:\Games\Morrowind_versions\2Morrowind+Tribunal |
+| MB / MTB | 1.6.1820 | 0x385688AF | D:\Games\Morrowind_versions\3Morrowind+BloodMoon, \4Morrowind+Tribunal+Bloodmoon |
+| MCP | 1.6.1820 (MCP-патченный) | 0x15188464 | D:\Games\MFR\game |
+
+Папка `src\3EngineHealthMonitorSystem` — ранняя задумка автора («Глубинный Сканер»):
+19 .cpp файлов, все компилируются в DLL, но при типовых тестах (enableScanner=0)
+реально исполняется одна строка. Цель HealthEngine — довести систему до рабочего
+состояния, не ломая локализацию и не замедляя игру.
+
+## 2. Аудит текущего состояния (Фаза 0, частично сделан 17.11.2026)
+
+### 2.1. Файлы папки (все в сборке — CMakeLists.txt SOURCE_DLL)
+
+- core\: CoreScanner.cpp (мозг: читает [DeepScanner] из angel.ini, MinHook, запуск модулей),
+  EventStream.cpp (очередь событий, «просыпается» только при enableScanner=1).
+- Modules_organs\: AudioMonitor, FileSystemMonitor, GraphicsMonitor, MemoryMonitor,
+  ModelMonitor, PhysicsMonitor, ScriptMonitor, TextureMonitor (последние 4 — заглушки).
+- Modules_analysis_and_diagnostics\: ConflictReporter, CorrelationEngine, CrashDumpSystem,
+  EspParser, IniReader, ModConflictAnalyzer, PatternMatcher, StackTracer, TemporalAnalyzer.
+
+### 2.2. Что реально исполняется при обычном запуске (angel.ini: MorrowindEngineDiagnostic=0,
+MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
+
+- InitCoreScanner(): читает Enable=0 → одна строка DEEP_SCAN_LOG → return (в режиме M не вызывается вовсе).
+- InitCrashDumpSystem(): не вызывается (ключ MorrowindEngineDiagnostic=0).
+- Всё остальное — скомпилировано, но мертво.
+
+### 2.3. Найденные дефекты (исправить в Фазе 1)
+
+1. 🔴 g_engineLogPath (MorrowindEngineDiagnostic.cpp) нигде не заполняется → текстовый
+   отчёт о краше не пишется никуда (работает только .dmp в text_DLL\CrashDumps\).
+2. 🟠 MH_Initialize() вызывается дважды: CoreScanner.cpp и MemoryMonitor.cpp (второй раз — ложная ошибка).
+3. 🟠 NotCriticalWarnings (2HelperFunctions, не в этой папке, но часть системы) пишет
+   fopen+fclose НА КАЖДОЕ сообщение консоли — горячий путь, надо буферизовать.
+4. 🟠 Model/Texture/Script/PhysicsMonitor — заглушки без хуков.
+5. 🟡 ConflictReporter/CorrelationEngine/EspParser/IniReader/ModConflictAnalyzer/
+   PatternMatcher/TemporalAnalyzer/StackTracer — мёртвый код при enableScanner=0;
+   EspParser разбирает только NAME у WEAP/ARMO/NPC_.
+6. 🟡 Имена ключей: код читает "Enable" из секции [DeepScanner], а angel.ini пишет
+   "enableScanner" — ключ Enable в ini НЕ задан → читается default 0. (Сверить и унифицировать.)
+
+### 2.4. Важные факты для планирования
+
+- Мониторы FileSystem/Memory/Graphics/Audio хукают API Windows (CreateFileA, VirtualAlloc,
+  HeapAlloc, Direct3D, DirectSound) — им НЕ нужны адреса exe → работают на ВСЕХ версиях,
+  включая M. Сейчас CoreScanner в M-режиме пропущен (вместе с консолью, которой exe-адреса нужны).
+- CrashDumpSystem не хукает ничего — работает на всех версиях.
+- NotCriticalWarnings требует адресов game_con_printf/game_popup_print (MT/MB есть, M — нет).
+- Логи: ANGEL_LOG и DEEP_SCAN_LOG → text_DLL\text_DLL_logs\log_<module>.txt (AngelLogger.cpp);
+  first_light → 00_text_dll_first_light.log (morr_text_dll.cpp); наш краш-дамп → text_DLL\CrashDumps\.
+- Минидампы Windows (WER) — %LOCALAPPDATA%\CrashDumps\Morrowind.exe.*.dmp (разбираются tools\parse_md.py).
+
+## 3. Матрица поддержки по версиям (цель HealthEngine)
+
+| Модуль | M (1.2.0722) | MT (1.3.1029) | MB/MTB (1.6.1820) | Требует exe-адресов |
+|---|---|---|---|---|
+| CrashDumpSystem | ✅ | ✅ | ✅ | нет |
+| EventStream | ✅ | ✅ | ✅ | нет |
+| FileSystem/Memory/Graphics/Audio | ✅ | ✅ | ✅ | нет (Win API) |
+| Console (1ConsoleEngine) | ❌ | ✅ | ✅ | да |
+| NotCriticalWarnings | ❌ | ✅ | ✅ | да |
+| Model/Texture/Script/Physics | ⬜ (решение в Фазе 4) | ⬜ | ⬜ | да |
+
+## 4. Инструменты (полный список)
+
+### 4.1. Сборка
+- CMake: `C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe`
+- Конфигурация: `cmake -S <repo> -B <repo>\_build -G "Visual Studio 17 2022" -A Win32`
+- Сборка: `cmake --build _build --config Release --parallel` → `_build\Release\text.dll`
+- Тестовый билд: `_build_test` с `-DCMAKE_CXX_FLAGS=/DANGEL_TEST_BUILD` (режим ANGEL_TEST_BUILD
+  принудительно включает режим M для запуска под хостом-экзешником).
+- MSBuild/MSVC: 14.44.35207, Windows SDK 10.0.26100.0; cl x86 через `vcvars32.bat`.
+
+### 4.2. Свои утилиты в репозитории (tools\)
+- `verify_layout.py` — верификатор раскладки: режимы M/MT/MB (авто по CRC .text), сверяет
+  байты всех узлов патчей (no-cd / movie-path / video HD / fixloadbsa) с exe; exit 0/1.
+  Прогон: `python tools\verify_layout.py <path\to\Morrowind.exe> [M|MT|MB]`.
+- `test_ordinals.cpp` — тестовый харнесс ординалов 1-5 (режим M); сборка cl /DANGEL_TEST_BUILD,
+  запуск в CWD чистой установки.
+- `parse_md.py` — парсер минидампов (streams 3/4/5/6/7, модули, exception, CONTEXT x86, стек).
+
+### 4.3. IDA Pro через MCP (официальный Hex-Rays)
+- MCP-сервер: connector «IDA MCP» (key custom-ida), `uvx ida-mcp stdio --agent=dsh`,
+  env IDAPYTHON_VENV_EXECUTABLE=C:\Users\Landishi\AppData\Roaming\Hex-Rays\IDA Pro\venv\Scripts\python.exe.
+- Инструменты: mcp__ida__open_database / list_databases / execute_python / reference /
+  save_database / close_database. GUI пользователю держать НЕ нужно — headless idalib-воркеры.
+- IDA 9.4, ida-domain 0.6.0. Сохранённые базы (.i64):
+  - D:\Games\Morrowind_versions\1morrowind_clean\Morrowind.exe.i64
+  - D:\Games\Morrowind_versions\2Morrowind+Tribunal\Morrowind.exe.i64
+  - D:\Games\Morrowind_versions\3Morrowind+BloodMoon\Morrowind.exe.i64
+  - backup\1c-text-dll\{morrowind_1.2.0722,tribunal_1.3.1029,bloodmoon_1.6.1820}\Text.dll.i64
+- Выученные API-уроки (ida-domain):
+  - `db.base_address` (не db.memory); `db.bytes.find_binary_sequence(bytes)` → все вхождения,
+    `db.bytes.find_bytes_between(pattern)` → одно, `db.bytes.get_bytes_at(ea, size)` (≤4096);
+  - `db.xrefs.to_ea(ea)` (флаги ОПУСКАТЬ) → XrefInfo (.ea/.from_ea), `db.xrefs.to_item(ea)` для строк;
+  - `db.strings.get_at` → StringItem (.contents — bytes, не .ea); `db.functions.get_at`,
+    func_t.start_ea (не .start);
+  - `db.instructions.get_between(a,b)` → insn_t.ea, текст через `db.instructions.get_disassembly(insn)`;
+  - `db.pseudocode.decompile(ea)` → PseudocodeFunction.to_text(remove_tags=True);
+  - Database("id") игнорирует id и возвращает ТЕКУЩУЮ базу — переключаться через open_database.
+
+### 4.4. Игровые установки и тестирование
+- 4 чистые установки (см. §1) + основная игра с MCP (D:\Games\MFR\game).
+- Дымовой тест: Start-Process → 25-55 сек → HasExited/MainWindowTitle → логи.
+- Логи проверки: 00_text_dll_first_light.log; text_DLL\text_DLL_logs\log_*.txt;
+  Warnings.txt; ProgramFlow.txt; 00_text_dll_error.log (фатальные ошибки).
+- Краш-дампы: %LOCALAPPDATA%\CrashDumps\Morrowind.exe.*.dmp (WER) и text_DLL\CrashDumps\.
+
+### 4.5. Конвенции
+- Исходники .cpp/.h — cp1251 + CRLF (читать/писать только через Python
+  `io.open(..., encoding='cp1251', newline='\r\n')` после нормализации `\r\n→\n`);
+  .md/CMakeLists/verify_layout.py — UTF-8 (LF); angel.ini — UTF-8 БЕЗ BOM (с BOM не читается);
+  versions.txt — cp866.
+- Каждый патч exe — VerifyBytes перед записью + ANGEL_LOG результата; «уже применён» → пропуск.
+- Git: ветка под фазу (port-*), коммиты с осмысленными сообщениями; эталон не трогаем.
+- Патч-скрипты — Python-скрипты во временной папке (%TEMP%), шаблон: точная замена блоков
+  с assert'ами, EOL-нормализация, проверка после записи.
+
+## 5. ПЛАН по фазам
+
+### Фаза 0 — Аудит и базовый стенд ⬜
+- 0.1 ⬜ Зафиксировать аудит в docs/health-engine/00-audit.md (таблица модулей, живо/мертво, дефекты §2.3).
+- 0.2 ⬜ Тестовый прогон MTB с enableScanner=1 (по одному модулю): снять, что пишет/падает каждый модуль в текущем виде.
+- 0.3 ⬜ Ветка health-engine, базовый коммит (без правок).
+
+### Фаза 1 — Ядро и инфраструктура (все версии) ⬜
+- 1.1 ⬜ Единый логгер: DEEP_SCAN_LOG/ANGEL_LOG в одну систему, буферизованная запись (без fopen на строку).
+- 1.2 ⬜ MinHook-синглтон: убрать повторный MH_Initialize из MemoryMonitor; статусы в CoreScanner.
+- 1.3 ⬜ CrashDumpSystem: заполнить g_engineLogPath (log_session_crash_<ts>.txt), отчёт+дамп, EXCEPTION_CONTINUE_SEARCH; тест искусственного краша (харнесс).
+- 1.4 ⬜ Включить сканер в режиме M (CoreScanner без консоли; мониторы — только Win-API).
+- 1.5 ⬜ EventStream: ринг-буфер событий + consumer-поток + буферизованный вывод (text_DLL\eventstream\…).
+- 1.6 ⬜ Защита горячих путей: лёгкие прологи мониторов, агрегация счётчиков, лимиты логов.
+
+### Фаза 2 — Windows-API мониторы (кросс-версионные) ⬜
+- 2.1 ⬜ FileSystemMonitor (CreateFileA/W): пропуски системных путей, отчёт «файл не найден», тест на всех 4 установках.
+- 2.2 ⬜ MemoryMonitor (VirtualAlloc/HeapAlloc/HeapFree): рост кучи, double-free; MinHook-статусы.
+- 2.3 ⬜ GraphicsMonitor (Direct3D 8: vtable IDirect3D8/CreateDevice/ресурсы), текстуры/device lost.
+- 2.4 ⬜ AudioMonitor (DirectSound: CreateSoundBuffer и т.д.).
+- 2.5 ⬜ Производительность: FPS-замер до/после, лимит накладных расходов (≤1-2%), стресс-тест FileSystem.
+
+### Фаза 3 — Аналитика на базе EventStream ⬜
+- 3.1 ⬜ PatternMatcher: правила (топ отсутствующих файлов, штормы открытий, повторы ошибок).
+- 3.2 ⬜ TemporalAnalyzer: тренды (рост памяти, частота событий по времени).
+- 3.3 ⬜ CorrelationEngine: связки «мод X → событие Y» (данные из ModConflictAnalyzer).
+- 3.4 ⬜ ConflictReporter: читаемые отчёты text_DLL\reports\conflicts_<ts>.txt.
+- 3.5 ⬜ ModConflictAnalyzer: расширить EspParser (все записи TES3, не только NAME) + порядок загрузки из Morrowind.ini; таблица конфликтов.
+
+### Фаза 4 — Движковые мониторы (требуют адресов exe; IDA MCP) ⬜
+- 4.1 ⬜ Карта адресов по 3 exe (аналогично port-фазам): NIF-загрузчик, текстуры, скриптовый VM, физика; сигнатуры в verify_layout.py.
+- 4.2 ⬜ ModelMonitor: валидация .nif в памяти (заголовок, версия, ссылки на текстуры).
+- 4.3 ⬜ TextureMonitor: валидация .dds (заголовок, размеры, форматы).
+- 4.4 ⬜ ScriptMonitor: обнаружение бесконечных циклов скриптов (глубина/счётчик инструкций).
+- 4.5 ⬜ PhysicsMonitor: события проваливания сквозь мир (подписка на коллизии).
+- 4.6 ⬜ Все новые адреса — в tools\verify_layout.py (3 профиля, VerifyBytes в DLL).
+
+### Фаза 5 — Отладка крашей и сводные отчёты ⬜
+- 5.1 ⬜ CrashDumpSystem end-to-end: искусственный краш → .dmp + текстовый отчёт + стек (без PDB — адреса/модули).
+- 5.2 ⬜ StackTracer: StackWalk64, символы только по адресам модулей; зафиксировать ограничения.
+- 5.3 ⬜ Интеграция NotCriticalWarnings → EventStream (консольные сообщения как события).
+- 5.4 ⬜ Единый формат отчётов; документация docs/health-engine/.
+
+### Фаза 6 — Полировка, тесты, релиз ⬜
+- 6.1 ⬜ Долгие тесты (1+ час) на всех 4 установках, проверка логов/утечек.
+- 6.2 ⬜ angel.ini: финальные ключи + описания RU/EN, унификация «Enable» vs «enableScanner», EnableAll.
+- 6.3 ⬜ CI: verify_layout.py по 5 exe + прогон харнесса; сборка Release и _build_test.
+- 6.4 ⬜ Документация, changelog (versions.txt, cp866), релиз-сборка, обновление universal zip.
+
+## 6. Риски и открытые вопросы
+- Горячие пути (CreateFileA/VirtualAlloc/D3D) — главный риск производительности; нужны замеры.
+- Хук D3D8/DirectSound через vtable — версия dll от версии игры может отличаться (проверить на M).
+- У движка нет PDB — отчёты крашей без символов; возможна только адресная навигация в IDA.
+- Взаимодействие с MCP-патченным exe (основная игра): адреса те же, но некоторые регионы уже
+  изменены MCP — все движковые патчи только через VerifyBytes.
+- Вопрос автора: нужен ли DeepScanner вообще в режиме M (решение — в 1.4, по умолчанию ДА для Win-API мониторов).
+
+## 7. Журнал выполнения
+| Дата | Шаг | Результат | Коммит |
+|---|---|---|---|
+| 17.11.2026 | Аудит HealthEngine | Составлен HealthEngine.md, дефекты §2.3 | — |
