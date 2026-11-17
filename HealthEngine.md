@@ -189,7 +189,7 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 ### Фаза 2 — Windows-API мониторы (кросс-версионные) 🔄
 - 2.1 ✅ FileSystemMonitor: + хук CreateFileW (GetProcAddress kernel32), пропуск системных путей (Windows/Program Files/TEMP/text_DLL) из детального лога, отдельная пометка «ФАЙЛ НЕ НАЙДЕН» (код 2/3) + счётчик g_fsNotFound, итоги сессии расширены. Тест: 8/8 живых (M, MT, MB, MTB × 2, тройка, 40 с); CreateFileW-хук и not-found-отчёты в логах.
 - 2.2 ✅ MemoryMonitor: + хук HeapFree (ошибки = индикатор double-free), байтовые счётчики VirtualAlloc/HeapAlloc, снимки памяти процесса (K32GetProcessMemoryInfo) в Init/Shutdown — рост за сессию, баланс блоков alloc/free, MinHook-статусы 1-9 (все = 0). Стенд-хост tools\he_load_host.cpp (+ [Test] ScannerRun=1 в ANGEL_TEST_BUILD): штатная выгрузка → итоги сессии в логах. Тест: стенд (хуки 1-9, итоги, память 10784→10020 КБ) + 4/4 живых в M/MT/MB/MTB.
-- 2.3 ⬜ GraphicsMonitor (Direct3D 8: vtable IDirect3D8/CreateDevice/ресурсы), текстуры/device lost.
+- 2.3 ✅ GraphicsMonitor: vtable-хуки Direct3D 8 — IDirect3D8::CreateDevice (слот 15), IDirect3DDevice8::Reset(14)/Present(15, счётчик кадров + D3DERR_DEVICELOST)/CreateTexture(20)/CreateVertexBuffer(23)/CreateIndexBuffer(24) через VirtualProtect-подмену с восстановлением в Shutdown; итоги графической сессии (кадры/средний FPS/lost/resets/ресурсы). Тест: MTB и M живы, цепочка Direct3DCreate8→CreateDevice→5 хуков устройства в логах, «Кадр N 600» фиксируется; фикс имени типа D3DPRESENT_PARAMETERS (в D3D8 без суффикса 8).
 - 2.4 ⬜ AudioMonitor (DirectSound: CreateSoundBuffer и т.д.).
 - 2.5 ⬜ Производительность: FPS-замер до/после, лимит накладных расходов (≤1-2%), стресс-тест FileSystem.
 
@@ -243,3 +243,4 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 | 18.11.2026 | 1.6 | LogAngel на стековых буферах (без аллокаций кучи на строку); финальная батарея Фазы 1: 10/10 живых (MTB 5×тройка+2×все модули, M 3×тройка, все с фильтром) | 0e231d9 |
 | 18.11.2026 | 2.1 | FileSystemMonitor: хук CreateFileW, пропуск системных путей, пометка «ФАЙЛ НЕ НАЙДЕН»; тест 8/8 на всех 4 установках | a16f73e |
 | 18.11.2026 | 2.2 | MemoryMonitor: HeapFree-хук, байтовые счётчики, рост памяти процесса, баланс блоков; стенд-хост he_load_host; 4/4 живых | 9e67559 |
+| 18.11.2026 | 2.3 | GraphicsMonitor: vtable D3D8 (CreateDevice/Present/Reset/ресурсы), счётчик кадров, device lost; MTB и M живы | — |
