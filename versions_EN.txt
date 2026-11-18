@@ -1,0 +1,57 @@
+v3.02 (HealthEngine)
+
+The engine health monitoring system ("Deep Scanner") brought to a working state.
+Logger fully rewritten: no longer slows down or crashes the game, writes neatly to text_DLL\text_DLL_logs.
+Added CrashDumpSystem: on a crash the game automatically creates a text report (log_session_crash_<date>.txt) and a full memory dump (text_DLL\CrashDumps\*.dmp) - you can send them to developers for analysis.
+All monitors now work: FileSystem (finding missing files), Memory, Graphics (FPS and device loss), Audio, Model (.nif), Texture (.dds), Script (script hangs), Physics (falling through the world), ModConflictAnalyzer (mod conflicts).
+Added "Prophet" - analytics built on the event log: finds repeated errors and files the game could not find on its own, and writes a mod conflict report (text_DLL\reports\).
+Control: [DeepScanner] section in angel.ini (Enable, EnableAll, individual modules); key descriptions are in angel.ini itself (RU/EN). A detailed description of each monitor is in HealthEngineSystem.txt.
+
+v3.01.4
+Full port to all four Russian 1C releases: M (v1.2.0722), M+T (v1.3.1029), M+B and M+T+B (v1.6.1820).
+Mode selection: Version=M/MT/MB/MTB in angel.ini is no longer required - auto-detection by .text section CRC; unknown exe - honest refusal.
+Byte validation of all patches (VerifyBytes), deferred error dialogs instead of MessageBox in DllMain.
+NoCD patches implemented for all versions (CD cascades - disc check, check for videos on the disc); videos now load locally from Data Files\Video for all versions.
+HD video pipeline patch (borrowed from Morrowind Code Patch for M, M+T versions; parity with MCP - if MCP has already patched this memory area, text.dll does not touch it) - videos in M and M+T versions play at 1280x720 without crashing binkw32.
+MCP compatibility - if MCP has already patched the unarmored fix in Morrowind.exe, text.dll does not apply its own memory patches for it.
+Blind patches from the English exe (FixLoadBsaBM, levelup) disabled for 1C builds.
+Export mode for the M version: ordinals 1-5 (text_1..text_5) NONAME + topdata.bin/celldata.bin dictionaries;
+dummy @6 for M+T.
+
+v3.01.3
+Fixed two uncontrolled logging paths from the EventStream and CoreScanner monitors.
+Now all monitors "obey" angel.ini and logging only happens when monitors are enabled.
+Added English language support via the ability to disable the Russian locale with EnableRussianLocalization=1/0.
+Added duplicate English comments to angel.ini.
+
+v3.01.2
+The letter Ё from mods is now properly converted (no mojibake) to Е in the game.
+Full revision and refactoring of the text.dll files.
+Laid the foundation for detailed logging of all parts of the original Morrowind engine.
+Now (at text.dll level) a text_DLL folder is created, holding logs for each module.
+
+v3.01.1
+Console extension buffer overflow fix, which often caused a game crash.
+Now it is safe to play with EnableConsole=1 in Angel.ini.
+
+v3.01
+Fix for missing level-up messages.
+
+v3.00
+Added Tribunal 1.4.1313 support.
+
+v2.95
+Fixed unarmored bug; enabled in angel.ini, [Rules] section, fix_unarmored_bug=1
+
+2004/08/15
+v2.70
+Removed duplicate warnings output from mrk files to NewWarnings.txt
+Input language can now be switched with Scroll Lock (works in multi-line input fields too)
+
+2004/08/19
+console fix
+Book images first try to load from "Data Files\BookArt" (fixes the issue with English book images that appeared in Bloodmoon)
+
+2005/02/05
+Improved console extension
+Damage on arrows is now displayed
