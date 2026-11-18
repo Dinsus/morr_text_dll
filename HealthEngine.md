@@ -217,7 +217,7 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 ### Фаза 6 — Полировка, тесты, релиз ✅
 - 6.1 ✅ Долгие тесты: 4 установки × 25 мин (M/MT/MB/MTB), все 10 модулей + диагностик=1; WorkingSet стабилен (102→107 МБ, утечек нет), deadAtSec=0 везде; логи: ~200-380 КБ текстов на установку.
 - 6.2 ✅ angel.ini: ключи Enable+enableScanner (default 0/0 согласован, дефект 6), EnableAll=1 → все 10 модулей; живые прогоны A_EnableAll/B_legacy — обе ЖИВЫ 45 сек (6.2-live-06-25).
-- 6.3 ✅ CI: verify_layout.py по 5 exe (original/m_10722/mt_11029/mb_11620/mtb_goty — все exit 0, 0 BAD) + стенд-харнесс 10 модулей (he_load_host: FreeLibrary-режим exit 0, полный DETACH за ~19 сек; exit-режим проверен в 5.4); Release и _build_test пересобраны.
+- 6.3 ✅ CI: verify_layout.py по 5 exe (original/m_10722/mt_11029/mb_11620/mtb_11620 — все exit 0, 0 BAD) + стенд-харнесс 10 модулей (he_load_host: FreeLibrary-режим exit 0, полный DETACH за ~19 сек; exit-режим проверен в 5.4); Release и _build_test пересобраны.
 - 6.4 ✅ Документация (docs/health-engine/06-release-notes.md), changelog v3.02 (versions.txt, cp866), релиз-сборка: release/text_dll_3.02_universal.zip (444598 б, text.dll SHA256 0CE1E30E...), README/angel.ini-образец с RU/EN-описаниями.
 
 ## 6. Риски и открытые вопросы
