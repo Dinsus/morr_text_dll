@@ -78,25 +78,31 @@ static const unsigned char* ScriptInterpSigForVersion(DWORD* rvaOut)
 // Безопасное чтение имени скрипта (this + 16). Только при срабатывании таймера — не горячий путь.
 static void ReadScriptNameSafe(void* self, char* out, size_t outSize)
 {
-    const char* src = NULL;
+    if (out == NULL || outSize == 0) return;
+    out[0] = '\0';
+    if (self == NULL) return;
+
+    // ИМЯ СКРИПТА - ИНЛАЙН-БУФЕР ВНУТРИ СТРУКТУРЫ СКРИПТА, НЕ УКАЗАТЕЛЬ В СЛОТЕ!
+    //   1.2.0722 / 1.3.1029: имя на (char*)this + 16  (sprintf "%s->%s", (const char*)this + 16)
+    //   1.6.1820:             имя на (char*)this + 4   (ошибки "...in script %s": this + 4)
+    // Разыменовывать слот НЕЛЬЗЯ: там лежат первые 4 байта строки, а не адрес
+    // (в дампе 11232 слот this+16 содержал ASCII "alum" = 0x6C756D61).
+    size_t nameOffset = (mw_version == MW_BLOODMOON) ? 4 : 16;
+    const char* src = (const char*)((char*)self + nameOffset);
+
     __try
     {
-        src = *(const char**)((char*)self + 16);
-        if (src != NULL)
+        for (size_t i = 0; i + 1 < outSize; ++i)
         {
-            for (size_t i = 0; i + 1 < outSize; ++i)
-            {
-                out[i] = src[i];
-                if (src[i] == '\0') return;
-            }
-            out[outSize - 1] = '\0';
-            return;
+            out[i] = src[i];
+            if (src[i] == '\0') return;
         }
+        out[outSize - 1] = '\0';
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
     {
+        out[0] = '\0';
     }
-    if (outSize > 0) out[0] = '\0';
 }
 
 /////////////////////////////////////////////////////////////////////////////
