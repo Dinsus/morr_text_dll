@@ -6,52 +6,54 @@
 #include "Headers_3EngineHealthMonitorSystem/Modules_organs/ScriptMonitor.h"
 #include "MinHook.h"
 
-// Фаза 4.4: хук интерпретатора скриптового VM движка.
-// Карта адресов — docs/health-engine/04-engine-map.md.
-// Один вызов = выполнение одного скрипт-рана (цикл интерпретации внутри).
-// Имя скрипта во ВСЕХ трёх версиях: (const char*)*(this + 16) — подтверждено
-// sprintf("%s->%s", (const char*)(v13 + 16), ...) в декомпиляции 1.2.0722 и 1.6.1820.
+// Фаза 4.4e: хук ТИКА скрипт-машины (а не входа интерпретатора).
+// Карта адресов - docs/health-engine/04-engine-map.md.
+//
+// ИСТОРИЯ (крахи 4.4-4.4d на загрузке сейва, MTB 1.6.1820):
+//  4.4a/b: хук входа interp 0x4FDB00 с 4 лишними push -> разъезд стека (retn 0). ФИКС: bare-вызов.
+//  4.4c: имя скрипта читалось как указатель слота this+16, а там ИНЛАЙН-буфер имени
+//        (в дампе 11232 слот содержал ASCII "alum" = 0x6C756D61) -> AV. ФИКС: инлайн-чтение.
+//  4.4d: LogAngel -> OutputDebugStringA -> RaiseException(0x40010006) в потоке загрузки
+//        без SEH убивал процесс. ФИКС: OutputDebugStringA убран из логгера.
+//  4.4e: даже ГОЛЫЙ прокси-детур на входе interp валил игру в call sub_47E720 цикла
+//        0x40FC40 (дампы 16928/24508: eip=0x40FC6A, esp=0x1B0004, 0xC0000409; вторичные
+//        дампы: eip=0x1B0004 - прыжок в стек). Патч САМОЙ горячей функции VM небезопасен.
+// РЕШЕНИЕ 4.4e: хук перенесён НА ВХОД ФУНКЦИИ-ТИКА sub_40FC40 (VA 0x40FC40, RVA 0xFC40):
+//  - интерпретатор НЕ патчится вообще (никакого трамплина на горячем коде);
+//  - вызывается в разы реже (4 коллера за кадр: 0x419AC4/0x4C601D/0x5FB11A/0x5FE929);
+//  - замеряется ЦЕЛЫЙ прогон (тик) скрипт-машины - ровно то, что нужно для
+//    детекции зависаний скриптов (цель 4.4 «бесконечные циклы»).
+// this = dword_7C67DC (глобальный объект скрипт-машины); имя конкретного скрипта из
+// тика не достать - логируем сам тик (без имени).
+// В 1.2.0722/1.3.1029 цикла-тика в виде отдельной функции нет (цикл внутри большой
+// SEH-функции 0x40F5F0, вызываемой косвенно) - надёжная точка хука НЕ валидирована,
+// поэтому в этих версиях монитор честно отключается (геймплейный прогон у 1.2/1.3
+// будет добавлен позже, см. HealthEngine.md).
 
-// Сигнатуры (24 байта, начало функции):
-// 1.2.0722: 55 8b ec 83 e4 f8 6a ff 68 d9 7b 71 00 64 a1 00 00 00 00 50 64 89 25 00
-// 1.3.1029: 55 8b ec 83 e4 f8 6a ff 68 d9 44 72 00 64 a1 00 00 00 00 50 64 89 25 00
-// 1.6.1820: 51 53 8b d9 b9 78 b4 7c 00 e8 d2 76 fd ff 89 44 24 04 8b 43 08 c1 e8 03
-static const unsigned char kScriptInterpSigM[24] = {
-    0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF8, 0x6A, 0xFF, 0x68, 0xD9,
-    0x7B, 0x71, 0x00, 0x64, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x50,
-    0x64, 0x89, 0x25, 0x00
-};
-static const unsigned char kScriptInterpSigMT[24] = {
-    0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF8, 0x6A, 0xFF, 0x68, 0xD9,
-    0x44, 0x72, 0x00, 0x64, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x50,
-    0x64, 0x89, 0x25, 0x00
-};
-static const unsigned char kScriptInterpSigMTB[24] = {
-    0x51, 0x53, 0x8B, 0xD9, 0xB9, 0x78, 0xB4, 0x7C, 0x00, 0xE8,
-    0xD2, 0x76, 0xFD, 0xFF, 0x89, 0x44, 0x24, 0x04, 0x8B, 0x43,
-    0x08, 0xC1, 0xE8, 0x03
+// Сигнатура входа sub_40FC40 (1.6.1820, 17 байт; первый байт A1 = mov eax,moffs32):
+//   8b 05 e0 67 7c 00 53 8b d9 8b 08 56 8b 71 2c 57 8b ce
+static const unsigned char kScriptTickSigMTB[17] = {
+    0xA1, 0xE0, 0x67, 0x7C, 0x00, 0x53, 0x8B,
+    0xD9, 0x8B, 0x08, 0x56, 0x8B, 0x71, 0x2C, 0x57, 0x8B, 0xCE
 };
 
-// 1.6.1820: int __thiscall(void* this) БЕЗ стековых аргументов (retn 0; коллеры 0x40FC60 и 0x4FDAE5 вызывают без push).
-// 1.2.0722/1.3.1029: int __thiscall(void* this, int a2, int a3, int a4, int a5) — 4 стековых аргумента.
-typedef int(__fastcall* SCRIPT_INTERP_T)(void* self, void* edxUnused, int a2, int a3, int a4, int a5);
-// ФИКС 4.4b: для 1.6 вызов БЕЗ стековых аргументов — лишние push разъезжали стек на 16 байт и роняли игру на первом скрипт-ране (загрузка сейва).
-typedef int(__fastcall* SCRIPT_INTERP_BARE_T)(void* self, void* edxUnused);
-static SCRIPT_INTERP_T pOriginal_ScriptInterp = NULL;
+// int __thiscall sub_40FC40(void* this) - БЕЗ стековых аргументов (коллеры: mov ecx, dword_7C67DC; call).
+typedef int(__fastcall* SCRIPT_TICK_T)(void* self, void* edxUnused);
+static SCRIPT_TICK_T pOriginal_ScriptTick = NULL;
 
 static volatile bool g_scriptMonitorInitialized = false;
 static volatile bool g_inScriptDetour = false; // НЕ __declspec(thread)! (урок 1.2g)
-static volatile LONG g_scriptCalls = 0;   // всего скрипт-ранов
+static volatile LONG g_scriptCalls = 0;   // всего тиков скрипт-машины
 static volatile LONG g_scriptSlow = 0;    // > kScriptSlowMs
 static volatile LONG g_scriptHangs = 0;   // > kScriptMaxMs (подозрение на вечный цикл)
 static volatile LONG g_scriptLogged = 0;  // детальных логов выдано
 static LARGE_INTEGER g_qpcFreq;
 static volatile bool g_qpcReady = false;
 
-static const LONG kScriptLogLimit = 50;      // первые N вызовов логируются детально
-static const LONG kScriptSlowLogLimit = 100; // лимит логов медленных скриптов
+static const LONG kScriptLogLimit = 50;      // первые N тиков логируются детально
+static const LONG kScriptSlowLogLimit = 100; // лимит логов медленных тиков
 static const LONG kScriptHangLogLimit = 20;  // лимит логов зависаний
-static const DWORD kScriptSlowMs = 100;      // «медленный» скрипт
+static const DWORD kScriptSlowMs = 100;      // «медленный» тик
 static const DWORD kScriptMaxMs = 3000;      // «подозрение на бесконечный цикл»
 
 static bool VerifyEngineBytes(const unsigned char* addr, const unsigned char* sig, size_t len)
@@ -64,65 +66,39 @@ static bool VerifyEngineBytes(const unsigned char* addr, const unsigned char* si
     return true;
 }
 
-static const unsigned char* ScriptInterpSigForVersion(DWORD* rvaOut)
+static void ScriptTickRvaAndSig(DWORD* rvaOut, const unsigned char** sigOut, size_t* sigLenOut)
 {
+    *rvaOut = 0;
+    *sigOut = NULL;
+    *sigLenOut = 0;
     switch (mw_version)
     {
-    case MW_MORROWIND: *rvaOut = 0x0F8B40; return kScriptInterpSigM;   // VA 0x4F8B40
-    case MW_TRIBUNAL:  *rvaOut = 0x0FD420; return kScriptInterpSigMT;  // VA 0x4FD420
-    case MW_BLOODMOON: *rvaOut = 0x0FDB00; return kScriptInterpSigMTB; // VA 0x4FDB00
-    default: *rvaOut = 0; return NULL;
-    }
-}
-
-// Безопасное чтение имени скрипта (this + 16). Только при срабатывании таймера — не горячий путь.
-static void ReadScriptNameSafe(void* self, char* out, size_t outSize)
-{
-    if (out == NULL || outSize == 0) return;
-    out[0] = '\0';
-    if (self == NULL) return;
-
-    // ИМЯ СКРИПТА - ИНЛАЙН-БУФЕР ВНУТРИ СТРУКТУРЫ СКРИПТА, НЕ УКАЗАТЕЛЬ В СЛОТЕ!
-    //   1.2.0722 / 1.3.1029: имя на (char*)this + 16  (sprintf "%s->%s", (const char*)this + 16)
-    //   1.6.1820:             имя на (char*)this + 4   (ошибки "...in script %s": this + 4)
-    // Разыменовывать слот НЕЛЬЗЯ: там лежат первые 4 байта строки, а не адрес
-    // (в дампе 11232 слот this+16 содержал ASCII "alum" = 0x6C756D61).
-    size_t nameOffset = (mw_version == MW_BLOODMOON) ? 4 : 16;
-    const char* src = (const char*)((char*)self + nameOffset);
-
-    __try
-    {
-        for (size_t i = 0; i + 1 < outSize; ++i)
-        {
-            out[i] = src[i];
-            if (src[i] == '\0') return;
-        }
-        out[outSize - 1] = '\0';
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER)
-    {
-        out[0] = '\0';
+    case MW_BLOODMOON:
+        *rvaOut = 0x000FC40;          // VA 0x40FC40
+        *sigOut = kScriptTickSigMTB;
+        *sigLenOut = sizeof(kScriptTickSigMTB);
+        break;
+    // 1.2.0722 / 1.3.1029: отдельной функции-тика нет (цикл внутри косвенно вызываемой
+    // SEH-функции 0x40F5F0). Точка хука не валидирована -> монитор отключён в этих версиях.
+    default:
+        break;
     }
 }
 
 /////////////////////////////////////////////////////////////////////////////
-// Detour_ScriptInterp
+// Detour_ScriptTick
 /////////////////////////////////////////////////////////////////////////////
-static int __fastcall Detour_ScriptInterp(void* self, void* edxUnused, int a2, int a3, int a4, int a5)
+static int __fastcall Detour_ScriptTick(void* self, void* edxUnused)
 {
     if (g_inScriptDetour)
     {
-        // Вложенный вызов (скрипт запустил другой скрипт): измеряет внешний вызов.
-        if (pOriginal_ScriptInterp)
-        {
-            if (mw_version == MW_BLOODMOON) return ((SCRIPT_INTERP_BARE_T)pOriginal_ScriptInterp)(self, NULL);
-            return pOriginal_ScriptInterp(self, NULL, a2, a3, a4, a5);
-        }
+        // Вложенный тик (скрипт-машина пере-вошла в себя): измеряет внешний тик.
+        if (pOriginal_ScriptTick) return pOriginal_ScriptTick(self, NULL);
         return 0;
     }
     g_inScriptDetour = true;
 
-    LONG callNo = InterlockedIncrement(&g_scriptCalls);
+    LONG tickNo = InterlockedIncrement(&g_scriptCalls);
     LARGE_INTEGER t0, t1;
     t0.QuadPart = 0;
     t1.QuadPart = 0;
@@ -132,10 +108,9 @@ static int __fastcall Detour_ScriptInterp(void* self, void* edxUnused, int a2, i
     }
 
     int result = 0;
-    if (pOriginal_ScriptInterp)
+    if (pOriginal_ScriptTick)
     {
-        if (mw_version == MW_BLOODMOON) result = ((SCRIPT_INTERP_BARE_T)pOriginal_ScriptInterp)(self, NULL);
-        else result = pOriginal_ScriptInterp(self, NULL, a2, a3, a4, a5);
+        result = pOriginal_ScriptTick(self, NULL);
     }
 
     if (g_qpcReady)
@@ -152,10 +127,8 @@ static int __fastcall Detour_ScriptInterp(void* self, void* edxUnused, int a2, i
             LONG hangs = InterlockedIncrement(&g_scriptHangs);
             if (hangs <= kScriptHangLogLimit)
             {
-                char nameBuf[64];
-                ReadScriptNameSafe(self, nameBuf, sizeof(nameBuf));
-                DEEP_SCAN_LOG("!!! ПОДОЗРЕНИЕ НА БЕСКОНЕЧНЫЙ ЦИКЛ: скрипт \"%s\" выполняется %u мс (> %u)!",
-                    nameBuf[0] ? nameBuf : "(имя недоступно)", ms, (unsigned)kScriptMaxMs);
+                DEEP_SCAN_LOG("!!! ПОДОЗРЕНИЕ НА ЗАВИСАНИЕ СКРИПТА: тик скрипт-машины занял %u мс (> %u)!",
+                    ms, (unsigned)kScriptMaxMs);
             }
         }
         else if (ms >= kScriptSlowMs)
@@ -163,19 +136,15 @@ static int __fastcall Detour_ScriptInterp(void* self, void* edxUnused, int a2, i
             LONG slow = InterlockedIncrement(&g_scriptSlow);
             if (slow <= kScriptSlowLogLimit)
             {
-                char nameBuf[64];
-                ReadScriptNameSafe(self, nameBuf, sizeof(nameBuf));
-                DEEP_SCAN_LOG("Медленный скрипт: \"%s\" — %u мс (> %u).",
-                    nameBuf[0] ? nameBuf : "(имя недоступно)", ms, (unsigned)kScriptSlowMs);
+                DEEP_SCAN_LOG("Медленный тик скрипт-машины: %u мс (> %u).",
+                    ms, (unsigned)kScriptSlowMs);
             }
         }
-        else if (callNo <= kScriptLogLimit)
+        else if (tickNo <= kScriptLogLimit)
         {
             InterlockedIncrement(&g_scriptLogged);
-            char nameBuf[64];
-            ReadScriptNameSafe(self, nameBuf, sizeof(nameBuf));
-            DEEP_SCAN_LOG("Скрипт \"%s\" выполнен за %u мс (вызов %d).",
-                nameBuf[0] ? nameBuf : "(имя недоступно)", ms, (int)callNo);
+            DEEP_SCAN_LOG("Тик скрипт-машины выполнен за %u мс (тик %d).",
+                ms, (int)tickNo);
         }
     }
 
@@ -189,22 +158,24 @@ static int __fastcall Detour_ScriptInterp(void* self, void* edxUnused, int a2, i
 void InitScriptMonitor()
 {
     DEEP_SCAN_LOG("Инициализация Монитора Скриптов...");
-    if (g_scriptMonitorInitialized || pOriginal_ScriptInterp != NULL)
+    if (g_scriptMonitorInitialized || pOriginal_ScriptTick != NULL)
     {
         DEEP_SCAN_LOG("  -> Уже инициализирован, пропускаю.");
         return;
     }
 
     DWORD rva = 0;
-    const unsigned char* sig = ScriptInterpSigForVersion(&rva);
+    const unsigned char* sig = NULL;
+    size_t sigLen = 0;
+    ScriptTickRvaAndSig(&rva, &sig, &sigLen);
     if (rva == 0 || sig == NULL)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук не установлен.", (int)mw_version);
+        DEEP_SCAN_LOG("  -> В этой версии движка (mw_version=%d) надёжная точка хука скрипт-машины не валидирована: монитор отключён.", (int)mw_version);
         return;
     }
     HMODULE base = GetModuleHandleA(NULL);
     unsigned char* fn = (unsigned char*)base + rva;
-    if (!VerifyEngineBytes(fn, sig, 24))
+    if (!VerifyEngineBytes(fn, sig, sigLen))
     {
         DEEP_SCAN_LOG("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ: адрес 0x%p (RVA 0x%X) не совпал с сигнатурой! Хук НЕ установлен.", (void*)fn, rva);
         return;
@@ -216,7 +187,7 @@ void InitScriptMonitor()
         g_qpcReady = true;
     }
 
-    MH_STATUS status = MH_CreateHook((LPVOID)fn, (LPVOID)&Detour_ScriptInterp, (LPVOID*)&pOriginal_ScriptInterp);
+    MH_STATUS status = MH_CreateHook((LPVOID)fn, (LPVOID)&Detour_ScriptTick, (LPVOID*)&pOriginal_ScriptTick);
     if (status != MH_OK)
     {
         DEEP_SCAN_LOG("  -> ОШИБКА: MH_CreateHook = %d", (int)status);
@@ -234,7 +205,7 @@ void InitScriptMonitor()
     InterlockedExchange(&g_scriptHangs, 0);
     InterlockedExchange(&g_scriptLogged, 0);
     g_scriptMonitorInitialized = true;
-    DEEP_SCAN_LOG("  -> Хук интерпретатора VM установлен. Монитор Скриптов активен (порог медленных %u мс, зависание %u мс).",
+    DEEP_SCAN_LOG("  -> Хук тика скрипт-машины установлен. Монитор Скриптов активен (порог медленных %u мс, зависание %u мс).",
         (unsigned)kScriptSlowMs, (unsigned)kScriptMaxMs);
 }
 
@@ -244,20 +215,22 @@ void InitScriptMonitor()
 void ShutdownScriptMonitor()
 {
     DEEP_SCAN_LOG("Отключение Монитора Скриптов...");
-    if (g_scriptMonitorInitialized && pOriginal_ScriptInterp != NULL)
+    if (g_scriptMonitorInitialized && pOriginal_ScriptTick != NULL)
     {
         DWORD rva = 0;
-        ScriptInterpSigForVersion(&rva);
+        const unsigned char* sig = NULL;
+        size_t sigLen = 0;
+        ScriptTickRvaAndSig(&rva, &sig, &sigLen);
         if (rva != 0)
         {
             LPVOID fn = (LPVOID)((unsigned char*)GetModuleHandleA(NULL) + rva);
             MH_DisableHook(fn);
             MH_RemoveHook(fn);
         }
-        pOriginal_ScriptInterp = NULL;
+        pOriginal_ScriptTick = NULL;
         g_scriptMonitorInitialized = false;
     }
-    DEEP_SCAN_LOG("ИТОГИ СКРИПТОВОЙ СЕССИИ: вызовов = %d, медленных (>%u мс) = %d, подозрений на зависание = %d, детальных логов = %d.",
+    DEEP_SCAN_LOG("ИТОГИ СКРИПТОВОЙ СЕССИИ: тиков = %d, медленных (>%u мс) = %d, подозрений на зависание = %d, детальных логов = %d.",
         (int)g_scriptCalls, (unsigned)kScriptSlowMs, (int)g_scriptSlow, (int)g_scriptHangs, (int)g_scriptLogged);
     DEEP_SCAN_LOG("Монитор Скриптов отключен.");
 }
