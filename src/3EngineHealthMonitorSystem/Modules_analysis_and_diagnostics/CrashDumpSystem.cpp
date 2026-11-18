@@ -18,6 +18,17 @@
 /////////////////////////////////////////////////////////////////////////////
 static LONG WINAPI AngelCrashHandler(LPEXCEPTION_POINTERS pExceptionInfo)
 {
+    // --- ШАГ -1 (Фаза 4.4d): ОБРАБОТКА DBG_PRINTEXCEPTION_C ---
+    // OutputDebugStringA на Windows 10/11 ВСЕГДА вызывает RaiseException(0x40010006),
+    // а системный UnhandledExceptionFilter для этого кода возвращает CONTINUE_EXECUTION.
+    // Наш фильтр подменяет системный, поэтому обязан воспроизвести эту ветку,
+    // иначе любой дебаг-вывод убивает игру (дамп 25344).
+    if (pExceptionInfo != NULL && pExceptionInfo->ExceptionRecord != NULL &&
+        pExceptionInfo->ExceptionRecord->ExceptionCode == 0x40010006)
+    {
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
+
     // --- ШАГ 0.0: СНИМАЕМ ВСЕ ХУКИ СКАНЕРА (Фаза 1.2) ---
     // Обработка краша не должна идти через наши же детуры: fopen отчёта и дампа,
     // флаш логов и аллокации вызывали бы CreateFileA/HeapAlloc и вторичный AV

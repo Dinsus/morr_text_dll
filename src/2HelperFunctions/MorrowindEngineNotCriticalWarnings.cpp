@@ -62,16 +62,6 @@ static void Angel_ConsolePrintf_Hook(DWORD data, char* format, ...)
     // --- 2. ВЫЗЫВАЕМ ОРИГИНАЛЬНУЮ ФУНКЦИЮ ---
     // Это критически важно! Мы передаём сообщение дальше, чтобы оно всё равно
     // появилось в игровой консоли. Мы лишь "подслушали" его.
-    // Отправим расширенное сообщение в буфер отладки Windows (без взаимодействия с игровым GUI)
-    const size_t kMaxConsoleLen = 1024;
-    std::string truncated;
-    if (strlen(messageBuffer) > kMaxConsoleLen) {
-        truncated.assign(messageBuffer, kMaxConsoleLen - 12);
-        truncated += " ...(truncated)";
-    } else {
-        truncated = messageBuffer;
-    }
-    OutputDebugStringA(truncated.c_str());
     // В игровой консоли покажем только короткую заметку, чтобы не перегружать её большими блоками текста.
     if (pOriginal_game_con_printf) {
         va_list args;
@@ -80,8 +70,7 @@ static void Angel_ConsolePrintf_Hook(DWORD data, char* format, ...)
         va_end(args);
     }
 
-    // OutputDebugString оставляем для отладки
-    OutputDebugStringA(truncated.c_str());
+    // 4.4d: OutputDebugStringA УДАЛЁН (RaiseException 0x40010006 убивает процесс без отладчика).
 
     // Очистим буфер с полными данными
     SecureZeroMemory(messageBufferVec.data(), messageBufferVec.size());
