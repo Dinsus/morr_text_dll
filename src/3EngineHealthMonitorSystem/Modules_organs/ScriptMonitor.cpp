@@ -32,9 +32,11 @@ static const unsigned char kScriptInterpSigMTB[24] = {
     0x08, 0xC1, 0xE8, 0x03
 };
 
-// int __thiscall(void* this) в 1.6; int __thiscall(void* this, int a2, int a3, int a4, int a5) в 1.2/1.3.
-// ”ниверсально: self=ECX, edxUnused=EDX, a2..a5 на стеке (дл€ 1.6 лишние push безвредны Ч retn 0).
+// 1.6.1820: int __thiscall(void* this) Ѕ≈« стековых аргументов (retn 0; коллеры 0x40FC60 и 0x4FDAE5 вызывают без push).
+// 1.2.0722/1.3.1029: int __thiscall(void* this, int a2, int a3, int a4, int a5) Ч 4 стековых аргумента.
 typedef int(__fastcall* SCRIPT_INTERP_T)(void* self, void* edxUnused, int a2, int a3, int a4, int a5);
+// ‘» — 4.4b: дл€ 1.6 вызов Ѕ≈« стековых аргументов Ч лишние push разъезжали стек на 16 байт и рон€ли игру на первом скрипт-ране (загрузка сейва).
+typedef int(__fastcall* SCRIPT_INTERP_BARE_T)(void* self, void* edxUnused);
 static SCRIPT_INTERP_T pOriginal_ScriptInterp = NULL;
 
 static volatile bool g_scriptMonitorInitialized = false;
@@ -105,7 +107,11 @@ static int __fastcall Detour_ScriptInterp(void* self, void* edxUnused, int a2, i
     if (g_inScriptDetour)
     {
         // ¬ложенный вызов (скрипт запустил другой скрипт): измер€ет внешний вызов.
-        if (pOriginal_ScriptInterp) return pOriginal_ScriptInterp(self, NULL, a2, a3, a4, a5);
+        if (pOriginal_ScriptInterp)
+        {
+            if (mw_version == MW_BLOODMOON) return ((SCRIPT_INTERP_BARE_T)pOriginal_ScriptInterp)(self, NULL);
+            return pOriginal_ScriptInterp(self, NULL, a2, a3, a4, a5);
+        }
         return 0;
     }
     g_inScriptDetour = true;
@@ -122,7 +128,8 @@ static int __fastcall Detour_ScriptInterp(void* self, void* edxUnused, int a2, i
     int result = 0;
     if (pOriginal_ScriptInterp)
     {
-        result = pOriginal_ScriptInterp(self, NULL, a2, a3, a4, a5);
+        if (mw_version == MW_BLOODMOON) result = ((SCRIPT_INTERP_BARE_T)pOriginal_ScriptInterp)(self, NULL);
+        else result = pOriginal_ScriptInterp(self, NULL, a2, a3, a4, a5);
     }
 
     if (g_qpcReady)
