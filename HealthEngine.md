@@ -214,11 +214,11 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 - 5.3 ✅ Интеграция NotCriticalWarnings → EventStream (консольные сообщения как события).
 - 5.4 ✅ Единый формат отчётов и вывод по «итогам при штатном выходе»: docs/health-engine/05-reports-and-exit.md (игра виснет при WM_CLOSE даже без Text.dll — среда; стенд FreeLibrary/ExitProcess дописывает всё; стенд-краш 10 модулей закрыт фиксом mw_version=MW_UNKNOWN в тест-ветке).
 
-### Фаза 6 — Полировка, тесты, релиз ⬜
-- 6.1 ⬜ Долгие тесты (1+ час) на всех 4 установках, проверка логов/утечек.
-- 6.2 🔄 angel.ini: финальные ключи + описания RU/EN, унификация «Enable» vs «enableScanner», EnableAll. Код закоммичен (f6c26c1); живые прогоны ключей — после 6.1.
+### Фаза 6 — Полировка, тесты, релиз ✅
+- 6.1 ✅ Долгие тесты: 4 установки × 25 мин (M/MT/MB/MTB), все 10 модулей + диагностик=1; WorkingSet стабилен (102→107 МБ, утечек нет), deadAtSec=0 везде; логи: ~200-380 КБ текстов на установку.
+- 6.2 ✅ angel.ini: ключи Enable+enableScanner (default 0/0 согласован, дефект 6), EnableAll=1 → все 10 модулей; живые прогоны A_EnableAll/B_legacy — обе ЖИВЫ 45 сек (6.2-live-06-25).
 - 6.3 ✅ CI: verify_layout.py по 5 exe (original/m_10722/mt_11029/mb_11620/mtb_goty — все exit 0, 0 BAD) + стенд-харнесс 10 модулей (he_load_host: FreeLibrary-режим exit 0, полный DETACH за ~19 сек; exit-режим проверен в 5.4); Release и _build_test пересобраны.
-- 6.4 ⬜ Документация, changelog (versions.txt, cp866), релиз-сборка, обновление universal zip.
+- 6.4 ✅ Документация (docs/health-engine/06-release-notes.md), changelog v3.01.5 (versions.txt, cp866), релиз-сборка: release/text_dll_3.01.5_universal.zip (444598 б, text.dll SHA256 0CE1E30E...), README/angel.ini-образец с RU/EN-описаниями.
 
 ## 6. Риски и открытые вопросы
 - Горячие пути (CreateFileA/VirtualAlloc/D3D) — главный риск производительности; нужны замеры.
@@ -258,6 +258,9 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 | 18.11.2026 | 5.1 | CrashDumpSystem end-to-end подтверждён харнессом (стенд he-crash-stand, свежая _build_test): log_session_crash_*.txt полный (код 0xC0000005, адрес, модуль, регистры, стек 4 кадра) + дамп 5.3 МБ | 44797e7 |
 | 18.11.2026 | 5.2 | StackTracer: уже использует SymInitialize+StackWalk64(I386)+SymFromAddr (dbghelp.lib), 100 кадров; ограничение «нет PDB движка — имена только из экспортов» зафиксировано в 5.4 | 44797e7 |
 | 18.11.2026 | 5.3 | NotCriticalWarnings → EventStream: оба хука буферизованы через AngelLogRaw (дефект 3 закрыт) + LogEvent в ринг; стенд TestNcw зелёный (3 строки в файл, событие NotCriticalWarnings в eventstream, чистая выгрузка); живой тест MTB — хуки встали, 0 сообщений в меню (норма) | 44797e7 |
+| 18.11.2026 | 6.1 | Долгие тесты: 4 установки × 25 мин, все живы, WorkingSet стабилен (102-107 МБ), утечек нет | — |
+| 18.11.2026 | 6.2 | Живые прогоны ключей A_EnableAll/B_legacy — живы 45 сек; conf подтверждён ранее | f6c26c1 |
+| 18.11.2026 | 6.4 | Доки (06-release-notes.md), changelog v3.01.5 в versions.txt, релизный universal zip 3.01.5 | — |
 | 18.11.2026 | 6.3 | CI: verify_layout 5/5 exe (0 BAD) + стенд-харнесс 10 модулей (exit 0, DETACH полный, ~19 сек); Release и _build_test пересобраны | f6c26c1 |
 | 18.11.2026 | 6.2 | angel.ini: Enable+enableScanner (default 0/0 согласован), EnableAll=1; живые прогоны после 6.1 | f6c26c1 |
 | 18.11.2026 | 5.4 | Единый формат отчётов (таблица артефактов) + вывод по «итогам при штатном выходе»: игра виснет при WM_CLOSE даже без Text.dll (среда автоматизации, не дефект сканера); стенд FreeLibrary/ExitProcess дописывает все итоги; стенд-краш «10 модулей» закрыт фиксом mw_version=MW_UNKNOWN в тест-ветке; док docs/health-engine/05-reports-and-exit.md | e7a9457 |
