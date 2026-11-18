@@ -1,10 +1,10 @@
 // include/Version.h
 #pragma once
 ///////////////////////////////////////////////////////
-// √ЋќЅјЋ№Ќјя ¬≈–—»я TEXT.DLL - 3.01.2 с модульной архитектурой!
-// MAKELONG(low, high) где low = 2, high = 3 | верси€ 3.01.2
+// √ЋќЅјЋ№Ќјя ¬≈–—»я TEXT.DLL - 3.02 с модульной архитектурой!
+// MAKELONG(low, high) где low = 2, high = 3 | верси€ 3.02
 // MAKELONG(low, high) создаЄт DWORD из двух WORD , 
-// high = 3 старша€ часть версии (3.xx) , low = 1 ? младша€ часть версии (xx.01.2), ‘ормат: MAKELONG(minor, major) где minor = 1 ? верси€ 3.01.2
+// high = 3 старша€ часть версии (3.xx) , low = 2 ? младша€ часть версии (xx.02), ‘ормат: MAKELONG(minor, major) где minor = 2 ? верси€ 3.02
 ///////////////////////////////////////////////////////
-const DWORD TEXT_DLL_VERSION = MAKELONG(1, 03);  // 3.01.2
+const DWORD TEXT_DLL_VERSION = MAKELONG(2, 03);  // 3.02
 ///////////////////////////////////////////////////////

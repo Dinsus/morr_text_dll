@@ -12,8 +12,8 @@ BOOL PRIVATE GameCommandLineVersion(char** argv, int argc)
 {   
     // Используем CONSOLE_TEXT для заголовка
     Con_Printf(CONSOLE_TEXT(
-        "=== Angel's Text.dll (обновлен ksteel в 2025 году) v%d.%.2d (версия 3.01.3)===",
-        "=== Angel's Text.dll (updated by ksteel in 2025) v%d.%.2d (version 3.01.3)==="
+        "=== Angel's Text.dll (обновлен ksteel в 2025 году) v%d.%.2d (версия 3.02)===",
+        "=== Angel's Text.dll (updated by ksteel in 2025) v%d.%.2d (version 3.02)==="
     ), HIWORD(TEXT_DLL_VERSION), LOWORD(TEXT_DLL_VERSION));
     // Build универсален
     Con_Printf(CONSOLE_TEXT(
