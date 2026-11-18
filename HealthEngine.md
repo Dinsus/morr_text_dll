@@ -218,7 +218,7 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 - 6.1 ✅ Долгие тесты: 4 установки × 25 мин (M/MT/MB/MTB), все 10 модулей + диагностик=1; WorkingSet стабилен (102→107 МБ, утечек нет), deadAtSec=0 везде; логи: ~200-380 КБ текстов на установку.
 - 6.2 ✅ angel.ini: ключи Enable+enableScanner (default 0/0 согласован, дефект 6), EnableAll=1 → все 10 модулей; живые прогоны A_EnableAll/B_legacy — обе ЖИВЫ 45 сек (6.2-live-06-25).
 - 6.3 ✅ CI: verify_layout.py по 5 exe (original/m_10722/mt_11029/mb_11620/mtb_goty — все exit 0, 0 BAD) + стенд-харнесс 10 модулей (he_load_host: FreeLibrary-режим exit 0, полный DETACH за ~19 сек; exit-режим проверен в 5.4); Release и _build_test пересобраны.
-- 6.4 ✅ Документация (docs/health-engine/06-release-notes.md), changelog v3.01.5 (versions.txt, cp866), релиз-сборка: release/text_dll_3.01.5_universal.zip (444598 б, text.dll SHA256 0CE1E30E...), README/angel.ini-образец с RU/EN-описаниями.
+- 6.4 ✅ Документация (docs/health-engine/06-release-notes.md), changelog v3.02 (versions.txt, cp866), релиз-сборка: release/text_dll_3.02_universal.zip (444598 б, text.dll SHA256 0CE1E30E...), README/angel.ini-образец с RU/EN-описаниями.
 
 ## 6. Риски и открытые вопросы
 - Горячие пути (CreateFileA/VirtualAlloc/D3D) — главный риск производительности; нужны замеры.
@@ -260,7 +260,7 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 | 18.11.2026 | 5.3 | NotCriticalWarnings → EventStream: оба хука буферизованы через AngelLogRaw (дефект 3 закрыт) + LogEvent в ринг; стенд TestNcw зелёный (3 строки в файл, событие NotCriticalWarnings в eventstream, чистая выгрузка); живой тест MTB — хуки встали, 0 сообщений в меню (норма) | 44797e7 |
 | 18.11.2026 | 6.1 | Долгие тесты: 4 установки × 25 мин, все живы, WorkingSet стабилен (102-107 МБ), утечек нет | — |
 | 18.11.2026 | 6.2 | Живые прогоны ключей A_EnableAll/B_legacy — живы 45 сек; conf подтверждён ранее | f6c26c1 |
-| 18.11.2026 | 6.4 | Доки (06-release-notes.md), changelog v3.01.5 в versions.txt, релизный universal zip 3.01.5 | — |
+| 18.11.2026 | 6.4 | Доки (06-release-notes.md), changelog v3.02 в versions.txt, релизный universal zip 3.02 | — |
 | 18.11.2026 | 6.3 | CI: verify_layout 5/5 exe (0 BAD) + стенд-харнесс 10 модулей (exit 0, DETACH полный, ~19 сек); Release и _build_test пересобраны | f6c26c1 |
 | 18.11.2026 | 6.2 | angel.ini: Enable+enableScanner (default 0/0 согласован), EnableAll=1; живые прогоны после 6.1 | f6c26c1 |
 | 18.11.2026 | 4.4b | ГЕЙМПЛЕЙНЫЙ ФИКС: в 1.6.1820 VM-интерпретатор вызывается БЕЗ стековых аргументов (__thiscall, только this в ECX, retn 0; коллеры 0x40FC60/0x4FDAE5), а детур пушил 4 лишних — стек разъезжался на 16 байт и игра падала на первом скрипт-ране (загрузка сейва/новая игра, eip=0x40FC5A, eax=мусор в дампе 25656). Версия-зависимый вызов (MW_BLOODMOON → SCRIPT_INTERP_BARE_T без push; M/MT → 4 аргумента, подтверждено байтами коллеров 1.2/1.3) | 4bb2222 |
