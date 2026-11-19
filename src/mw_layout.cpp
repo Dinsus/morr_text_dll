@@ -76,6 +76,7 @@ static void setup_mw_layout()
 	hook_addr_EnterChar			= 0x638589;
 	hook_addr_GetKeyData		= 0x406664;
 	hook_addr_EnterCharMultiString = 0;
+	game_popup_print		= (void (*)(char*, DWORD, DWORD))0x5E7880; // B.5-фикс: попап Ђ–усскийї/ЂEnglishї (LAlt); без него KeyboardInput зовЄт NULL
 
 	// ‘аза D (HealthEngine2 D.1): консоль 1.2.0722 Ч комплект адресов (IDA, A.2).
 	// hook 0x4F3F10 (jz 0F 84 18 01 00 00, 6 б), normal_exit 0x4F3F16,
