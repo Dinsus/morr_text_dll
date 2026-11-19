@@ -68,6 +68,14 @@ DWORD addr_update_ac;
 
 static void setup_mw_layout()
 {
+	// ‘аза B (HealthEngine2 B.1/B.2): LAlt-хуки дл€ ванильного 1.2.0722.
+	// јдреса подтверждены IDA (docs/health-engine2/01-feature-map.md І7):
+	// EnterChar-сайт 0x638589 Ч strlen-блок, байты идентичны 1.3-сайту 0x642629;
+	// GetKeyData-сайт 0x406664 Ч байты идентичны 1.3-сайту 0x406724;
+	// EnterCharMultiString Ч аналога в 1.2 нет (0 = хук пропускаетс€ с логом).
+	hook_addr_EnterChar			= 0x638589;
+	hook_addr_GetKeyData		= 0x406664;
+	hook_addr_EnterCharMultiString = 0;
 }
 
 static void setup_tribunal_layout()

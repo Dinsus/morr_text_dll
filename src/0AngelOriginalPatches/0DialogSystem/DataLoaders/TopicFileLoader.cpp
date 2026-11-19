@@ -83,9 +83,13 @@ BOOL LoadTopicData( void )
 		}
 		if ( !LoadTopFile( fname.c_str(  ) ) && is_plugin == 0 )
 		{
-			WarningPrn( "Невозможно загрузить topdata '%s'", fname.c_str(  ) );
-			ReportFatalError( "Невозможно загрузить topdata-файл '%s'.\nПроверьте Morrowind.ini и целостность Data Files.", fname.c_str(  ) );
-			return FALSE;
+			if ( g_FileLoadersStrict )
+			{
+				WarningPrn( "Невозможно загрузить topdata '%s'", fname.c_str(  ) );
+				ReportFatalError( "Невозможно загрузить topdata-файл '%s'.\nПроверьте Morrowind.ini и целостность Data Files.", fname.c_str(  ) );
+				return FALSE;
+			}
+			WarningPrn( "Невозможно загрузить topdata '%s' (soft mode: skipped)", fname.c_str(  ) );
 		}
 	}
 	return TRUE;

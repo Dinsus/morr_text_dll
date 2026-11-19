@@ -22,11 +22,17 @@
 /////////////////////////////////////////////////////////////////////////
 #include "stdafx.h"
 #include "Headers_0DialogSystem/VanillaDataLoader.h"
+#include "Headers_0DialogSystem/DataLoadersMaster.h"
 #include <map>
 #include <string>
 
 static std::map<std::string, std::string> g_vanilla_topics;	// линки топиков
 static std::map<std::string, std::string> g_vanilla_cells;		// имена €чеек
+
+// ‘айловые словари .top/.cel (определены в Topic.cpp / DictStr.cpp).
+// ‘аза B: в режиме M они в приоритете, .bin Ч fallback.
+extern std::map<std::string, std::string> top_data;
+extern std::map<std::string, std::string> cells;
 
 // „итает файл целиком; возвращает буфер (вызывающий освобождает) или NULL.
 static BYTE* LoadWholeFile(const char* name, DWORD* size_out)
@@ -126,11 +132,27 @@ BOOL PRIVATE InitVanillaData()
 		return FALSE;
 	}
 
+	// ‘аза B (HealthEngine2 B.3, гибрид из docs\\phase-m\\1c-vanilla-analysis.md):
+	// файловые словари .cel/.top/.mrk в приоритете, .bin Ч fallback.
+	// ¬ режиме M файлы могут отсутствовать (чистые сборки без перевода модов) Ч м€гкий режим.
+	InitFileLists();
+	bool savedStrict = g_FileLoadersStrict;
+	g_FileLoadersStrict = FALSE;
+	LoadCellData();
+	LoadTopicData();
+	LoadMarkTopicData();
+	g_FileLoadersStrict = savedStrict;
+
 	return TRUE;
 }
 
 void PRIVATE FreeVanillaData()
 {
+	// ‘аза B: освобождаем и файловые словари, если они были загружены.
+	FreeCellData();
+	FreeTopicData();
+	FreeMarkTopicData();
+	gamefilelist.clear();
 	g_vanilla_topics.clear();
 	g_vanilla_cells.clear();
 }
@@ -138,15 +160,37 @@ void PRIVATE FreeVanillaData()
 const char* PRIVATE VanillaLookupTopic(const char* key)
 {
 	if (!key) return NULL;
-	std::map<std::string, std::string>::const_iterator it = g_vanilla_topics.find(std::string(key));
-	if (it == g_vanilla_topics.end()) return NULL;
-	return it->second.c_str();
+	// ‘аза B: файловые .top в приоритете, .bin Ч fallback.
+	// Ќормализаци€ ключа Ч как в CopyTopicFromDialog (Topic.cpp):
+	// '*'->0x7F, ®->≈, A-Z->a-z, 0xE0-0xFF->-0x20, \\n->' '.
+	char norm[1024];
+	int i = 0;
+	for (; i < 1023 && key[i]; i++)
+	{
+		unsigned char c = (unsigned char)key[i];
+		if (c == '*') c = 0x7F;
+		else if (c == 168) c = 0xC5;			// ®->≈
+		else if (c == 184) c = 0xE5;			// Є->е
+		else if (c >= 'A' && c <= 'Z') c += 0x20;
+		else if (c >= 0xE0 && c <= 0xFF) c -= 0x20;
+		else if (c == 0x0A) c = ' ';
+		norm[i] = (char)c;
+	}
+	norm[i] = 0;
+	std::map<std::string, std::string>::const_iterator it = top_data.find(std::string(norm));
+	if (it != top_data.end()) return it->second.c_str();
+	std::map<std::string, std::string>::const_iterator it2 = g_vanilla_topics.find(std::string(key));
+	if (it2 == g_vanilla_topics.end()) return NULL;
+	return it2->second.c_str();
 }
 
 const char* PRIVATE VanillaLookupCell(const char* key)
 {
 	if (!key) return NULL;
-	std::map<std::string, std::string>::const_iterator it = g_vanilla_cells.find(std::string(key));
-	if (it == g_vanilla_cells.end()) return NULL;
-	return it->second.c_str();
+	// ‘аза B: файловые .cel в приоритете, .bin Ч fallback.
+	std::map<std::string, std::string>::const_iterator it = cells.find(std::string(key));
+	if (it != cells.end()) return it->second.c_str();
+	std::map<std::string, std::string>::const_iterator it2 = g_vanilla_cells.find(std::string(key));
+	if (it2 == g_vanilla_cells.end()) return NULL;
+	return it2->second.c_str();
 }

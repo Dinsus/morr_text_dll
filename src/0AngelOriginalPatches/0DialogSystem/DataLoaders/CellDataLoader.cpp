@@ -11,6 +11,10 @@ using namespace std;
 // Зависимость от глобального словаря 'cells', определённого в DictStr.cpp
 extern map < string, string > cells;
 
+// Фаза B (HealthEngine2): TRUE = отсутствие .cel у .esm фатально (режимы MT/MB, как раньше);
+// FALSE = мягкий режим M: файл пропускается с предупреждением.
+bool g_FileLoadersStrict = TRUE;
+
 // Эта функция-помощник теперь является статической и видна только внутри этого файла.
 static BOOL LoadCellFile( const char *fname )
 {
@@ -86,9 +90,13 @@ BOOL LoadCellData(  )
 		}
 		if ( !LoadCellFile( fname.c_str(  ) ) && is_plugin == 0 )
 		{
-			WarningPrn( "Cannot load celldata file '%s'", fname.c_str(  ) );
-			ReportFatalError( "Невозможно загрузить celldata-файл '%s'.\nПроверьте Morrowind.ini и целостность Data Files.", fname.c_str(  ) );
-			return FALSE;
+			if ( g_FileLoadersStrict )
+			{
+				WarningPrn( "Cannot load celldata file '%s'", fname.c_str(  ) );
+				ReportFatalError( "Невозможно загрузить celldata-файл '%s'.\nПроверьте Morrowind.ini и целостность Data Files.", fname.c_str(  ) );
+				return FALSE;
+			}
+			WarningPrn( "Cannot load celldata file '%s' (soft mode: skipped)", fname.c_str(  ) );
 		}
 	}
 	return TRUE;

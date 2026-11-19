@@ -170,14 +170,21 @@ BOOL PRIVATE Initialize(void)
     if (mw_version == MW_MORROWIND)
     {
         // Режим M (ванильный Morrowind 1.2.0722): exe сам вызывает наши
-        // ординалы 1-5, хуки памяти не нужны. Грузим ванильные словари.
-        CreateFirstLightLog("Initialize: Режим M (ванильный 1.2.0722) - хуки пропущены.");
+        // ординалы 1-5, хуки перевода не нужны. Грузим ванильные словари.
+        CreateFirstLightLog("Initialize: Режим M (ванильный 1.2.0722) - хуки перевода пропущены.");
         if (!InitVanillaData())
         {
             CreateFirstLightLog("Initialize: ОШИБКА! InitVanillaData() не удалось загрузить ванильные словари.");
             return FALSE;
         }
         CreateFirstLightLog("Initialize: ванильные словари topdata.bin/celldata.bin загружены.");
+        // Фаза B (HealthEngine2 B.3): LAlt-переключатель раскладки работает и в
+        // режиме M — хуки EnterChar/GetKeyData (адреса 1.2.0722 подтверждены IDA,
+        // docs/health-engine2/01-feature-map.md §7; EMS-аналога нет, пропускается).
+        // В M InitDialogEngine не вызывается, поэтому флаг локализации (его
+        // читает InitMWKeyboard) выставляем сами из angel.ini.
+        g_EnableRussianLocalization = GetPrivateProfileInt("General", "EnableRussianLocalization", 0, ".\\angel.ini");
+        InitMWKeyboard();
     }
     else
     {

@@ -10,6 +10,10 @@
 ////////////////////////////////////////////////////////
 extern std::vector<std::string> gamefilelist;
 
+// ‘аза B (HealthEngine2): м€гкий режим загрузчиков дл€ режима M Ч
+// отсутствующие .cel/.top/.mrk не фатальны (чистые сборки без перевода модов).
+extern bool g_FileLoadersStrict;
+
 // √лобальна€ функци€ логировани€ из morr_text_dll.cpp
 extern void WarningPrn(char* s, ...);
 ////////////////////////////////////////////////////////
@@ -27,4 +31,9 @@ BOOL LoadTopicData();
 BOOL LoadTopFile(const char* fname); 
 BOOL LoadMarkTopicData();
 BOOL LoadMarkFile(const char* fname);
+
+// ќсвобождение файловых словарей (из DictStr.cpp / Topic.cpp)
+void FreeCellData();
+void FreeTopicData();
+void FreeMarkTopicData();
 ////////////////////////////////////////////////////////

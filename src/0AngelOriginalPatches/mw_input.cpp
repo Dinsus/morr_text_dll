@@ -179,6 +179,34 @@ void InitMWKeyboard()
     // Читаем из Angel.ini, секция [Hotkeys], ключ "ToggleLayout". Если не найдено, используем 56 (левый Alt).
     toggle_key_code = GetPrivateProfileInt("Hotkeys","ToggleLayout", 56, ".\\Angel.ini");
 	eng_input	=	GetPrivateProfileInt("General","EnglishInput",1,".\\Angel.ini");
+// Фаза B (HealthEngine2 B.3): в режиме M (ванильный 1.2.0722) ставим только
+// EnterChar и GetKeyData — адреса подтверждены IDA (docs/health-engine2/01-feature-map.md §7).
+// EnterCharMultiString (EMS) в 1.2 аналога НЕ имеет (код вставки символа другой),
+// поэтому пропускаем его с предупреждением.
+if (mw_version == MW_MORROWIND)
+{
+	const BYTE enterCharSig[5]    = { 0x83, 0xC9, 0xFF, 0x33, 0xC0 };
+	const BYTE getKeyDataSig[10]  = { 0x55, 0x68, 0x00, 0x01, 0x00, 0x00, 0x50, 0xFF, 0x51, 0x24 };
+	if (hook_addr_EnterChar && VerifyBytes(hook_addr_EnterChar, enterCharSig, 5))
+	{
+		Intercept( INST_CALL, hook_addr_EnterChar, ( DWORD ) &EnterCharSTUB, 5);
+	}
+	else
+	{
+		WarningPrn("M: EnterChar-хук пропущен (адрес/сигнатура не совпали: 0x%08X).", hook_addr_EnterChar);
+	}
+	if (hook_addr_GetKeyData && VerifyBytes(hook_addr_GetKeyData, getKeyDataSig, 10))
+	{
+		Intercept( INST_CALL, hook_addr_GetKeyData, ( DWORD ) &GetKeyDataSTUB, 10);
+	}
+	else
+	{
+		WarningPrn("M: GetKeyData-хук пропущен (адрес/сигнатура не совпали: 0x%08X).", hook_addr_GetKeyData);
+	}
+	WarningPrn("M: EnterCharMultiString-хук пропущен (в 1.2.0722 аналога сайта нет).");
+	return;
+}
+
 	Intercept	( INST_CALL, hook_addr_EnterChar	, ( DWORD ) &EnterCharSTUB, 5);
 	Intercept	( INST_CALL, hook_addr_EnterCharMultiString, ( DWORD ) &EnterCharMultiStringSTUB, 5);
 	Intercept	( INST_CALL, hook_addr_GetKeyData, ( DWORD ) &GetKeyDataSTUB, 10);
