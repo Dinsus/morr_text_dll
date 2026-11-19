@@ -224,3 +224,5 @@ D:\Games\MFR\game живёт в виртуальной ФС MO2 (физичес�
 | E.1 | unarmored-M портирован (layout+InitArmorFix в ветке M, собрано 393728 б); levelup — разведка, порт отложен до геймплейного подтверждения | 550c691 |
 | E.2 | argv[64]-переполнение в GameCommandLine залатано (argc < 63); буфер уже динамический; собрано 393728 б; воспроизведение TR — за пользователем | 5ca4f6b |
 | F.1 | verify_layout.py: HE2_CHECKS (B–E) для M/MT/MB; 5 exe — 0 расхождений | 91d90db |
+| F.3 (часть) | HealthEngineSystem.txt: раздел «ПАРИТЕТ ВЕРСИЙ» + ScriptMonitor 1.2/1.3; feature-map §8 «Итоги внедрения B–F»; свежая DLL разложена по стендам M/MT/MB (бэкапы в backup_text_dll\) | 17e4526 |
+| tools | check_encodings.py: tmp-re в SKIP_DIRS (временные UTF-8 копии не флажить); аудит: мои файлы чисты, остались 14 апстрим-нарушений | 0a8dcaf |
