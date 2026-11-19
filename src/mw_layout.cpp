@@ -86,6 +86,14 @@ static void setup_mw_layout()
 	con_hook_error_exit	= 0x4F402E;
 	game_con_printf			= (void (__cdecl *)(DWORD, char*, ...))0x40F940;
 	gamedatap				= (DWORD*)0x7B679C;
+
+	// ‘аза E (HealthEngine2 E.1): unarmored-фикс и menu-хуки дл€ M.
+	// unarmored_fix_addr 0x54157D (je 0F 84 6B 02 00 00 Ч баг есть, A.2),
+	// enter_menu 0x586E60 / leave_menu 0x586C19 / update_ac 0x5BEC20.
+	unarmored_fix_addr		= 0x54157D;
+	hook_addr_enter_menu	= 0x586E60;
+	hook_addr_leave_menu	= 0x586C19;
+	addr_update_ac		= 0x5BEC20;
 }
 
 static void setup_tribunal_layout()

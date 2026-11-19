@@ -185,6 +185,9 @@ BOOL PRIVATE Initialize(void)
         // читает InitMWKeyboard) выставляем сами из angel.ini.
         g_EnableRussianLocalization = GetPrivateProfileInt("General", "EnableRussianLocalization", 0, ".\\angel.ini");
         InitMWKeyboard();
+
+	// Фаза E (HealthEngine2 E.1): unarmored-фикс M (VerifyBytes 0F 84 6B 02 00 00 по 0x54157D)
+	InitArmorFix();
     }
     else
     {
