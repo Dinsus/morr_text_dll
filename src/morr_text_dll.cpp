@@ -188,6 +188,9 @@ BOOL PRIVATE Initialize(void)
 
 	// Фаза E (HealthEngine2 E.1): unarmored-фикс M (VerifyBytes 0F 84 6B 02 00 00 по 0x54157D)
 	InitArmorFix();
+	// Фаза E (HealthEngine2 E.1): levelup-фикс M (включается ini [Rules] FixLevelUpMessages=1)
+	if (GetPrivateProfileInt("Rules", "FixLevelUpMessages", 0, ".\\Angel.ini") != 0)
+		FixLevelUpMessages();
     }
     else
     {
