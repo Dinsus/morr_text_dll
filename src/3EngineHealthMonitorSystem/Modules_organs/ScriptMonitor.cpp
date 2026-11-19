@@ -25,16 +25,33 @@
 //    детекции зависаний скриптов (цель 4.4 «бесконечные циклы»).
 // this = dword_7C67DC (глобальный объект скрипт-машины); имя конкретного скрипта из
 // тика не достать - логируем сам тик (без имени).
-// В 1.2.0722/1.3.1029 цикла-тика в виде отдельной функции нет (цикл внутри большой
-// SEH-функции 0x40F5F0, вызываемой косвенно) - надёжная точка хука НЕ валидирована,
-// поэтому в этих версиях монитор честно отключается (геймплейный прогон у 1.2/1.3
-// будет добавлен позже, см. HealthEngine.md).
+// В 1.2.0722/1.3.1029 хук ставится на ВХОДЕ функции-тика (SEH-функции) - HealthEngine2 C.1/C.2:
+//   1.2.0722 = sub_40F5E0 (VA 0x40F5E0, RVA 0xF5E0)
+//   1.3.1029 = sub_40F5F0 (VA 0x40F5F0, RVA 0xF5F0)
+// Прологи обеих начинаются с mov eax, fs:[0] (64 A1 00 00 00 00) - MinHook перенесёт
+// 6 байт в трамплин, SEH-каркас строится дальше как обычно. Адреса валидированы
+// (docs/health-engine2/01-feature-map.md, параграф 2).
 
 // Сигнатура входа sub_40FC40 (1.6.1820, 17 байт; первый байт A1 = mov eax,moffs32):
 //   8b 05 e0 67 7c 00 53 8b d9 8b 08 56 8b 71 2c 57 8b ce
 static const unsigned char kScriptTickSigMTB[17] = {
     0xA1, 0xE0, 0x67, 0x7C, 0x00, 0x53, 0x8B,
     0xD9, 0x8B, 0x08, 0x56, 0x8B, 0x71, 0x2C, 0x57, 0x8B, 0xCE
+};
+
+// Сигнатуры входа тика 1.2.0722 / 1.3.1029 (27 байт каждая; различаются только
+// адресом SEH-хэндлера - маски VerifyEngineBytes не поддерживает, сигнатуры точные):
+//   1.2.0722: 64 a1 00 00 00 00 6a ff 68 40 29 71 00 50 64 89 25 00 00 00 00 83 ec 08 56 8b f1
+//   1.3.1029: 64 a1 00 00 00 00 6a ff 68 f0 f1 71 00 50 64 89 25 00 00 00 00 83 ec 08 56 8b f1
+static const unsigned char kScriptTickSigM[27] = {
+    0x64, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x6A, 0xFF, 0x68,
+    0x40, 0x29, 0x71, 0x00, 0x50, 0x64, 0x89, 0x25, 0x00,
+    0x00, 0x00, 0x00, 0x83, 0xEC, 0x08, 0x56, 0x8B, 0xF1
+};
+static const unsigned char kScriptTickSigMT[27] = {
+    0x64, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x6A, 0xFF, 0x68,
+    0xF0, 0xF1, 0x71, 0x00, 0x50, 0x64, 0x89, 0x25, 0x00,
+    0x00, 0x00, 0x00, 0x83, 0xEC, 0x08, 0x56, 0x8B, 0xF1
 };
 
 // int __thiscall sub_40FC40(void* this) - БЕЗ стековых аргументов (коллеры: mov ecx, dword_7C67DC; call).
@@ -78,8 +95,16 @@ static void ScriptTickRvaAndSig(DWORD* rvaOut, const unsigned char** sigOut, siz
         *sigOut = kScriptTickSigMTB;
         *sigLenOut = sizeof(kScriptTickSigMTB);
         break;
-    // 1.2.0722 / 1.3.1029: отдельной функции-тика нет (цикл внутри косвенно вызываемой
-    // SEH-функции 0x40F5F0). Точка хука не валидирована -> монитор отключён в этих версиях.
+    case MW_MORROWIND:                 // 1.2.0722, вход функции-тика (HealthEngine2 C.1)
+        *rvaOut = 0x000F5E0;           // VA 0x40F5E0
+        *sigOut = kScriptTickSigM;
+        *sigLenOut = sizeof(kScriptTickSigM);
+        break;
+    case MW_TRIBUNAL:                  // 1.3.1029, вход функции-тика (HealthEngine2 C.2)
+        *rvaOut = 0x000F5F0;           // VA 0x40F5F0
+        *sigOut = kScriptTickSigMT;
+        *sigLenOut = sizeof(kScriptTickSigMT);
+        break;
     default:
         break;
     }
