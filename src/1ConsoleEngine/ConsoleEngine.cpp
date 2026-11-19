@@ -96,6 +96,9 @@ BOOL PRIVATE GameCommandLine(char* raw)
         return FALSE;
     }
     argc = 0;
+    
+	// Фаза E (HealthEngine2 E.2): ограничение argc < 63 — длинная строка
+	// с '.' и множеством слов раньше переполняла argv[64] на стеке (баг фичи 7).
     argv[argc++] = p;
     // Разбор командной строки на токены
     while (*p != 0) {
@@ -104,7 +107,8 @@ BOOL PRIVATE GameCommandLine(char* raw)
             while (*p <= ' ' && *p != 0)
                 p++;
             if (*p != 0)
-                argv[argc++] = p;
+                if (argc < 63)
+                    argv[argc++] = p;
         } else {
             p++;
         }
