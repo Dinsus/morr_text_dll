@@ -76,6 +76,16 @@ static void setup_mw_layout()
 	hook_addr_EnterChar			= 0x638589;
 	hook_addr_GetKeyData		= 0x406664;
 	hook_addr_EnterCharMultiString = 0;
+
+	// ‘аза D (HealthEngine2 D.1): консоль 1.2.0722 Ч комплект адресов (IDA, A.2).
+	// hook 0x4F3F10 (jz 0F 84 18 01 00 00, 6 б), normal_exit 0x4F3F16,
+	// error_exit 0x4F402E (эпилог: 5F 5E 5D B8 FF FF 00 00), game_con_printf 0x40F940,
+	// gamedatap 0x7B679C (тот же глобал, что в тике sub_40F5E0 и update_ac 0x5BEC20).
+	hook_addr_console		= 0x4F3F10;
+	con_hook_normal_exit	= 0x4F3F16;
+	con_hook_error_exit	= 0x4F402E;
+	game_con_printf			= (void (__cdecl *)(DWORD, char*, ...))0x40F940;
+	gamedatap				= (DWORD*)0x7B679C;
 }
 
 static void setup_tribunal_layout()

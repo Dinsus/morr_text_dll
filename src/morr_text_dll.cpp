@@ -229,15 +229,14 @@ BOOL PRIVATE Initialize(void)
         InitNotCriticalWarnings();
     }
 
-    // 3. Консоль ставит хуки на адреса Morrowind.exe — только для не-M.
-    if (mw_version != MW_MORROWIND)
+    // 3. Консоль ставит хуки на адреса Morrowind.exe. Адреса консоли 1.2.0722
+    // найдены в HealthEngine2 A.2 (hook 0x4F3F10, norm 0x4F3F16, err 0x4F402E,
+    // printf 0x40F940, gamedatap 0x7B679C) — консоль включаем во ВСЕХ версиях.
+    // InitConsole для M сам проверяет байты VerifyBytes и мягко отступает.
+    if (GetPrivateProfileInt("General", "EnableConsole", 1, ".\\Angel.ini") != 0)
     {
-        // 3. Активируем нашу модульную консоль
-        if (GetPrivateProfileInt("General", "EnableConsole", 1, ".\\Angel.ini") != 0)
-        {
-            CreateFirstLightLog("Initialize: Запуск InitConsole (Модульная Консоль)...");
-            InitConsole();
-        }
+        CreateFirstLightLog("Initialize: Запуск InitConsole (Модульная Консоль)...");
+        InitConsole();
     }
 
     // 4. Глубинный Сканер (Фаза 1.4): его хуки — Win-API (CreateFileA, HeapAlloc,

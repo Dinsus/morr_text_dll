@@ -59,6 +59,17 @@ void __declspec(naked) ParseConsoleSTUB()
 //////////////////////////////////////////////////////////////////////
 void InitConsole()
 {
+    // Фаза D (HealthEngine2 D.1): в M (1.2.0722) ValidateLayout не вызывается,
+    // поэтому адрес консоли проверяем сами: jz 0F 84 18 01 00 00 по 0x4F3F10.
+    if (mw_version == MW_MORROWIND)
+    {
+        const BYTE consoleSig[6] = { 0x0F, 0x84, 0x18, 0x01, 0x00, 0x00 };
+        if (hook_addr_console == 0 || !VerifyBytes(hook_addr_console, consoleSig, 6))
+        {
+            WarningPrn("Консоль: байты 1.2.0722 по 0x4F3F10 не совпали, хук НЕ установлен.");
+            return;
+        }
+    }
     // ВСЯ МАГИЯ В ОДНОЙ СТРОКЕ! - Зависимости сохранены
     ReplaceCode(INST_JMP, hook_addr_console, (DWORD)&ParseConsoleSTUB, 6);
 }
