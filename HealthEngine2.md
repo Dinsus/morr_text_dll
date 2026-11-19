@@ -222,4 +222,4 @@ D:\Games\MFR\game живёт в виртуальной ФС MO2 (физичес�
 | 19.11.2026 | C.3 | ScriptMonitor: сигнатуры 27 б для M/MT, ScriptTickRvaAndSig расширен (RVA 0xF5E0/0xF5F0), собрано 393728 б | 6790ce9 |
 | 19.11.2026 | D.1 | Консоль в M: адреса 1.2.0722 в setup_mw_layout (hook 0x4F3F10, norm 0x4F3F16, err 0x4F402E, printf 0x40F940, gamedatap 0x7B679C), VerifyBytes-ветка в InitConsole, условие !=MW_MORROWIND снято; собрано 393728 б | 34ebd97 |
 | E.1 | unarmored-M портирован (layout+InitArmorFix в ветке M, собрано 393728 б); levelup — разведка, порт отложен до геймплейного подтверждения | 550c691 |
-| E.2 | argv[64]-переполнение в GameCommandLine залатано (argc < 63); буфер уже динамический; собрано 393728 б; воспроизведение TR — за пользователем | — |
+| E.2 | argv[64]-переполнение в GameCommandLine залатано (argc < 63); буфер уже динамический; собрано 393728 б; воспроизведение TR — за пользователем | 5ca4f6b |
