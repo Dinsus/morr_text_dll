@@ -6,6 +6,7 @@ The old Russian 1C releases — M (1.2.0722) and M+T (1.3.1029) — brought up t
 - ScriptMonitor (script hang detection) works in M and M+T.
 - Unarmored bug fix in M.
 - Level-up message fix in all versions: Russian GMST names no longer prevent reading the [Level Up] section from Morrowind.ini.
+- Level-up window fix: the long attribute name "Personality" ("Привлекательность") no longer clips its value (columns and window widened).
 - HD videos (1280x720) and the "movie file" dialog silencer — in all versions.
 - Developer tools: tools\sig_search.py (signature finder across exe versions) and tools\check_encodings.py (repository encoding audit).
 
