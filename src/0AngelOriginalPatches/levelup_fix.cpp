@@ -50,6 +50,28 @@ void FixLevelUpMessages(void)
 		// 1.2.0722 (ваниль): sub_5C9880 (окно уровня), загрузчик sub_40F900
 		{ MW_MORROWIND, 0x005C9A5B, (BYTE*)"\x8B\x0D\x9C\x67\x7B\x00\x68\xA5\x02\x00\x00\xE8\x95\x5E\xE4\xFF", 16, (BYTE*)"\xB8\xF8\x26\x79\x00\x90\x90\x90\x90\x90\x90\x90\x90\x90\x90\x90" }, // секция: GMST(677) -> mov eax, "Level Up" (0x7926F8)
 		{ MW_MORROWIND, 0x005C9A77, (BYTE*)"\x8B\x0D\x9C\x67\x7B\x00\x68\x8F\x03\x00\x00\xE8\x79\x5E\xE4\xFF", 16, (BYTE*)"\xB8\x17\x8C\x76\x00\x90\x90\x90\x90\x90\x90\x90\x90\x90\x90\x90" }, // ключ: GMST(911) -> mov eax, "Level" (0x768C17)
+		// WIDTH FIX (HealthEngine2): attr columns 150->185 AND window 400->470, so "Привлекательность 40" fits without pushing right column off-screen.
+		{ MW_BLOODMOON, 0x005D92C9, (BYTE*)"\xB8\x90\x01\x00\x00", 5, (BYTE*)"\xB8\xD6\x01\x00\x00" }, // maxWidth window 400 -> 470
+		{ MW_BLOODMOON, 0x005D92DD, (BYTE*)"\xB8\x90\x01\x00\x00", 5, (BYTE*)"\xB8\xD6\x01\x00\x00" }, // autoWidth window
+		{ MW_BLOODMOON, 0x005D954F, (BYTE*)"\xB8\x90\x01\x00\x00", 5, (BYTE*)"\xB8\xD6\x01\x00\x00" }, // autoWidth multiplier row
+		{ MW_BLOODMOON, 0x005D9890, (BYTE*)"\xB8\x96\x00\x00\x00", 5, (BYTE*)"\xB8\xB9\x00\x00\x00" }, // attr col mov eax,96h -> B9h
+		{ MW_BLOODMOON, 0x005D991F, (BYTE*)"\xB8\x96\x00\x00\x00", 5, (BYTE*)"\xB8\xB9\x00\x00\x00" },
+		{ MW_BLOODMOON, 0x005D9D66, (BYTE*)"\xB8\x96\x00\x00\x00", 5, (BYTE*)"\xB8\xB9\x00\x00\x00" },
+		{ MW_BLOODMOON, 0x005D9D9E, (BYTE*)"\xC7\x44\x24\x18\x96\x00\x00\x00", 8, (BYTE*)"\xC7\x44\x24\x18\xB9\x00\x00\x00" }, // attr col mov [esp+18h],96h -> B9h
+		{ MW_TRIBUNAL, 0x005D0AF9, (BYTE*)"\xB8\x90\x01\x00\x00", 5, (BYTE*)"\xB8\xD6\x01\x00\x00" }, // maxWidth window 400 -> 470
+		{ MW_TRIBUNAL, 0x005D0B0D, (BYTE*)"\xB8\x90\x01\x00\x00", 5, (BYTE*)"\xB8\xD6\x01\x00\x00" }, // autoWidth window
+		{ MW_TRIBUNAL, 0x005D0D7F, (BYTE*)"\xB8\x90\x01\x00\x00", 5, (BYTE*)"\xB8\xD6\x01\x00\x00" }, // autoWidth multiplier row
+		{ MW_TRIBUNAL, 0x005D10C0, (BYTE*)"\xB8\x96\x00\x00\x00", 5, (BYTE*)"\xB8\xB9\x00\x00\x00" }, // attr col mov eax,96h -> B9h
+		{ MW_TRIBUNAL, 0x005D114F, (BYTE*)"\xB8\x96\x00\x00\x00", 5, (BYTE*)"\xB8\xB9\x00\x00\x00" },
+		{ MW_TRIBUNAL, 0x005D1596, (BYTE*)"\xB8\x96\x00\x00\x00", 5, (BYTE*)"\xB8\xB9\x00\x00\x00" },
+		{ MW_TRIBUNAL, 0x005D15CE, (BYTE*)"\xC7\x44\x24\x18\x96\x00\x00\x00", 8, (BYTE*)"\xC7\x44\x24\x18\xB9\x00\x00\x00" }, // attr col mov [esp+18h],96h -> B9h
+		{ MW_MORROWIND, 0x005C9AA9, (BYTE*)"\xB8\x90\x01\x00\x00", 5, (BYTE*)"\xB8\xD6\x01\x00\x00" }, // maxWidth window 400 -> 470
+		{ MW_MORROWIND, 0x005C9ABD, (BYTE*)"\xB8\x90\x01\x00\x00", 5, (BYTE*)"\xB8\xD6\x01\x00\x00" }, // autoWidth window
+		{ MW_MORROWIND, 0x005C9D2F, (BYTE*)"\xB8\x90\x01\x00\x00", 5, (BYTE*)"\xB8\xD6\x01\x00\x00" }, // autoWidth multiplier row
+		{ MW_MORROWIND, 0x005CA070, (BYTE*)"\xB8\x96\x00\x00\x00", 5, (BYTE*)"\xB8\xB9\x00\x00\x00" }, // attr col mov eax,96h -> B9h
+		{ MW_MORROWIND, 0x005CA0FF, (BYTE*)"\xB8\x96\x00\x00\x00", 5, (BYTE*)"\xB8\xB9\x00\x00\x00" },
+		{ MW_MORROWIND, 0x005CA541, (BYTE*)"\xB8\x96\x00\x00\x00", 5, (BYTE*)"\xB8\xB9\x00\x00\x00" },
+		{ MW_MORROWIND, 0x005CA579, (BYTE*)"\xC7\x44\x24\x18\x96\x00\x00\x00", 8, (BYTE*)"\xC7\x44\x24\x18\xB9\x00\x00\x00" }, // attr col mov [esp+18h],96h -> B9h
 	};
 	for (int i = 0; i < sizeof(p) / sizeof(p[0]); i++)
 	{
