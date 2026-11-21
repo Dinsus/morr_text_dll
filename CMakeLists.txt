@@ -125,12 +125,15 @@ set(SOURCE_DLL
     
     # 4b. "Органы чувств" (Мониторы)
     src/3EngineHealthMonitorSystem/Modules_organs/AudioMonitor.cpp
+    src/3EngineHealthMonitorSystem/Modules_organs/CellLoadMonitor.cpp
     src/3EngineHealthMonitorSystem/Modules_organs/FileSystemMonitor.cpp
     src/3EngineHealthMonitorSystem/Modules_organs/GraphicsMonitor.cpp
     src/3EngineHealthMonitorSystem/Modules_organs/MemoryMonitor.cpp
     src/3EngineHealthMonitorSystem/Modules_organs/ModelMonitor.cpp
     src/3EngineHealthMonitorSystem/Modules_organs/PhysicsMonitor.cpp
+    src/3EngineHealthMonitorSystem/Modules_organs/ObjectCollisionMonitor.cpp
     src/3EngineHealthMonitorSystem/Modules_organs/ScriptMonitor.cpp
+    src/3EngineHealthMonitorSystem/Modules_organs/SaveLoadMonitor.cpp
     src/3EngineHealthMonitorSystem/Modules_organs/TextureMonitor.cpp
     
     # 4c. "Мозг" (Анализ и Диагностика)

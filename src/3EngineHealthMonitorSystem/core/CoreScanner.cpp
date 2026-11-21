@@ -13,6 +13,10 @@
 #include "Headers_3EngineHealthMonitorSystem/Modules_organs/PhysicsMonitor.h"     // "будим от сна" наш монитор физики Морровинда
 #include "Headers_3EngineHealthMonitorSystem/Modules_organs/AudioMonitor.h"       // "будим от сна" наш монитор аудио Морровинда
 #include "Headers_3EngineHealthMonitorSystem/Modules_organs/TextureMonitor.h"     // "будим от сна" наш монитор текстур Морровинда
+#include "Headers_3EngineHealthMonitorSystem/Modules_organs/ObjectCollisionMonitor.h" // "будим от сна" наш монитор коллизий предметов
+#include "Headers_3EngineHealthMonitorSystem/Modules_organs/CellLoadMonitor.h"        // "будим от сна" наш монитор загрузки клеток
+#include "Headers_3EngineHealthMonitorSystem/Modules_organs/SaveLoadMonitor.h"        // монитор сохранений/загрузок (G.3)
+#include "Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/CrashDumpSystem.h" // "будим от сна" нашего Патологоанатома
 #include "Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/ModConflictAnalyzer.h"// "будим от сна" наш архивариус по конфликтам
 #include "Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/CorrelationEngine.h"  // "будим от сна" наш "Пророк"
 // --- Объявления функций инициализации для будущих модулей ---
@@ -32,6 +36,12 @@ void InitAudioMonitor();
 void ShutdownAudioMonitor();
 void InitTextureMonitor();
 void ShutdownTextureMonitor();
+void InitObjectCollisionMonitor();
+void ShutdownObjectCollisionMonitor();
+void InitCellLoadMonitor();
+void ShutdownCellLoadMonitor();
+void InitSaveLoadMonitor();
+void ShutdownSaveLoadMonitor();
 void InitModConflictAnalyzer();
 void ShutdownModConflictAnalyzer();
 void InitEventStream();
@@ -48,6 +58,12 @@ volatile bool g_minHookInitialized = false; // MinHook инициализируется только з
 /////////////////////////////////////////////////////////////////////////////
 void InitCoreScanner()
 {
+    // Патологоанатом на дежурство ПЕРВЫМ: ловит необработанные исключения и
+    // пишет дамп+отчёт ещё до чтения конфига (фаза HealthEngine3: вылеты
+    // загрузки из главного меню 13:28/13:36 остались без дампов, т.к. фильтр
+    // не был установлен — InitCrashDumpSystem никто не вызывал).
+    InitCrashDumpSystem();
+
     DEEP_SCAN_LOG("Инициализация Ядра Сканера...");
     
     // --- Шаг 1: Читаем конфигурацию из angel.ini ---
@@ -71,6 +87,9 @@ void InitCoreScanner()
     g_scannerConfig.physicsMonitor      = GetPrivateProfileInt("DeepScanner", "PhysicsMonitor",  0, ".\\Angel.ini") != 0;
     g_scannerConfig.audioMonitor        = GetPrivateProfileInt("DeepScanner", "AudioMonitor",  0, ".\\Angel.ini") != 0;
     g_scannerConfig.textureMonitor      = GetPrivateProfileInt("DeepScanner", "TextureMonitor",  0, ".\\Angel.ini") != 0;
+    g_scannerConfig.objectCollisionMonitor = GetPrivateProfileInt("DeepScanner", "ObjectCollisionMonitor",  0, ".\\Angel.ini") != 0;
+    g_scannerConfig.cellLoadMonitor       = GetPrivateProfileInt("DeepScanner", "CellLoadMonitor",  0, ".\\Angel.ini") != 0;
+    g_scannerConfig.saveLoadMonitor       = GetPrivateProfileInt("DeepScanner", "SaveLoadMonitor",  0, ".\\Angel.ini") != 0;
     g_scannerConfig.modConflictAnalyzer = GetPrivateProfileInt("DeepScanner", "ModConflictAnalyzer",  0, ".\\Angel.ini") != 0;
     g_scannerConfig.correlationEngine   = GetPrivateProfileInt("DeepScanner", "CorrelationEngine",  0, ".\\Angel.ini") != 0;
 
@@ -79,11 +98,11 @@ void InitCoreScanner()
     {
         g_scannerConfig.fileSystemMonitor = g_scannerConfig.graphicsMonitor = g_scannerConfig.memoryMonitor = g_scannerConfig.modelMonitor =
         g_scannerConfig.scriptMonitor = g_scannerConfig.physicsMonitor = g_scannerConfig.audioMonitor = g_scannerConfig.textureMonitor =
-        g_scannerConfig.modConflictAnalyzer = g_scannerConfig.correlationEngine = true;
+        g_scannerConfig.objectCollisionMonitor = g_scannerConfig.cellLoadMonitor = g_scannerConfig.saveLoadMonitor = g_scannerConfig.modConflictAnalyzer = g_scannerConfig.correlationEngine = true;
     }
     
-    DEEP_SCAN_LOG("Конфигурация загружена: enableScanner=%d, FileSystemMonitor=%d, GraphicsMonitor=%d, MemoryMonitor=%d, ModelMonitor=%d, ScriptMonitor=%d, PhysicsMonitor=%d, AudioMonitor=%d, TextureMonitor=%d, ModConflictAnalyzer=%d, CorrelationEngine=%d",
-        g_scannerConfig.enableScanner, g_scannerConfig.fileSystemMonitor, g_scannerConfig.graphicsMonitor, g_scannerConfig.memoryMonitor, g_scannerConfig.modelMonitor, g_scannerConfig.scriptMonitor, g_scannerConfig.physicsMonitor, g_scannerConfig.audioMonitor, g_scannerConfig.textureMonitor, g_scannerConfig.modConflictAnalyzer, g_scannerConfig.correlationEngine);
+    DEEP_SCAN_LOG("Конфигурация загружена: enableScanner=%d, FileSystemMonitor=%d, GraphicsMonitor=%d, MemoryMonitor=%d, ModelMonitor=%d, ScriptMonitor=%d, PhysicsMonitor=%d, AudioMonitor=%d, TextureMonitor=%d, ObjectCollisionMonitor=%d, CellLoadMonitor=%d, SaveLoadMonitor=%d, ModConflictAnalyzer=%d, CorrelationEngine=%d",
+        g_scannerConfig.enableScanner, g_scannerConfig.fileSystemMonitor, g_scannerConfig.graphicsMonitor, g_scannerConfig.memoryMonitor, g_scannerConfig.modelMonitor, g_scannerConfig.scriptMonitor, g_scannerConfig.physicsMonitor, g_scannerConfig.audioMonitor, g_scannerConfig.textureMonitor, g_scannerConfig.objectCollisionMonitor, g_scannerConfig.cellLoadMonitor, g_scannerConfig.saveLoadMonitor, g_scannerConfig.modConflictAnalyzer, g_scannerConfig.correlationEngine);
     // --- Шаг 2: Инициализируем "Хранителя" EventStream ---
     InitEventStream(); // Теперь это вызывается только если Enable=1
     // --- Шаг 3: Инициализируем наш хирургический набор MinHook ---
@@ -128,6 +147,18 @@ void InitCoreScanner()
     { 
         InitTextureMonitor();
     }
+    if (g_scannerConfig.objectCollisionMonitor) 
+    { 
+        InitObjectCollisionMonitor();
+    }
+    if (g_scannerConfig.cellLoadMonitor) 
+    { 
+        InitCellLoadMonitor();
+    }
+    if (g_scannerConfig.saveLoadMonitor) 
+    { 
+        InitSaveLoadMonitor();
+    }
     if (g_scannerConfig.modConflictAnalyzer) 
     { 
         InitModConflictAnalyzer();
@@ -136,6 +167,12 @@ void InitCoreScanner()
     {
         InitCorrelationEngine();
     }
+    // --- ЛОВУШКА ТИХОГО ВЫХОДА (HealthEngine3 G.3) ---
+    // Ставится САМОЙ ПОСЛЕДНЕЙ, после MinHook и всех мониторов: ранний
+    // MH_Initialize из CrashDumpSystem давал повторный init в CoreScanner с
+    // ошибкой, а MH_Uninitialize в Shutdown убивал trampoline-буферы уже
+    // стоящих хуков — краш на старте (дамп 14:10:42).
+    InstallSilentExitTrap();
     DEEP_SCAN_LOG("Ядро Сканера успешно инициализировано.");
 }
 /////////////////////////////////////////////////////////////////////////////
@@ -185,6 +222,18 @@ void ShutdownCoreScanner()
     if (g_scannerConfig.textureMonitor)
     {
         ShutdownTextureMonitor();
+    }
+    if (g_scannerConfig.objectCollisionMonitor)
+    {
+        ShutdownObjectCollisionMonitor();
+    }
+    if (g_scannerConfig.cellLoadMonitor)
+    {
+        ShutdownCellLoadMonitor();
+    }
+    if (g_scannerConfig.saveLoadMonitor)
+    {
+        ShutdownSaveLoadMonitor();
     }
     if (g_scannerConfig.modConflictAnalyzer)
     {

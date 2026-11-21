@@ -1,15 +1,27 @@
 // src/3EngineHealthMonitorSystem/Modules_organs/PhysicsMonitor.cpp
 #include "stdafx.h"
 #include <windows.h>
+#include <math.h>
 #include "mw_layout.h"
 #include "Headers_3EngineHealthMonitorSystem/Core/CoreScannerDefines.h"
 #include "Headers_3EngineHealthMonitorSystem/Modules_organs/PhysicsMonitor.h"
 #include "MinHook.h"
 
 // Фаза 4.5: хук функции ячейки коллизионной сетки (GetCollideList-путь).
-// Карта адресов — docs/health-engine/04-engine-map.md.
-// Возврат 0 = позиция ВНЕ сетки 48?48 (объект провалился сквозь мир).
+// Возврат 0 = позиция ВНЕ сетки 48x48 (объект провалился сквозь мир).
 // Прототип: int __thiscall(unsigned int* this, float* pos, _DWORD* cellX, _DWORD* cellY).
+//
+// G.2 (HealthEngine3.md §5.8) — расширение:
+//   1. ИМЯ КЛЕТКИ: клетка мира считается как floor(pos/8192) — 8192 юнита на клетку
+//      (та же формула, что в движке: ((int)pos >> 11) - 4*якорь + 16, сетка 48x48 ячеек).
+//      Плюс якорь сетки this[11568]/this[11569] (байт-оффсеты 0xB4C0/0xB4C4) и флаг
+//      интерьера this[43] (в interior-ветке смены сетки sub_488950).
+//   2. ОБЪЕКТ (кто провалился): по адресу возврата _ReturnAddress() и карте сайтов вызова —
+//      у каждой версии 5-6 call-сайтов сетки с ролями (движение/коллизия/поиск пути).
+//   3. ЧАСТОТА: счётчики на сайт + на клетку мира, ТОП-10 клеток на shutdown.
+//
+// Карта сайтов построена в IDA: this у всех сайтов = глобальный мир (M 0x7B679C,
+// MT 0x7BCE1C, MB 0x7C67E0); роли сопоставлены по байтовым сигнатурам функций-коллеров.
 
 // Сигнатура 24 байта — ОБЩАЯ для всех трёх версий:
 //   55 8b ec 51 8b 55 08 8b 02 53 56 57 89 45 08 d9 45 08 db 5d fc 8b 81 c0
@@ -20,7 +32,7 @@ static const unsigned char kGridCellSig[24] = {
 };
 
 // this=ECX, a2..a4 на стеке (thiscall > fastcall-эмуляция).
-typedef int(__fastcall* GRID_CELL_T)(void* self, void* edxUnused, float* pos, void* cellX, void* cellY);
+typedef int(__fastcall* GRID_CELL_T)(void* self, void* edxUnused, float* pos, void* pCellX, void* pCellY);
 static GRID_CELL_T pOriginal_GridCell = NULL;
 
 static volatile bool g_physicsMonitorInitialized = false;
@@ -30,6 +42,94 @@ static volatile LONG g_gridOutside = 0;    // позиций вне сетки (return 0)
 static volatile LONG g_gridOutsideLogged = 0;
 static const LONG kGridLogLimit = 100;         // лимит логов успешных проверок
 static const LONG kGridOutsideLogLimit = 50;   // лимит логов выпадений
+
+// ---------------------------------------------------------------------------
+// Карта сайтов вызова сетки: RVA call-инструкции -> роль (кто проверяет сетку).
+// ---------------------------------------------------------------------------
+struct CallSiteInfo
+{
+    DWORD rva;          // RVA call-инструкции (адрес возврата = rva + 5)
+    const char* role;   // человекочитаемая роль (cp1251)
+    const char* sub;    // имя функции-коллера в движке
+};
+
+// Морровинд 1.2.0722 — 6 сайтов (сетка 0x482FA0).
+static const CallSiteInfo kSitesM[] = {
+    { 0x44E770, "мир: проверка игрока",        "sub_44E690" },
+    { 0x51896E, "движение объекта (ячейка)",   "sub_518890" },
+    { 0x52FDA7, "коллизия точки",              "sub_52FD60" },
+    { 0x546BB0, "поиск пути",                  "sub_546AF0" },
+    { 0x552576, "обновление объекта",          "sub_552530" },
+    { 0x55AC4C, "обновление позиции",          "sub_55ABA0" },
+};
+
+// Трибунал 1.3.1029 — 6 сайтов (сетка 0x483FE0).
+static const CallSiteInfo kSitesMT[] = {
+    { 0x44E9F0, "мир: проверка игрока",        "sub_44E910" },
+    { 0x51E2ED, "движение объекта (ячейка)",   "sub_51E210" },
+    { 0x535897, "коллизия точки",              "sub_535850" },
+    { 0x54C750, "поиск пути",                  "sub_54C690" },
+    { 0x558176, "обновление объекта",          "sub_558130" },
+    { 0x56093C, "обновление позиции",          "sub_560890" },
+};
+
+// Бладмун 1.6.1820 — 5 сайтов (сетка 0x488830; «проверка игрока» отсутствует).
+static const CallSiteInfo kSitesMB[] = {
+    { 0x523E7D, "движение объекта (ячейка)",   "sub_523DA0" },
+    { 0x53BAE7, "коллизия точки",              "sub_53BAA0" },
+    { 0x553240, "поиск пути",                  "sub_553180" },
+    { 0x55EE16, "обновление объекта",          "sub_55EDD0" },
+    { 0x567A8C, "обновление позиции",          "sub_5679E0" },
+};
+
+static const CallSiteInfo* g_callSites = NULL;
+static size_t g_callSiteCount = 0;
+static volatile LONG g_siteOutside[8] = { 0,0,0,0,0,0,0,0 };  // выпадений на сайт
+
+// ---------------------------------------------------------------------------
+// Счётчики по клеткам мира (частота проваливаний).
+// ---------------------------------------------------------------------------
+#define K_CELL_TOP_MAX 64
+struct CellOutRec
+{
+    int cx;
+    int cy;
+    volatile LONG count;
+};
+static CellOutRec g_cellOuts[K_CELL_TOP_MAX];
+static volatile LONG g_cellOutCount = 0;
+
+static void NoteCellOut(int cx, int cy)
+{
+    LONG n = g_cellOutCount;
+    if (n > K_CELL_TOP_MAX) n = K_CELL_TOP_MAX;
+    for (LONG i = 0; i < n; ++i)
+    {
+        if (g_cellOuts[i].cx == cx && g_cellOuts[i].cy == cy)
+        {
+            InterlockedIncrement(&g_cellOuts[i].count);
+            return;
+        }
+    }
+    LONG idx = InterlockedIncrement(&g_cellOutCount) - 1;
+    if (idx < K_CELL_TOP_MAX)
+    {
+        g_cellOuts[idx].cx = cx;
+        g_cellOuts[idx].cy = cy;
+        g_cellOuts[idx].count = 1;
+    }
+}
+
+static int FindCallSite(DWORD siteRva)
+{
+    for (size_t i = 0; i < g_callSiteCount; ++i)
+    {
+        if (g_callSites[i].rva == siteRva) return (int)i;
+    }
+    return -1;
+}
+
+#pragma intrinsic(_ReturnAddress)
 
 static bool VerifyEngineBytes(const unsigned char* addr, const unsigned char* sig, size_t len)
 {
@@ -52,14 +152,37 @@ static DWORD GridCellRva(void)
     }
 }
 
+static void SetupCallSites(void)
+{
+    switch (mw_version)
+    {
+    case MW_MORROWIND:
+        g_callSites = kSitesM;
+        g_callSiteCount = sizeof(kSitesM) / sizeof(kSitesM[0]);
+        break;
+    case MW_TRIBUNAL:
+        g_callSites = kSitesMT;
+        g_callSiteCount = sizeof(kSitesMT) / sizeof(kSitesMT[0]);
+        break;
+    case MW_BLOODMOON:
+        g_callSites = kSitesMB;
+        g_callSiteCount = sizeof(kSitesMB) / sizeof(kSitesMB[0]);
+        break;
+    default:
+        g_callSites = NULL;
+        g_callSiteCount = 0;
+        break;
+    }
+}
+
 /////////////////////////////////////////////////////////////////////////////
 // Detour_GridCell
 /////////////////////////////////////////////////////////////////////////////
-static int __fastcall Detour_GridCell(void* self, void* edxUnused, float* pos, void* cellX, void* cellY)
+static int __fastcall Detour_GridCell(void* self, void* edxUnused, float* pos, void* pCellX, void* pCellY)
 {
     if (g_inGridDetour)
     {
-        if (pOriginal_GridCell) return pOriginal_GridCell(self, NULL, pos, cellX, cellY);
+        if (pOriginal_GridCell) return pOriginal_GridCell(self, NULL, pos, pCellX, pCellY);
         return 0;
     }
     g_inGridDetour = true;
@@ -68,25 +191,67 @@ static int __fastcall Detour_GridCell(void* self, void* edxUnused, float* pos, v
     int result = 0;
     if (pOriginal_GridCell)
     {
-        result = pOriginal_GridCell(self, NULL, pos, cellX, cellY);
+        result = pOriginal_GridCell(self, NULL, pos, pCellX, pCellY);
     }
 
     if (result == 0)
     {
         LONG outside = InterlockedIncrement(&g_gridOutside);
+
+        // Кто вызвал сетку: адрес возврата -> call-сайт -> роль.
+        DWORD siteRva = 0;
+        const char* role = "неизвестный сайт";
+        const char* sub = "?";
+        DWORD ret = (DWORD)_ReturnAddress();
+        HMODULE base = GetModuleHandleA(NULL);
+        if (base != NULL && ret >= (DWORD)base)
+        {
+            DWORD retRva = ret - (DWORD)base;
+            siteRva = (retRva >= 5) ? retRva - 5 : retRva;
+        }
+        int siteIdx = FindCallSite(siteRva);
+        if (siteIdx >= 0)
+        {
+            role = g_callSites[siteIdx].role;
+            sub = g_callSites[siteIdx].sub;
+            InterlockedIncrement(&g_siteOutside[siteIdx]);
+        }
+
+        // Позиция + клетка мира + якорь сетки + флаг интерьера.
+        float x = 0.0f, y = 0.0f, z = 0.0f;
+        int cx = 0, cy = 0;
+        int anchorX = -1, anchorY = -1;
+        int interior = 0;
+        __try
+        {
+            if (pos != NULL)
+            {
+                x = pos[0]; y = pos[1]; z = pos[2];
+                cx = (int)floorf(x / 8192.0f);
+                cy = (int)floorf(y / 8192.0f);
+            }
+            unsigned int* world = (unsigned int*)self;
+            if (world != NULL)
+            {
+                anchorX = (int)world[11568];  // байт-оффсет 0xB4C0
+                anchorY = (int)world[11569];  // байт-оффсет 0xB4C4
+                interior = (world[43] != 0) ? 1 : 0;
+            }
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+        }
+
+        NoteCellOut(cx, cy);
+
         if (outside <= kGridOutsideLogLimit)
         {
             InterlockedIncrement(&g_gridOutsideLogged);
-            float x = 0.0f, y = 0.0f, z = 0.0f;
-            __try
-            {
-                if (pos != NULL) { x = pos[0]; y = pos[1]; z = pos[2]; }
-            }
-            __except (EXCEPTION_EXECUTE_HANDLER)
-            {
-            }
-            DEEP_SCAN_LOG("  -> ВНИМАНИЕ: позиция (%.1f, %.1f, %.1f) ВНЕ коллизионной сетки — возможно проваливание сквозь мир! (проверка %d)",
-                x, y, z, (int)callNo);
+            DEEP_SCAN_LOG("  -> ВНИМАНИЕ: позиция (%.1f, %.1f, %.1f) ВНЕ сетки! Клетка: %s (%d, %d), якорь сетки (%d, %d), источник: %s (%s, RVA 0x%X), проверка %d",
+                x, y, z,
+                interior ? "Interior" : "Exterior", cx, cy,
+                anchorX, anchorY,
+                role, sub, siteRva, (int)callNo);
         }
     }
     else if (callNo <= kGridLogLimit)
@@ -138,11 +303,14 @@ void InitPhysicsMonitor()
         return;
     }
 
+    SetupCallSites();
     InterlockedExchange(&g_gridChecks, 0);
     InterlockedExchange(&g_gridOutside, 0);
     InterlockedExchange(&g_gridOutsideLogged, 0);
+    InterlockedExchange(&g_cellOutCount, 0);
+    for (size_t i = 0; i < 8; ++i) InterlockedExchange(&g_siteOutside[i], 0);
     g_physicsMonitorInitialized = true;
-    DEEP_SCAN_LOG("  -> Хук коллизионной сетки установлен. Монитор Физики активен.");
+    DEEP_SCAN_LOG("  -> Хук коллизионной сетки установлен. Монитор Физики активен (карта сайтов: %d).", (int)g_callSiteCount);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -165,6 +333,33 @@ void ShutdownPhysicsMonitor()
     }
     DEEP_SCAN_LOG("ИТОГИ ФИЗИЧЕСКОЙ СЕССИИ: проверок сетки = %d, позиций вне сетки = %d.",
         (int)g_gridChecks, (int)g_gridOutside);
+    for (size_t i = 0; i < g_callSiteCount; ++i)
+    {
+        DEEP_SCAN_LOG("  Сайт 0x%X (%s, %s): выпадений = %d",
+            g_callSites[i].rva, g_callSites[i].role, g_callSites[i].sub, (int)g_siteOutside[i]);
+    }
+    // ТОП клеток по числу выпадений (пузырёк по копии индексов).
+    LONG n = g_cellOutCount;
+    if (n > K_CELL_TOP_MAX) n = K_CELL_TOP_MAX;
+    int order[K_CELL_TOP_MAX];
+    for (LONG i = 0; i < n; ++i) order[i] = (int)i;
+    for (LONG i = 0; i < n; ++i)
+    {
+        for (LONG j = i + 1; j < n; ++j)
+        {
+            if (g_cellOuts[order[j]].count > g_cellOuts[order[i]].count)
+            {
+                int t = order[i]; order[i] = order[j]; order[j] = t;
+            }
+        }
+    }
+    LONG topN = (n > 10) ? 10 : n;
+    DEEP_SCAN_LOG("  Клетки с проваливаниями (ТОП-%d из %d):", (int)topN, (int)n);
+    for (LONG i = 0; i < topN; ++i)
+    {
+        DEEP_SCAN_LOG("    Клетка (%d, %d): %d выпадений",
+            g_cellOuts[order[i]].cx, g_cellOuts[order[i]].cy, (int)g_cellOuts[order[i]].count);
+    }
     DEEP_SCAN_LOG("Монитор Физики отключен.");
 }
-/////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////

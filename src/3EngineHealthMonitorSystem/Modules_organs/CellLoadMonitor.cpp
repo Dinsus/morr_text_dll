@@ -1,0 +1,962 @@
+// src/3EngineHealthMonitorSystem/Modules_organs/CellLoadMonitor.cpp
+#include "stdafx.h"
+#include <windows.h>
+#include "mw_layout.h"
+#include "Headers_3EngineHealthMonitorSystem/Core/CoreScannerDefines.h"
+#include "Headers_3EngineHealthMonitorSystem/Modules_organs/CellLoadMonitor.h"
+#include "MinHook.h"
+
+// Фаза G.3 (HealthEngine3.md §5.12): МОНИТОР ЗАГРУЗКИ КЛЕТОК.
+//
+// Что мониторим:
+//   1. ИМЯ КЛЕТКИ — через виртуальный getName (vtable-слот +32) самого объекта клетки:
+//      interior: 1 аргумент  (getName(cell));
+//      exterior: 3 аргумента (getName(cell, cell[9], cell[10])) — клетка+36/+40.
+//      Тип клетки: байт клетки+24 бит 1 = interior. Имя вызываем ПОД __try + IsBadReadPtr.
+//      ВНИМАНИЕ: у interior-клеток поля +36/+40 — НЕ координаты (там мусор) — cx/cy = 0.
+//   2. ВРЕМЯ ЗАГРУЗКИ — QPC вокруг оригинала (главный поток и фоновый стример).
+//   3. РАЗМЕР — число референсов клетки (два IteratedList на клетке+48 и клетке+64,
+//      count на +4; смещения подтверждены в IDA только для 1.6 — на 1.2/1.3 «?»).
+//   4. СЧЁТЧИК НЕВЫГРУЖЕННЫХ КЛЕТОК — реестр по ИМЕНИ клетки; на shutdown список живых
+//      клеток + ТОП-10 по входам и по загрузкам 3D + счётчик переиспользований адресов.
+//
+// ОТКРЫТИЕ ТЕСТА 21.11.2026 (стенд M): объекты клеток движок ПЕРЕСОЗДАЁТ, адреса
+// переиспользуются (29 загрузок 3D легли в 8 адресов-слотов). Поэтому реестр ключуется
+// ПО ИМЕНИ (+координаты+тип), а переиспользование адреса считаем отдельным счётчиком.
+//
+// ДВА ХУКА:
+//   A. СМЕНА АКТИВНОЙ КЛЕТКИ (переход игрока; главный поток):
+//        M  sub_4837A0 RVA 0x837A0 | MT sub_484800 RVA 0x84800 | MB sub_489050 RVA 0x89050
+//        Прототип: int __thiscall(мир* this, int новаяКлетка, float* позиция).
+//        this = глобальный мир (M 0x7B67A0 / MT 0x7BCE20 / MB 0x7C67E0);
+//        активная клетка this[43], после смены this[40]=cellX, this[41]=cellY.
+//        На 1.2 при входе в интерьер this[43] на входе = 0 (старая клетка уже обнулена).
+//   B. ЗАГРУЗКА 3D КЛЕТКИ (все потоки: стример, смена клетки, загрузка сейва):
+//        M  sub_4DB330 RVA 0xDB330 | MT sub_4DD4F0 RVA 0xDD4F0 | MB sub_4E2330 RVA 0xE2330
+//        Прототип: int __thiscall(клетка* this).
+//        Кэш 3D-узла: this+44 (1.6, байт 0xB0) / this+11 (1.2/1.3, байт 0x2C).
+//        Если кэш на входе НЕ пуст — движок просто возвращает готовый узел,
+//        мы такое НЕ логируем (только счётчик повторных вызовов).
+//
+// Источники загрузки 3D (карта call-сайтов, RVA call-инструкций):
+//   смена клетки:  M 0x83A1E/0x83BAD | MT 0x84AE6/0x84C81 | MB 0x89336/0x894D1
+//   фоновый стример: M 0x8A642 | MT 0x8B732 | MB 0x8FED2
+//   загрузка сейва: M 0xBE663 | MT 0xC02B3 | MB 0xC4BCD
+//
+// AngelLogger потокобезопасен (критсекция) — логирование из стримера допустимо.
+// Адрес возврата берём ПЕРВЫМ действием детура (до вызова оригинала), иначе
+// получим адрес внутри нашего же детура (урок теста 21.11.2026).
+
+// Сигнатура смены активной клетки (24 байта, начало функции, per-версия):
+static const unsigned char kCellChangeSigM[24] = {
+    0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x18, 0xA1, 0xA0, 0x67, 0x7B,
+    0x00, 0x53, 0x56, 0x8B, 0xF1, 0x8B, 0x88, 0xF0, 0xB4, 0x00,
+    0x00, 0x33, 0xDB, 0x3B
+};
+static const unsigned char kCellChangeSigMT[24] = {
+    0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x18, 0x53, 0x56, 0x57, 0x8B,
+    0x3D, 0x20, 0xCE, 0x7B, 0x00, 0x8D, 0x97, 0xF0, 0xB4, 0x00,
+    0x00, 0x8B, 0xF1, 0x8B
+};
+static const unsigned char kCellChangeSigMB[24] = {
+    0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x18, 0x53, 0x56, 0x57, 0x8B,
+    0x3D, 0xE0, 0x67, 0x7C, 0x00, 0x8D, 0x97, 0xF0, 0xB4, 0x00,
+    0x00, 0x8B, 0xF1, 0x8B
+};
+
+// Сигнатура загрузки 3D клетки (24 байта, per-версия; тело одинаковое):
+static const unsigned char kCell3dSigM[24] = {
+    0x6A, 0xFF, 0x68, 0xBB, 0x74, 0x71, 0x00, 0x64, 0xA1, 0x00,
+    0x00, 0x00, 0x00, 0x50, 0x64, 0x89, 0x25, 0x00, 0x00, 0x00,
+    0x00, 0x51, 0x56, 0x8B
+};
+static const unsigned char kCell3dSigMT[24] = {
+    0x6A, 0xFF, 0x68, 0xBB, 0x3D, 0x72, 0x00, 0x64, 0xA1, 0x00,
+    0x00, 0x00, 0x00, 0x50, 0x64, 0x89, 0x25, 0x00, 0x00, 0x00,
+    0x00, 0x51, 0x56, 0x8B
+};
+static const unsigned char kCell3dSigMB[24] = {
+    0x6A, 0xFF, 0x68, 0x2B, 0xD2, 0x72, 0x00, 0x64, 0xA1, 0x00,
+    0x00, 0x00, 0x00, 0x50, 0x64, 0x89, 0x25, 0x00, 0x00, 0x00,
+    0x00, 0x51, 0x56, 0x8B
+};
+
+// ---------------------------------------------------------------------------
+// Раскладка по версиям.
+// ---------------------------------------------------------------------------
+struct CellLoadLayout
+{
+    DWORD changeRva;            // хук A: смена активной клетки
+    DWORD changeSigLen;         // 24
+    const unsigned char* changeSig;
+    DWORD cell3dRva;            // хук B: загрузка 3D клетки
+    DWORD cell3dSigLen;         // 24
+    const unsigned char* cell3dSig;
+    DWORD cacheDwordOff;        // кэш 3D-узла в клетке (dword-индекс: 11 = байт 0x2C, 44 = байт 0xB0)
+    DWORD refsOff1;             // байт-смещение первого реф-листа клетки (0 = неизвестно)
+    DWORD refsOff2;             // байт-смещение второго реф-листа клетки (0 = неизвестно)
+};
+
+static const CellLoadLayout kLayoutM = {
+    0x837A0, 24, kCellChangeSigM,
+    0xDB330, 24, kCell3dSigM,
+    11, 0, 0
+};
+static const CellLoadLayout kLayoutMT = {
+    0x84800, 24, kCellChangeSigMT,
+    0xDD4F0, 24, kCell3dSigMT,
+    11, 0, 0
+};
+static const CellLoadLayout kLayoutMB = {
+    0x89050, 24, kCellChangeSigMB,
+    0xE2330, 24, kCell3dSigMB,
+    44, 48, 64
+};
+
+static CellLoadLayout g_layout;
+
+// Прототипы-эмуляция thiscall (fastcall: ecx, edx, стек).
+typedef int(__fastcall* CELL_CHANGE_T)(void* self, void* edxUnused, int newCell, float* pos);
+typedef int(__fastcall* CELL_3D_T)(void* self, void* edxUnused);
+static CELL_CHANGE_T pOriginal_CellChange = NULL;
+static CELL_3D_T    pOriginal_Cell3D = NULL;
+
+// ---------------------------------------------------------------------------
+// Состояние монитора.
+// ---------------------------------------------------------------------------
+static volatile bool  g_cellMonitorInitialized = false;
+static volatile bool  g_inCellChangeDetour = false;
+static volatile bool  g_inCell3dDetour = false;
+
+static volatile LONG g_cellChanges = 0;      // вызовов смены клетки (хук A)
+static volatile LONG g_cellChangeSame = 0;   // повторный вход в ту же клетку
+static volatile LONG g_cell3dCalls = 0;      // всего вызовов 3D (хук B)
+static volatile LONG g_cell3dRepeats = 0;    // из них с уже готовым кэшем (не логируются)
+static volatile LONG g_cell3dLoads = 0;      // реальных загрузок 3D
+static volatile LONG g_cell3dLogged = 0;
+static volatile LONG g_cellChangeLogged = 0;
+static volatile LONG g_cellRefsTotal = 0;    // сумма референсов по реальным загрузкам 3D (1.6)
+static volatile LONG g_cellPtrReuse = 0;     // переиспользований адреса клетки другой клеткой
+
+static const LONG kCellChangeLogLimit = 100;
+static const LONG kCell3dLogLimit = 100;
+
+// ---------------------------------------------------------------------------
+// Счётчики загрузок 3D ПО САЙТАМ (частота и время на источник). Только
+// атомарные операции — детур B зовётся из всех потоков (стример, физика,
+// смена клетки), никаких структур/строк в нём не пишем (исторические
+// вылеты и «молчащие» записи на v10/v11).
+// ---------------------------------------------------------------------------
+#define K_MAX_SITES 32
+static volatile LONG g_siteLoads[K_MAX_SITES];
+static volatile LONG g_siteMs[K_MAX_SITES];
+static volatile LONG g_siteUnknownLoads = 0;
+static volatile LONG g_siteUnknownMs = 0;
+static volatile LONG g_siteOutsideLoads = 0;
+static volatile LONG g_siteOutsideMs = 0;
+
+// V14: три независимых включателя чтений из клеток. v13-light доказал:
+// хуки/trampoline НЕВИНОВНЫ — вылет «Инициализация данных» (загрузка из
+// главного меню) даёт одно из чтений клеток. Дефолты = 1 (полный режим);
+// эксперимент на стенде отключает их по одному через angel.ini:
+//   CellLoadNames=1/0    — имя клетки через vtable+32 (GetCellInfoSafe)
+//   CellLoadRefs=1/0     — обход ref-списков (CountRefNodes)
+//   CellLoadRegistry=1/0 — реестр клеток (NoteCellEvent/NoteCellUnloaded)
+static bool g_useNames = true;
+static bool g_useRefs = true;
+static bool g_useRegistry = true;
+
+// ---------------------------------------------------------------------------
+// Карта источников загрузки 3D: RVA call-инструкции -> роль.
+// ---------------------------------------------------------------------------
+struct Cell3dSiteInfo
+{
+    DWORD rva;
+    const char* role;
+};
+
+static const Cell3dSiteInfo kSites3dM[] = {
+    { 0x83A1E, "смена активной клетки" },
+    { 0x83BAD, "смена активной клетки" },
+    { 0x8A642, "фоновый стример" },
+    { 0xBE663, "загрузка сейва" },
+};
+static const Cell3dSiteInfo kSites3dMT[] = {
+    { 0x84AE6, "смена активной клетки" },
+    { 0x84C81, "смена активной клетки" },
+    { 0x8B732, "фоновый стример" },
+    { 0xC02B3, "загрузка сейва" },
+};
+static const Cell3dSiteInfo kSites3dMB[] = {
+    { 0x1C7B3, "обход клеток мира (обновление объектов)" },
+    { 0x1C8F7, "обход клеток мира (обновление объектов)" },
+    { 0x20FC1, "загрузка контента клетки" },
+    { 0x212FD, "загрузка контента клетки" },
+    { 0x83514, "создание/пересоздание мира" },
+    { 0x84827, "перестройка 3x3 вокруг позиции" },
+    { 0x858CD, "клетка по требованию (по координатам)" },
+    { 0x89336, "смена активной клетки" },
+    { 0x894D1, "смена активной клетки" },
+    { 0x89A26, "выгрузка старой клетки" },
+    { 0x8F30E, "событие мира" },
+    { 0x8FED2, "фоновый стример" },
+    { 0x90493, "клетка по требованию (по координатам)" },
+    { 0x9B1A4, "размещение объекта" },
+    { 0xC1178, "загрузка клетки по имени" },
+    { 0xC1874, "создание клетки (по координатам)" },
+    { 0xC4BCD, "загрузка сейва" },
+    { 0xC5214, "пост-загрузка сейва" },
+    { 0xC688A, "переселение объектов между клетками" },
+    { 0xCFBBE, "создание объекта" },
+    { 0xDC8A5, "обработка клетки" },
+    { 0xEBCA4, "активация объекта" },
+    { 0x13B306, "физический запрос (луч/сфера)" },
+    { 0x13B38B, "физический запрос (луч/сфера)" },
+    { 0x1902E5, "бросок предмета (GetDropPlacement)" },
+};
+static const Cell3dSiteInfo* g_sites3d = NULL;
+static size_t g_sites3dCount = 0;
+
+// ---------------------------------------------------------------------------
+// Реестр клеток. Ключ — ИМЯ + координаты + тип (адреса движок переиспользует!).
+// ---------------------------------------------------------------------------
+#define K_MAX_CELLS 128
+struct CellRec
+{
+    char  name[128];
+    int   cx;
+    int   cy;
+    int   interior;
+    volatile LONG visits;    // входов через смену клетки
+    volatile LONG loads3d;   // реальных загрузок 3D
+    volatile LONG alive;     // 1 = загружена и не помечена выгруженной
+    DWORD lastPtr;           // последний адрес объекта клетки (для переиспользования)
+};
+static CellRec g_cells[K_MAX_CELLS];
+static volatile LONG g_cellCount = 0;
+static CRITICAL_SECTION g_cellLock;
+static volatile bool g_cellLockReady = false;
+
+// ---------------------------------------------------------------------------
+// Полезные мелочи.
+// ---------------------------------------------------------------------------
+static bool VerifyEngineBytes(const unsigned char* addr, const unsigned char* sig, size_t len)
+{
+    if (addr == NULL || sig == NULL || len == 0) return false;
+    for (size_t i = 0; i < len; ++i)
+    {
+        if (addr[i] != sig[i]) return false;
+    }
+    return true;
+}
+
+static double NowMs(void)
+{
+    LARGE_INTEGER c, f;
+    if (!QueryPerformanceCounter(&c) || !QueryPerformanceFrequency(&f)) return 0.0;
+    return (double)c.QuadPart * 1000.0 / (double)f.QuadPart;
+}
+
+// Копирует строку с защитой от битого указателя. Всегда завершает нулём.
+static void SafeCopyStr(char* dst, size_t dstLen, const char* src)
+{
+    if (dst == NULL || dstLen == 0) return;
+    dst[0] = 0;
+    if (src == NULL) return;
+    __try
+    {
+        size_t i = 0;
+        for (; i + 1 < dstLen; ++i)
+        {
+            char ch = src[i];
+            dst[i] = ch;
+            if (ch == 0) return;
+        }
+        dst[dstLen - 1] = 0;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        dst[0] = 0;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// GetCellInfoSafe — имя/тип/координаты клетки.
+// Имя через виртуальный getName (vtable-слот +32):
+//   interior: getName(cell) -> const char*
+//   exterior: getName(cell, cell[9], cell[10]) -> const char*
+// Всё под __try + IsBadReadPtr: битые указатели дают "(ошибка)".
+// У interior-клеток координаты не читаем (в +36/+40 лежит не X/Y).
+// ---------------------------------------------------------------------------
+static void GetCellInfoSafe(DWORD cellPtr, char* nameBuf, size_t nameLen, int* interior, int* cx, int* cy)
+{
+    if (nameBuf == NULL || nameLen == 0) return;
+    nameBuf[0] = 0;
+    if (interior) *interior = 0;
+    if (cx) *cx = 0;
+    if (cy) *cy = 0;
+
+    __try
+    {
+        if (cellPtr == 0 || IsBadReadPtr((void*)cellPtr, 0x48))
+        {
+            SafeCopyStr(nameBuf, nameLen, "(клетка недоступна)");
+            return;
+        }
+        BYTE byte24 = *(BYTE*)(cellPtr + 24);
+        int isInt = (byte24 & 1) ? 1 : 0;
+        if (interior) *interior = isInt;
+        if (!isInt)
+        {
+            if (cx) *cx = *(int*)(cellPtr + 36);
+            if (cy) *cy = *(int*)(cellPtr + 40);
+        }
+
+        DWORD vtbl = *(DWORD*)cellPtr;
+        if (vtbl == 0 || IsBadReadPtr((void*)vtbl, 36))
+        {
+            SafeCopyStr(nameBuf, nameLen, "(нет vtable)");
+            return;
+        }
+        DWORD pfn = *(DWORD*)(vtbl + 32);
+        if (pfn == 0 || IsBadReadPtr((void*)pfn, 8))
+        {
+            SafeCopyStr(nameBuf, nameLen, "(нет getName)");
+            return;
+        }
+        const char* got = NULL;
+        if (isInt)
+        {
+            typedef const char* (__thiscall* GETNAME1)(void* self);
+            got = ((GETNAME1)pfn)((void*)cellPtr);
+        }
+        else
+        {
+            int cellX = *(int*)(cellPtr + 36);
+            int cellY = *(int*)(cellPtr + 40);
+            typedef const char* (__thiscall* GETNAME3)(void* self, int x, int y);
+            got = ((GETNAME3)pfn)((void*)cellPtr, cellX, cellY);
+        }
+        SafeCopyStr(nameBuf, nameLen, got);
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        SafeCopyStr(nameBuf, nameLen, "(исключение при чтении)");
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Реестр клеток (ключ — имя+координаты+тип).
+// ---------------------------------------------------------------------------
+static LONG FindCellRec(const char* name, int interior, int cx, int cy)
+{
+    LONG n = g_cellCount;
+    if (n > K_MAX_CELLS) n = K_MAX_CELLS;
+    for (LONG i = 0; i < n; ++i)
+    {
+        if (g_cells[i].interior == interior &&
+            g_cells[i].cx == cx &&
+            g_cells[i].cy == cy &&
+            strcmp(g_cells[i].name, name) == 0)
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static void NoteCellEvent(DWORD cellPtr, const char* name, int interior, int cx, int cy, int is3d)
+{
+    if (cellPtr == 0 || !g_cellLockReady || name == NULL || name[0] == 0) return;
+    EnterCriticalSection(&g_cellLock);
+
+    LONG idx = FindCellRec(name, interior, cx, cy);
+    if (idx >= 0)
+    {
+        // Адрес переиспользован другой клеткой? (адрес != наш прошлый адрес,
+        // и этот адрес уже принадлежит другой записи).
+        if (g_cells[idx].lastPtr != cellPtr)
+        {
+            LONG n = g_cellCount;
+            if (n > K_MAX_CELLS) n = K_MAX_CELLS;
+            for (LONG i = 0; i < n; ++i)
+            {
+                if (i != idx && g_cells[i].lastPtr == cellPtr)
+                {
+                    // старый жилец адреса мёртв — движок пересоздал объект клетки
+                    InterlockedExchange(&g_cells[i].alive, 0);
+                    InterlockedIncrement(&g_cellPtrReuse);
+                    break;
+                }
+            }
+            g_cells[idx].lastPtr = cellPtr;
+        }
+        if (is3d) InterlockedIncrement(&g_cells[idx].loads3d);
+        else      InterlockedIncrement(&g_cells[idx].visits);
+        InterlockedExchange(&g_cells[idx].alive, 1);
+    }
+    else
+    {
+        LONG n = g_cellCount;
+        if (n < K_MAX_CELLS)
+        {
+            CellRec* r = &g_cells[n];
+            SafeCopyStr(r->name, sizeof(r->name), name);
+            r->cx = cx;
+            r->cy = cy;
+            r->interior = interior;
+            r->visits = is3d ? 0 : 1;
+            r->loads3d = is3d ? 1 : 0;
+            r->alive = 1;
+            r->lastPtr = cellPtr;
+            InterlockedIncrement(&g_cellCount);
+        }
+    }
+    LeaveCriticalSection(&g_cellLock);
+}
+
+static void NoteCellUnloaded(DWORD cellPtr)
+{
+    if (cellPtr == 0 || !g_cellLockReady) return;
+    EnterCriticalSection(&g_cellLock);
+    LONG n = g_cellCount;
+    if (n > K_MAX_CELLS) n = K_MAX_CELLS;
+    for (LONG i = 0; i < n; ++i)
+    {
+        if (g_cells[i].lastPtr == cellPtr)
+        {
+            InterlockedExchange(&g_cells[i].alive, 0);
+        }
+    }
+    LeaveCriticalSection(&g_cellLock);
+}
+
+// Индекс сайта в g_sites3d (для таблицы частот в Shutdown), -1 если не найден.
+static int FindSite3dIndex(DWORD siteRva)
+{
+    for (size_t i = 0; i < g_sites3dCount; ++i)
+    {
+        if (g_sites3d[i].rva == siteRva) return (int)i;
+    }
+    return -1;
+}
+
+#pragma intrinsic(_ReturnAddress)
+
+// ---------------------------------------------------------------------------
+// Детур A: смена активной клетки.
+// ---------------------------------------------------------------------------
+// Подсчёт узлов односвязного реф-списка клетки 1.6 (см. sub_420FB0/sub_4F1AB0/sub_4F1AA0):
+// head = *(cell + off + 4) (указатель на первый узел), next = *(node + 32),
+// сентинел конца = -40 (0xFFFFFFD8). Строго под защитой от битых указателей.
+static long CountRefNodes(DWORD head)
+{
+    if (head == 0 || head == (DWORD)-40) return 0;
+    long n = 0;
+    DWORD node = head;
+    while (node != 0 && node != (DWORD)-40 && n < 100000)
+    {
+        __try
+        {
+            if (IsBadReadPtr((void*)(node + 32), 4)) break;
+            node = *(DWORD*)(node + 32);
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+            break;
+        }
+        n++;
+    }
+    return n;
+}
+
+static int __fastcall Detour_CellChange(void* self, void* edxUnused, int newCellArg, float* pos)
+{
+    if (g_inCellChangeDetour)
+    {
+        if (pOriginal_CellChange) return pOriginal_CellChange(self, NULL, newCellArg, pos);
+        return 0;
+    }
+    g_inCellChangeDetour = true;
+
+    LONG callNo = InterlockedIncrement(&g_cellChanges);
+
+    DWORD oldCell = 0;
+    __try
+    {
+        if (self != NULL) oldCell = ((DWORD*)self)[43];
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        oldCell = 0;
+    }
+
+    double t0 = NowMs();
+    int result = 0;
+    if (pOriginal_CellChange) result = pOriginal_CellChange(self, NULL, newCellArg, pos);
+    double t1 = NowMs();
+
+    // v14: чтения из клеток управляются тройкой g_useNames/g_useRefs/
+    // g_useRegistry (ищем виновника вылета «Инициализация данных»).
+
+    DWORD newCell = 0;
+    int cellX = 0, cellY = 0;
+    __try
+    {
+        if (self != NULL)
+        {
+            newCell = ((DWORD*)self)[43];
+            cellX = (int)((DWORD*)self)[40];
+            cellY = (int)((DWORD*)self)[41];
+        }
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        newCell = 0;
+    }
+
+    char oldName[128] = { 0 };
+    char newName[128] = { 0 };
+    int oldInt = 0, newInt = 0, oldCx = 0, oldCy = 0;
+    if (g_useNames)
+    {
+        if (oldCell == 0)
+        {
+            SafeCopyStr(oldName, sizeof(oldName), "(нет активной клетки)");
+        }
+        else
+        {
+            GetCellInfoSafe(oldCell, oldName, sizeof(oldName), &oldInt, &oldCx, &oldCy);
+        }
+        GetCellInfoSafe(newCell, newName, sizeof(newName), &newInt, &cellX, &cellY);
+    }
+    else
+    {
+        SafeCopyStr(oldName, sizeof(oldName), "(имена не читаем)");
+        SafeCopyStr(newName, sizeof(newName), "(имена не читаем)");
+        newInt = 0;
+    }
+
+    // Размер клетки: число референсов ЧЕСТНЫМ обходом списков (1.6).
+    // На +off лежит не счётчик, а ГОЛОВА односвязного списка узлов —
+    // поэтому читаем head и идём по node+32 (как sub_420FB0).
+    long refs1 = -1, refs2 = -1;
+    if (g_useRefs && newCell != 0 && g_layout.refsOff1 != 0 && g_layout.refsOff2 != 0)
+    {
+        __try
+        {
+            if (!IsBadReadPtr((void*)(newCell + g_layout.refsOff1 + 4), 4) &&
+                !IsBadReadPtr((void*)(newCell + g_layout.refsOff2 + 4), 4))
+            {
+                DWORD h1 = *(DWORD*)(newCell + g_layout.refsOff1 + 4);
+                DWORD h2 = *(DWORD*)(newCell + g_layout.refsOff2 + 4);
+                refs1 = CountRefNodes(h1);
+                refs2 = CountRefNodes(h2);
+                if (refs1 >= 0 && refs2 >= 0 && refs1 < 100000 && refs2 < 100000)
+                {
+                    InterlockedExchangeAdd(&g_cellRefsTotal, refs1 + refs2);
+                }
+                else
+                {
+                    refs1 = -1;
+                    refs2 = -1;
+                }
+            }
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+            refs1 = -1;
+            refs2 = -1;
+        }
+    }
+
+    if (g_useRegistry)
+    {
+        if (oldCell != 0 && oldCell != newCell)
+        {
+            NoteCellUnloaded(oldCell);
+        }
+        if (newCell != 0)
+        {
+            NoteCellEvent(newCell, newName, newInt, cellX, cellY, 0);
+        }
+    }
+
+    if (oldCell == newCell && newCell != 0)
+    {
+        InterlockedIncrement(&g_cellChangeSame);
+    }
+
+    if (callNo <= kCellChangeLogLimit)
+    {
+        InterlockedIncrement(&g_cellChangeLogged);
+        char oldLoc[64] = { 0 };
+        char newLoc[64] = { 0 };
+        if (oldInt) wsprintfA(oldLoc, "(Interior)");
+        else        wsprintfA(oldLoc, "(%d, %d, Exterior)", oldCx, oldCy);
+        if (newInt) wsprintfA(newLoc, "(Interior)");
+        else        wsprintfA(newLoc, "(%d, %d, Exterior)", cellX, cellY);
+        if (refs1 >= 0)
+        {
+            DEEP_SCAN_LOG("Смена активной клетки #%d: \"%s\" %s -> \"%s\" %s, %.2f мс, референсов: %d + %d.",
+                (int)callNo, oldName, oldLoc, newName, newLoc, t1 - t0, (int)refs1, (int)refs2);
+        }
+        else
+        {
+            DEEP_SCAN_LOG("Смена активной клетки #%d: \"%s\" %s -> \"%s\" %s, %.2f мс, референсов: ?.",
+                (int)callNo, oldName, oldLoc, newName, newLoc, t1 - t0);
+        }
+    }
+
+    g_inCellChangeDetour = false;
+    return result;
+}
+
+// ---------------------------------------------------------------------------
+// Детур B: загрузка 3D клетки (все потоки).
+// ---------------------------------------------------------------------------
+static int __fastcall Detour_Cell3D(void* self, void* edxUnused)
+{
+    if (g_inCell3dDetour)
+    {
+        if (pOriginal_Cell3D) return pOriginal_Cell3D(self, NULL);
+        return 0;
+    }
+    if (self == NULL)
+    {
+        if (pOriginal_Cell3D) return pOriginal_Cell3D(self, NULL);
+        return 0;
+    }
+
+    // ПЕРВЫМ делом — адрес возврата (на стеке ещё лежит ret коллера).
+    DWORD ret = (DWORD)_ReturnAddress();
+
+    InterlockedIncrement(&g_cell3dCalls);
+
+    // Кэш 3D-узла уже заполнен? Тогда движок просто вернёт готовый узел —
+    // это повторный вызов, не логируем.
+    DWORD cached = 0;
+    __try
+    {
+        cached = ((DWORD*)self)[g_layout.cacheDwordOff];
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        cached = 0;
+    }
+    if (cached != 0)
+    {
+        InterlockedIncrement(&g_cell3dRepeats);
+        if (pOriginal_Cell3D) return pOriginal_Cell3D(self, NULL);
+        return 0;
+    }
+
+    g_inCell3dDetour = true;
+    LONG loadNo = InterlockedIncrement(&g_cell3dLoads);
+
+    // Снимки ДО вызова оригинала (позже локальные/параметры в инлайненом
+    // коде непредсказуемы — исторические мусорные siteRva/selfPtr).
+    DWORD selfSnapshot = (DWORD)self;
+    DWORD retSnapshot = ret;
+
+    double t0 = NowMs();
+    int result = 0;
+    if (pOriginal_Cell3D) result = pOriginal_Cell3D(self, NULL);
+    double t1 = NowMs();
+
+    // Имя/координаты/реестр — ТОЛЬКО ПОСЛЕ оригинала: до загрузки 3D клетка
+    // может быть в промежуточном состоянии (десериализация из сейва), и
+    // вызов getName (vtable+32) на ней валит игру (вылет при Load, 13:09).
+    // v14: имя под g_useNames, реестр под g_useRegistry.
+    char name[128] = { 0 };
+    int interior = 0, cellX = 0, cellY = 0;
+    if (g_useNames)
+    {
+        GetCellInfoSafe((DWORD)self, name, sizeof(name), &interior, &cellX, &cellY);
+    }
+    else
+    {
+        SafeCopyStr(name, sizeof(name), "(имена не читаем)");
+    }
+    if (g_useRegistry)
+    {
+        NoteCellEvent((DWORD)self, name, interior, cellX, cellY, 1);
+    }
+
+    // Референсы клетки здесь НЕ читаем: на этапе загрузки 3D контент ещё не
+    // загружен (списки пусты/не готовы) — их читаем в детуре смены клетки.
+
+    // Кто грузит: ret -> call-сайт (RVA) -> роль.
+    DWORD siteRva = 0;
+    HMODULE base = GetModuleHandleA(NULL);
+    if (base != NULL && retSnapshot >= (DWORD)base && (retSnapshot - (DWORD)base) <= 0x3E5000)
+    {
+        DWORD retRva = retSnapshot - (DWORD)base;
+        siteRva = (retRva >= 5) ? retRva - 5 : retRva;
+    }
+
+    // Частота и время ПО САЙТУ — только атомарные операции (детур B зовётся
+    // из всех потоков; структуры/строки здесь исторически ненадёжны).
+    LONG ms = (LONG)(t1 - t0);
+    int si = FindSite3dIndex(siteRva);
+    if (si >= 0)
+    {
+        InterlockedIncrement(&g_siteLoads[si]);
+        InterlockedExchangeAdd(&g_siteMs[si], ms);
+    }
+    else if (siteRva != 0)
+    {
+        InterlockedIncrement(&g_siteUnknownLoads);
+        InterlockedExchangeAdd(&g_siteUnknownMs, ms);
+    }
+    else
+    {
+        InterlockedIncrement(&g_siteOutsideLoads);
+        InterlockedExchangeAdd(&g_siteOutsideMs, ms);
+    }
+
+    g_inCell3dDetour = false;
+    return result;
+}
+
+// ---------------------------------------------------------------------------
+// SetupLayout
+// ---------------------------------------------------------------------------
+static bool SetupLayout(void)
+{
+    switch (mw_version)
+    {
+    case MW_MORROWIND:
+        g_layout = kLayoutM;
+        g_sites3d = kSites3dM;
+        g_sites3dCount = sizeof(kSites3dM) / sizeof(kSites3dM[0]);
+        return true;
+    case MW_TRIBUNAL:
+        g_layout = kLayoutMT;
+        g_sites3d = kSites3dMT;
+        g_sites3dCount = sizeof(kSites3dMT) / sizeof(kSites3dMT[0]);
+        return true;
+    case MW_BLOODMOON:
+        g_layout = kLayoutMB;
+        g_sites3d = kSites3dMB;
+        g_sites3dCount = sizeof(kSites3dMB) / sizeof(kSites3dMB[0]);
+        return true;
+    default:
+        return false;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// InitCellLoadMonitor
+// ---------------------------------------------------------------------------
+void InitCellLoadMonitor()
+{
+    DEEP_SCAN_LOG("Инициализация Монитора Загрузки Клеток...");
+    if (g_cellMonitorInitialized || pOriginal_CellChange != NULL || pOriginal_Cell3D != NULL)
+    {
+        DEEP_SCAN_LOG("  -> Уже инициализирован, пропускаю.");
+        return;
+    }
+
+    if (!SetupLayout())
+    {
+        DEEP_SCAN_LOG("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хуки не установлены.", (int)mw_version);
+        return;
+    }
+
+    // V14: независимые включатели чтений из клеток (ищем виновника вылета
+    // «Инициализация данных» при загрузке из главного меню; v13-light
+    // доказал, что хуки невиновны). Дефолты = 1 (полный режим).
+    g_useNames    = (GetPrivateProfileIntA("DeepScanner", "CellLoadNames", 1, ".\\Angel.ini") != 0);
+    g_useRefs     = (GetPrivateProfileIntA("DeepScanner", "CellLoadRefs", 1, ".\\Angel.ini") != 0);
+    g_useRegistry = (GetPrivateProfileIntA("DeepScanner", "CellLoadRegistry", 1, ".\\Angel.ini") != 0);
+    if (!g_useNames || !g_useRefs || !g_useRegistry)
+    {
+        DEEP_SCAN_LOG("  -> Чтения клеток: имена=%d refs=%d реестр=%d.", (int)g_useNames, (int)g_useRefs, (int)g_useRegistry);
+    }
+
+    HMODULE base = GetModuleHandleA(NULL);
+    if (base == NULL)
+    {
+        DEEP_SCAN_LOG("  -> ОШИБКА: GetModuleHandleA(NULL) = NULL, хуки не установлены.");
+        return;
+    }
+
+    unsigned char* fnChange = (unsigned char*)base + g_layout.changeRva;
+    unsigned char* fn3d = (unsigned char*)base + g_layout.cell3dRva;
+
+    if (!VerifyEngineBytes(fnChange, g_layout.changeSig, g_layout.changeSigLen))
+    {
+        DEEP_SCAN_LOG("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ (смена клетки): адрес 0x%p (RVA 0x%X) не совпал с сигнатурой! Хук НЕ установлен.", (void*)fnChange, g_layout.changeRva);
+        return;
+    }
+    DEEP_SCAN_LOG("  -> Верификация байтов пройдена (смена клетки, RVA 0x%X).", g_layout.changeRva);
+
+    if (!VerifyEngineBytes(fn3d, g_layout.cell3dSig, g_layout.cell3dSigLen))
+    {
+        DEEP_SCAN_LOG("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ (загрузка 3D): адрес 0x%p (RVA 0x%X) не совпал с сигнатурой! Хук НЕ установлен.", (void*)fn3d, g_layout.cell3dRva);
+        return;
+    }
+    DEEP_SCAN_LOG("  -> Верификация байтов пройдена (загрузка 3D, RVA 0x%X).", g_layout.cell3dRva);
+
+    MH_STATUS st1 = MH_CreateHook((LPVOID)fnChange, (LPVOID)&Detour_CellChange, (LPVOID*)&pOriginal_CellChange);
+    if (st1 != MH_OK)
+    {
+        DEEP_SCAN_LOG("  -> ОШИБКА: MH_CreateHook (смена клетки) = %d", (int)st1);
+        return;
+    }
+    MH_STATUS st2 = MH_CreateHook((LPVOID)fn3d, (LPVOID)&Detour_Cell3D, (LPVOID*)&pOriginal_Cell3D);
+    if (st2 != MH_OK)
+    {
+        DEEP_SCAN_LOG("  -> ОШИБКА: MH_CreateHook (загрузка 3D) = %d", (int)st2);
+        return;
+    }
+    st1 = MH_EnableHook((LPVOID)fnChange);
+    st2 = MH_EnableHook((LPVOID)fn3d);
+    if (st1 != MH_OK || st2 != MH_OK)
+    {
+        DEEP_SCAN_LOG("  -> ОШИБКА: MH_EnableHook = %d / %d", (int)st1, (int)st2);
+        return;
+    }
+
+    if (!g_cellLockReady)
+    {
+        InitializeCriticalSection(&g_cellLock);
+        g_cellLockReady = true;
+    }
+
+    InterlockedExchange(&g_cellChanges, 0);
+    InterlockedExchange(&g_cellChangeSame, 0);
+    InterlockedExchange(&g_cell3dCalls, 0);
+    InterlockedExchange(&g_cell3dRepeats, 0);
+    InterlockedExchange(&g_cell3dLoads, 0);
+    InterlockedExchange(&g_cell3dLogged, 0);
+    InterlockedExchange(&g_cellChangeLogged, 0);
+    InterlockedExchange(&g_cellRefsTotal, 0);
+    InterlockedExchange(&g_cellPtrReuse, 0);
+    InterlockedExchange(&g_cellCount, 0);
+    for (int i = 0; i < K_MAX_SITES; ++i)
+    {
+        InterlockedExchange(&g_siteLoads[i], 0);
+        InterlockedExchange(&g_siteMs[i], 0);
+    }
+    InterlockedExchange(&g_siteUnknownLoads, 0);
+    InterlockedExchange(&g_siteUnknownMs, 0);
+    InterlockedExchange(&g_siteOutsideLoads, 0);
+    InterlockedExchange(&g_siteOutsideMs, 0);
+
+    g_cellMonitorInitialized = true;
+    DEEP_SCAN_LOG("  -> 2 хука установлены (смена клетки 0x%X, загрузка 3D 0x%X). Монитор Загрузки Клеток активен.", g_layout.changeRva, g_layout.cell3dRva);
+}
+
+// ---------------------------------------------------------------------------
+// ShutdownCellLoadMonitor
+// ---------------------------------------------------------------------------
+void ShutdownCellLoadMonitor()
+{
+    DEEP_SCAN_LOG("Отключение Монитора Загрузки Клеток...");
+    if (g_cellMonitorInitialized)
+    {
+        HMODULE base = GetModuleHandleA(NULL);
+        if (base != NULL)
+        {
+            LPVOID fnChange = (LPVOID)((unsigned char*)base + g_layout.changeRva);
+            LPVOID fn3d = (LPVOID)((unsigned char*)base + g_layout.cell3dRva);
+            MH_DisableHook(fnChange);
+            MH_RemoveHook(fnChange);
+            MH_DisableHook(fn3d);
+            MH_RemoveHook(fn3d);
+        }
+        pOriginal_CellChange = NULL;
+        pOriginal_Cell3D = NULL;
+        g_cellMonitorInitialized = false;
+    }
+
+    DEEP_SCAN_LOG("ИТОГИ КЛЕТОЧНОЙ СЕССИИ: смен активной клетки = %d (повторный вход в ту же = %d), вызовов 3D = %d (повторных с готовым кэшем = %d), реальных загрузок 3D = %d, уникальных клеток = %d, переиспользований адреса = %d, сумма референсов = %d.",
+        (int)g_cellChanges, (int)g_cellChangeSame,
+        (int)g_cell3dCalls, (int)g_cell3dRepeats, (int)g_cell3dLoads,
+        (int)g_cellCount, (int)g_cellPtrReuse, (int)g_cellRefsTotal);
+
+    // Частота загрузок 3D ПО САЙТАМ. Счётчики детур B наполнял атомарно
+    // (прямые логи оттуда ненадёжны — печатаем отсюда, из главного потока).
+    if ((int)g_cell3dLoads > 0)
+    {
+        DEEP_SCAN_LOG("  Источники загрузок 3D (сайт: загрузок, суммарно мс, в среднем мс):");
+        for (size_t i = 0; i < g_sites3dCount && i < K_MAX_SITES; ++i)
+        {
+            LONG loads = g_siteLoads[i];
+            LONG msSum = g_siteMs[i];
+            if (loads > 0)
+            {
+                DEEP_SCAN_LOG("    RVA 0x%X %s: %d, %d мс, ~%d мс/шт",
+                    g_sites3d[i].rva, g_sites3d[i].role, (int)loads, (int)msSum,
+                    (int)(msSum / loads));
+            }
+        }
+        if (g_siteUnknownLoads > 0)
+        {
+            DEEP_SCAN_LOG("    прочие сайты (вне карты): %d, %d мс, ~%d мс/шт",
+                (int)g_siteUnknownLoads, (int)g_siteUnknownMs,
+                (int)(g_siteUnknownMs / g_siteUnknownLoads));
+        }
+        if (g_siteOutsideLoads > 0)
+        {
+            DEEP_SCAN_LOG("    вне образа игры (сайт не определён): %d, %d мс, ~%d мс/шт",
+                (int)g_siteOutsideLoads, (int)g_siteOutsideMs,
+                (int)(g_siteOutsideMs / g_siteOutsideLoads));
+        }
+    }
+
+    // ТОП-10 по входам.
+    LONG n = g_cellCount;
+    if (n > K_MAX_CELLS) n = K_MAX_CELLS;
+    int order[K_MAX_CELLS];
+    for (LONG i = 0; i < n; ++i) order[i] = (int)i;
+    for (LONG i = 0; i < n; ++i)
+    {
+        for (LONG j = i + 1; j < n; ++j)
+        {
+            if (g_cells[order[j]].visits > g_cells[order[i]].visits)
+            {
+                int t = order[i]; order[i] = order[j]; order[j] = t;
+            }
+        }
+    }
+    LONG topN = (n > 10) ? 10 : n;
+    DEEP_SCAN_LOG("  Клетки по входам (ТОП-%d из %d):", (int)topN, (int)n);
+    for (LONG i = 0; i < topN; ++i)
+    {
+        CellRec* r = &g_cells[order[i]];
+        DEEP_SCAN_LOG("    \"%s\" (%d, %d, %s): входов = %d, загрузок 3D = %d, %s",
+            r->name, r->cx, r->cy, r->interior ? "Interior" : "Exterior",
+            (int)r->visits, (int)r->loads3d, r->alive ? "ЖИВА" : "выгружена");
+    }
+
+    // Список невыгруженных (живых) клеток на момент выхода.
+    LONG aliveCount = 0;
+    for (LONG i = 0; i < n; ++i)
+    {
+        if (g_cells[i].alive) ++aliveCount;
+    }
+    DEEP_SCAN_LOG("  НЕВЫГРУЖЕННЫХ КЛЕТОК НА МОМЕНТ ВЫХОДА: %d (первые 20):", (int)aliveCount);
+    LONG shown = 0;
+    for (LONG i = 0; i < n && shown < 20; ++i)
+    {
+        if (g_cells[i].alive)
+        {
+            DEEP_SCAN_LOG("    ЖИВА: \"%s\" (%d, %d, %s), входов = %d, загрузок 3D = %d",
+                g_cells[i].name, g_cells[i].cx, g_cells[i].cy,
+                g_cells[i].interior ? "Interior" : "Exterior",
+                (int)g_cells[i].visits, (int)g_cells[i].loads3d);
+            ++shown;
+        }
+    }
+
+    if (g_cellLockReady)
+    {
+        DeleteCriticalSection(&g_cellLock);
+        g_cellLockReady = false;
+    }
+    DEEP_SCAN_LOG("Монитор Загрузки Клеток отключен.");
+}
+/////////////////////////////////////////////////////////////////////////////

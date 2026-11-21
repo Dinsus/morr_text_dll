@@ -2,6 +2,8 @@
 #include "stdafx.h"
 #include <windows.h>
 #include <psapi.h>
+#include <intrin.h>
+#include "mw_layout.h"
 #include "Headers_3EngineHealthMonitorSystem/Core/CoreScannerDefines.h"
 #include "Headers_3EngineHealthMonitorSystem/Modules_organs/MemoryMonitor.h"
 #include "MinHook.h"
@@ -60,6 +62,289 @@ static volatile LONG g_vfErrors = 0;  // из них неудачных
 // Снимаются ВНЕ детуров (Init/Shutdown), поэтому здесь можно CRT.
 static PROCESS_MEMORY_COUNTERS g_memStart = { 0 };
 static PROCESS_MEMORY_COUNTERS g_memEnd = { 0 };
+
+// ============================================================================
+// HealthEngine3 G.2 (расширение MemoryMonitor):
+//   1) гистограмма размеров (0-1К/1-4К/4-64К/64К-1М/>1М);
+//   2) счётчики по потокам (256 слотов, прямой мап по (tid & 255));
+//   3) «горячие сайты» частых аллокаций (64 слота по ((retAddr>>4) & 63));
+//   4) стеки (CaptureStackBackTrace) для крупных аллокаций >= 64 КБ (кольцо 64);
+//   5) детект «alloc без free»: мап адрес->сайт (8192 слота по ((addr>>3) & 8191));
+//   6) отметки «до/после Load»: хук точки входа в загрузку движка + фоновый сэмплер.
+// ВСЁ в детурах - только Interlocked + kernel32 (без CRT!), как в Фазе 1.4.
+// ============================================================================
+
+// (1) Гистограмма размеров
+static volatile LONG g_histCount[5] = { 0, 0, 0, 0, 0 };
+static volatile LONG g_histBytes[5] = { 0, 0, 0, 0, 0 };
+
+static size_t HistBin(SIZE_T sz)
+{
+    if (sz <= 1024)     return 0;
+    if (sz <= 4096)     return 1;
+    if (sz <= 65536)    return 2;
+    if (sz <= 1048576)  return 3;
+    return 4;
+}
+
+// (2) Счётчики по потокам
+static DWORD g_thrTid[256];
+static volatile LONG g_thrAllocs[256];
+static volatile LONG g_thrFrees[256];
+static volatile LONG g_thrBytes[256];
+
+// (3) Горячие сайты (частые аллокации) - по адресу возврата
+static DWORD g_siteAddr[64];
+static volatile LONG g_siteCount[64];
+static volatile LONG g_siteBytes[64];
+
+// (4) Крупные аллокации (>= 64 КБ) со стеками - кольцо на 64 записи
+typedef struct _LargeAllocRec {
+    DWORD tid;
+    SIZE_T size;
+    DWORD retAddr;
+    DWORD nFrames;
+    DWORD_PTR frames[12];
+} LargeAllocRec;
+static LargeAllocRec g_largeAllocs[64];
+static volatile LONG g_largeAllocIdx = -1;
+
+// (4b) HealthEngine3 G.4: сэмпл стеков аллокаций (каждый 256-й вызов) —
+// полный стек частых (в т.ч. мелких) аллокаций, агрегация по хэшу стека.
+// Итоги — в ShutdownMemoryMonitor (ТОП по байтам с полным стеком).
+typedef struct _SampledSite {
+    volatile LONG hash;     // хэш стека (0 = слот пуст)
+    volatile LONG count;    // сколько раз встретился этот стек
+    volatile LONG bytes;    // суммарно байт
+    DWORD retAddr;          // сайт вызова (адрес возврата из детура)
+    DWORD tid;              // поток-представитель
+    DWORD nFrames;          // число кадров стека
+    DWORD_PTR frames[12];   // сам стек
+} SampledSite;
+static SampledSite g_sampledSites[128];
+static volatile LONG g_allocSeq = 0;   // счётчик всех аллокаций (для сэмпла 1/256)
+
+// FNV-1a по кадрам стека (без CRT — вызывается из детуров).
+static DWORD HashStack(const DWORD_PTR* frames, DWORD n)
+{
+    DWORD h = 2166136261u;
+    for (DWORD i = 0; i < n; ++i)
+    {
+        DWORD v = (DWORD)frames[i];
+        h ^= v;
+        h *= 16777619u;
+    }
+    if (h == 0) h = 0x9E3779B9u; // избегаем значения 0 («пустой» слот)
+    return h;
+}
+
+// (5) Детект «alloc без free»: 8192 слота, прямой мап по ((DWORD)addr >> 3) & 8191
+typedef struct _AllocSlot {
+    PVOID addr;
+    DWORD size;
+    DWORD retAddr;
+    DWORD tid;
+} AllocSlot;
+static AllocSlot g_allocMap[8192];
+
+// (6) Load-часть ПЕРЕНЕСЕНА в SaveLoadMonitor (G.3, 21.11.2026):
+// хук точки входа Load, отметки «до/после Load», «НЕ ВЕРНУЛОСЬ после Load»
+// теперь живут в Modules_organs\SaveLoadMonitor.cpp. Здесь остался только
+// общий сэмплер WorkingSet.
+static HANDLE g_samplerThread = NULL;
+static volatile bool g_samplerRun = false;
+static volatile LONG g_samplerCount = 0;
+static DWORD g_samplerStartTick = 0;
+static DWORD g_lastSampleWsKb = 0;
+
+// Учёт одной успешной аллокации (ВСЁ без CRT - вызывается из детуров!).
+// addr == NULL - только статистика (для VirtualAlloc адрес узнаём после вызова).
+static void RecordAlloc(PVOID addr, SIZE_T size, DWORD retAddr)
+{
+    size_t bin = HistBin(size);
+    InterlockedIncrement(&g_histCount[bin]);
+    InterlockedExchangeAdd(&g_histBytes[bin], (LONG)size);
+    DWORD tid = GetCurrentThreadId();
+    DWORD tSlot = tid & 255;
+    g_thrTid[tSlot] = tid;
+    InterlockedIncrement(&g_thrAllocs[tSlot]);
+    InterlockedExchangeAdd(&g_thrBytes[tSlot], (LONG)size);
+    DWORD sSlot = (retAddr >> 4) & 63;
+    g_siteAddr[sSlot] = retAddr;
+    InterlockedIncrement(&g_siteCount[sSlot]);
+    InterlockedExchangeAdd(&g_siteBytes[sSlot], (LONG)size);
+    if (size >= 65536)
+    {
+        LONG idx = InterlockedIncrement(&g_largeAllocIdx) & 63;
+        LargeAllocRec* rec = &g_largeAllocs[idx];
+        rec->tid = tid;
+        rec->retAddr = retAddr;
+        rec->size = size;
+        rec->nFrames = (DWORD)CaptureStackBackTrace(0, 12, (PVOID*)rec->frames, NULL);
+    }
+
+    // HealthEngine3 G.4: сэмпл стеков аллокаций (каждый 256-й вызов) —
+    // полный стек частых (в т.ч. мелких) аллокаций, агрегация по хэшу стека.
+    {
+        LONG seq = InterlockedIncrement(&g_allocSeq);
+        if ((seq & 255) == 0)
+        {
+            DWORD_PTR frames[12];
+            DWORD nf = (DWORD)CaptureStackBackTrace(0, 12, (PVOID*)frames, NULL);
+            DWORD h = HashStack(frames, nf);
+            DWORD slot = h & 127;
+            SampledSite* s = &g_sampledSites[slot];
+            if (s->hash == (LONG)h)
+            {
+                InterlockedIncrement(&s->count);
+                InterlockedExchangeAdd(&s->bytes, (LONG)size);
+            }
+            else if (InterlockedCompareExchange(&s->hash, (LONG)h, 0) == 0)
+            {
+                s->retAddr = retAddr;
+                s->tid = tid;
+                s->nFrames = nf;
+                for (DWORD i = 0; i < nf; ++i) s->frames[i] = frames[i];
+                s->count = 1;
+                s->bytes = (LONG)size;
+            }
+        }
+    }
+    if (addr != NULL)
+    {
+        DWORD mSlot = ((DWORD)(DWORD_PTR)addr >> 3) & 8191;
+        AllocSlot* slot = &g_allocMap[mSlot];
+        slot->size = (DWORD)size;
+        slot->retAddr = retAddr;
+        slot->tid = tid;
+        InterlockedExchangePointer(&slot->addr, addr);
+    }
+}
+
+// Учёт одного успешного освобождения (без CRT).
+static void RecordFree(PVOID addr)
+{
+    DWORD tid = GetCurrentThreadId();
+    DWORD tSlot = tid & 255;
+    g_thrTid[tSlot] = tid;
+    InterlockedIncrement(&g_thrFrees[tSlot]);
+    if (addr != NULL)
+    {
+        DWORD mSlot = ((DWORD)(DWORD_PTR)addr >> 3) & 8191;
+        AllocSlot* slot = &g_allocMap[mSlot];
+        if (slot->addr == addr)
+        {
+            slot->size = 0;
+            InterlockedExchangePointer(&slot->addr, NULL);
+        }
+    }
+}
+
+// Точка входа в Load движка ПЕРЕНЕСЕНА в SaveLoadMonitor (G.3, 21.11.2026):
+// сигнатуры, EngineLoadRva/Sig, pOriginal_EngineLoad и Detour_EngineLoad
+// (снимок памяти «до» + метка) теперь в Modules_organs\SaveLoadMonitor.cpp.
+// (RVA: M 0xBE270, MT 0xBFEC0, MB 0xC4800 — thiscall, SEH-пролог.)
+
+// Фоновый сэмплер: раз в 10 с - WorkingSet/PrivateBytes («график» роста) +
+// проверка отметок Load («после Load» - сколько памяти не вернулось).
+static DWORD WINAPI MemorySamplerThread(LPVOID)
+{
+    for (;;)
+    {
+        for (int i = 0; i < 10 && g_samplerRun; ++i) Sleep(1000);
+        if (!g_samplerRun) break;
+
+        PROCESS_MEMORY_COUNTERS_EX mc = { 0 };
+        mc.cb = sizeof(mc);
+        if (!K32GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&mc, sizeof(mc)))
+            continue;
+
+        DWORD wsKb = (DWORD)(mc.WorkingSetSize / 1024);
+        DWORD privKb = (DWORD)(mc.PrivateUsage / 1024);
+        long long delta = (long long)wsKb - (long long)g_lastSampleWsKb;
+
+        LONG n = InterlockedIncrement(&g_samplerCount);
+        SafeMemoryLog("СЭМПЛЕР[#%d, +%u с]: WorkingSet=%u КБ, Private=%u КБ, дельта с прошлого сэмпла=%+lld КБ",
+            (int)n, (GetTickCount() - g_samplerStartTick) / 1000, wsKb, privKb, delta);
+        g_lastSampleWsKb = wsKb;
+    }
+    return 0;
+}
+
+// Установка хука на функцию движка с верификацией байтов (паттерн TextureMonitor).
+static bool MemInstallEngineHook(const char* hookName, DWORD rva, const unsigned char* sig, size_t sigLen, LPVOID detour, LPVOID* pOriginal)
+{
+    if (rva == 0)
+    {
+        SafeMemoryLog("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук «%s» не установлен.", (int)mw_version, hookName);
+        return false;
+    }
+    HMODULE base = GetModuleHandleA(NULL);
+    unsigned char* fn = (unsigned char*)base + rva;
+    for (size_t i = 0; i < sigLen; ++i)
+    {
+        if (fn[i] != sig[i])
+        {
+            SafeMemoryLog("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ: RVA 0x%X не совпал с сигнатурой! Хук «%s» НЕ установлен.", rva, hookName);
+            return false;
+        }
+    }
+    MH_STATUS status = MH_CreateHook((LPVOID)fn, detour, pOriginal);
+    if (status != MH_OK)
+    {
+        SafeMemoryLog("  -> ОШИБКА: MH_CreateHook («%s») = %d", hookName, (int)status);
+        return false;
+    }
+    status = MH_EnableHook((LPVOID)fn);
+    if (status != MH_OK)
+    {
+        SafeMemoryLog("  -> ОШИБКА: MH_EnableHook («%s») = %d", hookName, (int)status);
+        return false;
+    }
+    SafeMemoryLog("  -> Хук «%s» установлен (RVA 0x%X).", hookName, rva);
+    return true;
+}
+
+// Разрешение адреса в «модуль+смещение» (только в Shutdown, CRT допустим).
+static void ResolveAddress(DWORD addr, char* out, size_t outSize)
+{
+    out[0] = 0;
+    HMODULE mods[256];
+    DWORD cbNeeded = 0;
+    DWORD n = 0;
+    if (EnumProcessModules(GetCurrentProcess(), mods, sizeof(mods), &cbNeeded))
+        n = cbNeeded / sizeof(HMODULE);
+    for (DWORD i = 0; i < n; ++i)
+    {
+        MODULEINFO mi;
+        if (!GetModuleInformation(GetCurrentProcess(), mods[i], &mi, sizeof(mi))) continue;
+        DWORD base = (DWORD)(DWORD_PTR)mi.lpBaseOfDll;
+        if (addr >= base && addr < base + mi.SizeOfImage)
+        {
+            char name[MAX_PATH];
+            GetModuleFileNameA(mods[i], name, MAX_PATH);
+            const char* baseName = name;
+            for (const char* p = name; *p; ++p) if (*p == '\\' || *p == '/') baseName = p + 1;
+            _snprintf_s(out, outSize, _TRUNCATE, "%s+0x%X", baseName, addr - base);
+            return;
+        }
+    }
+    _snprintf_s(out, outSize, _TRUNCATE, "0x%X", addr);
+}
+
+typedef struct { DWORD key; long long value; } TopEntry;
+
+// Вставка в ТОП (по убыванию value); key = индекс слота (уникальный).
+static void InsertTop(TopEntry* top, int cap, DWORD key, long long value)
+{
+    int i = 0;
+    for (; i < cap; ++i) if (value > top[i].value) break;
+    if (i >= cap) return;
+    for (int j = cap - 1; j > i; --j) top[j] = top[j - 1];
+    top[i].key = key;
+    top[i].value = value;
+}
+
 /////////////////////////////////////////////////////////////////////////////
 // Detour_VirtualAlloc
 // --------------------------------------------------------------------------
@@ -69,13 +354,17 @@ static LPVOID WINAPI Detour_VirtualAlloc(LPVOID lpAddress, SIZE_T dwSize, DWORD 
 {
     // Фаза 1.4: только лёгкий счётчик. Никакого CRT/логирования внутри детура
     // (хук вызывается и из ранней инициализации потоков, где CRT опасен).
+    DWORD ret = (DWORD)_ReturnAddress();
     if (g_memoryMonitorInitialized) {
         InterlockedIncrement(&g_vaCalls);
-        InterlockedExchangeAdd(&g_vaBytes, (LONG)dwSize); // Фаза 2.2
+        InterlockedExchangeAdd(&g_vaBytes, (LONG)dwSize);
     }
     LPVOID result = pOriginal_VirtualAlloc(lpAddress, dwSize, flAllocationType, flProtect);
     if (result == NULL && g_memoryMonitorInitialized) {
         InterlockedIncrement(&g_vaErrors);
+    }
+    else if (result != NULL && g_memoryMonitorInitialized) {
+        RecordAlloc(result, dwSize, ret); // HealthEngine3 G.2
     }
     return result;
 }
@@ -88,6 +377,7 @@ static LPVOID WINAPI Detour_HeapAlloc(HANDLE hHeap, DWORD dwFlags, SIZE_T dwByte
 {
     // Фаза 1.4: только лёгкий счётчик. Никакого CRT/логирования внутри детура
     // (хук вызывается и из LdrpGetNewTlsVector ДО создания TLS-вектора потока).
+    DWORD ret = (DWORD)_ReturnAddress();
     if (g_memoryMonitorInitialized) {
         InterlockedIncrement(&g_haCalls);
         InterlockedExchangeAdd(&g_haBytes, (LONG)dwBytes); // Фаза 2.2
@@ -95,6 +385,9 @@ static LPVOID WINAPI Detour_HeapAlloc(HANDLE hHeap, DWORD dwFlags, SIZE_T dwByte
     LPVOID result = pOriginal_HeapAlloc(hHeap, dwFlags, dwBytes);
     if (result == NULL && g_memoryMonitorInitialized) {
         InterlockedIncrement(&g_haErrors);
+    }
+    else if (result != NULL && g_memoryMonitorInitialized) {
+        RecordAlloc(result, dwBytes, ret); // HealthEngine3 G.2
     }
     return result;
 }
@@ -107,12 +400,11 @@ static LPVOID WINAPI Detour_HeapAlloc(HANDLE hHeap, DWORD dwFlags, SIZE_T dwByte
 /////////////////////////////////////////////////////////////////////////////
 static BOOL WINAPI Detour_HeapFree(HANDLE hHeap, DWORD dwFlags, LPVOID lpMem)
 {
+    BOOL result = pOriginal_HeapFree(hHeap, dwFlags, lpMem);
     if (g_memoryMonitorInitialized) {
         InterlockedIncrement(&g_hfCalls);
-    }
-    BOOL result = pOriginal_HeapFree(hHeap, dwFlags, lpMem);
-    if (!result && g_memoryMonitorInitialized) {
-        InterlockedIncrement(&g_hfErrors);
+        if (result) RecordFree(lpMem); // HealthEngine3 G.2
+        else InterlockedIncrement(&g_hfErrors);
     }
     return result;
 }
@@ -124,12 +416,11 @@ static BOOL WINAPI Detour_HeapFree(HANDLE hHeap, DWORD dwFlags, LPVOID lpMem)
 static BOOL WINAPI Detour_VirtualFree(LPVOID lpAddress, SIZE_T dwSize, DWORD dwFreeType)
 {
     // Фаза 1.4: только лёгкий счётчик. Никакого CRT/логирования внутри детура.
+    BOOL result = pOriginal_VirtualFree(lpAddress, dwSize, dwFreeType);
     if (g_memoryMonitorInitialized) {
         InterlockedIncrement(&g_vfCalls);
-    }
-    BOOL result = pOriginal_VirtualFree(lpAddress, dwSize, dwFreeType);
-    if (!result && g_memoryMonitorInitialized) {
-        InterlockedIncrement(&g_vfErrors);
+        if (result) RecordFree(lpAddress); // HealthEngine3 G.2
+        else InterlockedIncrement(&g_vfErrors);
     }
     return result;
 }
@@ -174,6 +465,18 @@ void InitMemoryMonitor()
     InterlockedExchange(&g_vfCalls, 0);
     InterlockedExchange(&g_vfErrors, 0);
     
+    // HealthEngine3 G.2: сброс новых структур.
+    for (int i = 0; i < 5; ++i) { g_histCount[i] = 0; g_histBytes[i] = 0; }
+    memset(g_thrTid, 0, sizeof(g_thrTid));
+    for (int i = 0; i < 256; ++i) { g_thrAllocs[i] = 0; g_thrFrees[i] = 0; g_thrBytes[i] = 0; }
+    for (int i = 0; i < 64; ++i) { g_siteAddr[i] = 0; g_siteCount[i] = 0; g_siteBytes[i] = 0; }
+    memset(g_largeAllocs, 0, sizeof(g_largeAllocs));
+    g_largeAllocIdx = -1;
+    memset(g_allocMap, 0, sizeof(g_allocMap));
+    memset(g_sampledSites, 0, sizeof(g_sampledSites));
+    g_allocSeq = 0;
+    g_samplerCount = 0;
+    
     // Создаём и включаем хуки
     MH_STATUS status;
     
@@ -205,16 +508,25 @@ void InitMemoryMonitor()
     status = MH_EnableHook(&VirtualFree);
     SafeMemoryLog("9. Включение хука VirtualFree: статус = %d", status);
     
+    // 5. Точка входа в Load движка ПЕРЕНЕСЕНА в SaveLoadMonitor (G.3, 21.11.2026):
+    // отметки «до/после Load» и «НЕ ВЕРНУЛОСЬ после Load» теперь там.
+    
+    // 6. Запуск фонового сэмплера (раз в 10 с)
+    g_samplerRun = true;
+    g_samplerStartTick = GetTickCount();
+    g_lastSampleWsKb = (DWORD)(g_memStart.WorkingSetSize / 1024);
+    g_samplerThread = CreateThread(NULL, 0, MemorySamplerThread, NULL, 0, NULL);
+    if (g_samplerThread)
+        SafeMemoryLog("12. Фоновый сэмплер памяти запущен (интервал 10 с).");
+    else
+        SafeMemoryLog("12. ОШИБКА: не удалось создать поток сэмплера!");
+    
     // ФИНАЛЬНЫЙ ФЛАГ И УВЕДОМЛЕНИЕ
     g_memoryMonitorInitialized = true;
     
     SafeMemoryLog("================================================");
     SafeMemoryLog(" МОНИТОР ПАМЯТИ УСПЕШНО АКТИВИРОВАН!");
-    SafeMemoryLog(" Все четыре функции перехвачены:");
-    SafeMemoryLog("   - VirtualAlloc");
-    SafeMemoryLog("   - HeapAlloc");
-    SafeMemoryLog("   - HeapFree");
-    SafeMemoryLog("   - VirtualFree");
+    SafeMemoryLog(" Перехвачено: VirtualAlloc, HeapAlloc, HeapFree, VirtualFree");
     SafeMemoryLog(" Готов к мониторингу ВСЕХ операций с памятью");
     SafeMemoryLog("================================================");
 }
@@ -230,6 +542,16 @@ void ShutdownMemoryMonitor()
     SafeMemoryLog("================================================");
     
     g_memoryMonitorInitialized = false;
+    
+    // 0. Останавливаем сэмплер ДО снятия хуков (ждём до ~5 с; поток проверяет
+    // флаг каждую секунду, поэтому завершится быстро).
+    g_samplerRun = false;
+    if (g_samplerThread)
+    {
+        WaitForSingleObject(g_samplerThread, 5000);
+        CloseHandle(g_samplerThread);
+        g_samplerThread = NULL;
+    }
     
     // Отключаем и удаляем все хуки с детальным логированием
     MH_STATUS status;
@@ -258,6 +580,8 @@ void ShutdownMemoryMonitor()
     status = MH_RemoveHook(&VirtualFree);
     SafeMemoryLog("8. Удаление VirtualFree: статус = %d", status);
     
+    // (Точка Load движка теперь снимается в SaveLoadMonitor.)
+    
     // Фаза 2.2: снимок памяти в конце сессии > рост кучи.
     g_memEnd.cb = sizeof(g_memEnd);
     if (K32GetProcessMemoryInfo(GetCurrentProcess(), &g_memEnd, sizeof(g_memEnd)))
@@ -275,6 +599,132 @@ void ShutdownMemoryMonitor()
     SafeMemoryLog("  VirtualFree:  вызовов = %d, ошибок = %d", (int)g_vfCalls, (int)g_vfErrors);
     SafeMemoryLog("  Баланс блоков кучи (грубый индикатор): %d alloc - %d free = %+d; сильный плюс - возможна утечка, минус - норма (free блоков, созданных до хуков)",
         (int)g_haCalls, (int)g_hfCalls, (int)g_haCalls - (int)g_hfCalls);
+    
+    // HealthEngine3 G.2: гистограмма размеров.
+    SafeMemoryLog("ИТОГИ СЕССИИ (гистограмма размеров HeapAlloc+VirtualAlloc):");
+    SafeMemoryLog("  0-1К:   вызовов = %d, байт = %d", (int)g_histCount[0], (int)g_histBytes[0]);
+    SafeMemoryLog("  1-4К:   вызовов = %d, байт = %d", (int)g_histCount[1], (int)g_histBytes[1]);
+    SafeMemoryLog("  4-64К:  вызовов = %d, байт = %d", (int)g_histCount[2], (int)g_histBytes[2]);
+    SafeMemoryLog("  64К-1М: вызовов = %d, байт = %d", (int)g_histCount[3], (int)g_histBytes[3]);
+    SafeMemoryLog("  >1М:    вызовов = %d, байт = %d", (int)g_histCount[4], (int)g_histBytes[4]);
+    
+    // HealthEngine3 G.2: ТОП потоков по аллокациям.
+    {
+        TopEntry ttop[8];
+        memset(ttop, 0, sizeof(ttop));
+        for (int i = 0; i < 256; ++i)
+            if (g_thrTid[i] != 0 && g_thrAllocs[i] > 0)
+                InsertTop(ttop, 8, (DWORD)i, g_thrAllocs[i]);
+        SafeMemoryLog("ИТОГИ СЕССИИ (ТОП потоков по числу аллокаций):");
+        for (int k = 0; k < 8; ++k)
+        {
+            if (ttop[k].value <= 0) break;
+            DWORD slot = ttop[k].key;
+            SafeMemoryLog("  поток %u: alloc=%d, free=%d, байт=%d",
+                g_thrTid[slot], (int)g_thrAllocs[slot], (int)g_thrFrees[slot], (int)g_thrBytes[slot]);
+        }
+    }
+    
+    // HealthEngine3 G.2: ТОП «горячих сайтов» (частых аллокаций).
+    {
+        TopEntry stop[12];
+        memset(stop, 0, sizeof(stop));
+        for (int i = 0; i < 64; ++i)
+            if (g_siteCount[i] > 0)
+                InsertTop(stop, 12, (DWORD)i, g_siteCount[i]);
+        SafeMemoryLog("ИТОГИ СЕССИИ (ТОП «горячих сайтов» - откуда чаще всего аллоцируют):");
+        for (int k = 0; k < 12; ++k)
+        {
+            if (stop[k].value <= 0) break;
+            DWORD slot = stop[k].key;
+            char site[128];
+            ResolveAddress(g_siteAddr[slot], site, sizeof(site));
+            SafeMemoryLog("  %s: вызовов = %d, байт = %d", site, (int)g_siteCount[slot], (int)g_siteBytes[slot]);
+        }
+    }
+    
+    // HealthEngine3 G.2: крупные аллокации (>= 64 КБ) со стеками.
+    {
+        int printed = 0;
+        SafeMemoryLog("ИТОГИ СЕССИИ (крупные аллокации >= 64 КБ, кольцо последних 64, показ до 16):");
+        for (int i = 0; i < 64 && printed < 16; ++i)
+        {
+            LargeAllocRec* rec = &g_largeAllocs[i];
+            if (rec->size < 65536) continue;
+            ++printed;
+            char site[128];
+            ResolveAddress(rec->retAddr, site, sizeof(site));
+            SafeMemoryLog("  [%d] %u байт, поток %u, сайт %s", i, (unsigned)rec->size, rec->tid, site);
+            DWORD nf = rec->nFrames;
+            if (nf > 12) nf = 12;
+            for (DWORD f = 0; f < nf; ++f)
+            {
+                char fr[128];
+                ResolveAddress((DWORD)rec->frames[f], fr, sizeof(fr));
+                SafeMemoryLog("        %s", fr);
+            }
+        }
+    }
+
+    // HealthEngine3 G.4: сэмпл стеков аллокаций (каждый 256-й) — ТОП по байтам.
+    {
+        TopEntry st[12];
+        memset(st, 0, sizeof(st));
+        for (int i = 0; i < 128; ++i)
+            if (g_sampledSites[i].hash != 0)
+                InsertTop(st, 12, (DWORD)i, g_sampledSites[i].bytes);
+        SafeMemoryLog("ИТОГИ СЕССИИ (сэмпл стеков аллокаций, каждый 256-й, ТОП по байтам):");
+        int shown = 0;
+        for (int k = 0; k < 12; ++k)
+        {
+            if (st[k].value <= 0) break;
+            SampledSite* s = &g_sampledSites[st[k].key];
+            char site[128];
+            ResolveAddress(s->retAddr, site, sizeof(site));
+            SafeMemoryLog("  [%d] ~%lld байт, вызовов ~%d, поток %u, сайт %s",
+                ++shown, st[k].value, (int)s->count, s->tid, site);
+            DWORD nf = s->nFrames;
+            if (nf > 12) nf = 12;
+            for (DWORD f = 0; f < nf; ++f)
+            {
+                char fr[128];
+                ResolveAddress((DWORD)s->frames[f], fr, sizeof(fr));
+                SafeMemoryLog("        %s", fr);
+            }
+        }
+    }
+    
+    // HealthEngine3 G.2: детект «alloc без free» (остаток мапа на момент выхода).
+    {
+        TopEntry ltop[32];
+        memset(ltop, 0, sizeof(ltop));
+        long long leakedCount = 0;
+        long long leakedBytes = 0;
+        for (int i = 0; i < 8192; ++i)
+        {
+            AllocSlot* slot = &g_allocMap[i];
+            if (slot->addr != NULL)
+            {
+                ++leakedCount;
+                leakedBytes += slot->size;
+                InsertTop(ltop, 32, (DWORD)i, slot->size);
+            }
+        }
+        SafeMemoryLog("ИТОГИ СЕССИИ (детект «alloc без free» - мап адрес->сайт, 8192 слота):");
+        SafeMemoryLog("  Не освобождено к моменту выключения: %lld блоков, %lld байт (часть - штатно живые объекты на момент выхода)", leakedCount, leakedBytes);
+        SafeMemoryLog("  Крупнейшие из неосвобождённых (до 32):");
+        int shown = 0;
+        for (int k = 0; k < 32; ++k)
+        {
+            if (ltop[k].value <= 0) break;
+            AllocSlot* slot = &g_allocMap[ltop[k].key];
+            char site[128];
+            ResolveAddress(slot->retAddr, site, sizeof(site));
+            SafeMemoryLog("    [%d] 0x%p: %u байт, сайт %s, поток %u", ++shown, slot->addr, slot->size, site, slot->tid);
+        }
+    }
+    
+    SafeMemoryLog("  Сэмплов памяти за сессию: %d (отметки Load перенесены в SaveLoadMonitor)", (int)g_samplerCount);
     SafeMemoryLog("================================================");
     SafeMemoryLog("МОНИТОР ПАМЯТИ КОРРЕКТНО ОТКЛЮЧЕН");
     SafeMemoryLog("================================================");

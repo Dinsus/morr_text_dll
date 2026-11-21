@@ -1,6 +1,7 @@
 // src/3EngineHealthMonitorSystem/Modules_organs/FileSystemMonitor.cpp
 #include "stdafx.h"
 #include <windows.h>
+#include <intrin.h>
 #include "Headers_3EngineHealthMonitorSystem/Core/CoreScannerDefines.h"
 #include "Headers_3EngineHealthMonitorSystem/Modules_organs/FileSystemMonitor.h"
 #include "MinHook.h"
@@ -18,6 +19,9 @@ static volatile bool g_inFileDetour = false; // Фаза 1.2: НЕ __declspec(thread)!
 // в LFH-аллокаторе). Первые N вызовов логируются, дальше - только счётчики.
 static const LONG kFsLogLimit = 200;   // лимит детальных логов успешных вызовов
 static const LONG kFsErrLogLimit = 50; // лимит детальных логов ошибок
+// G.2: лимит для статистики (топы файлов/расширений/возвратов считаем по первым
+// kFsStatLimit вызовам - дальше хватит общего счётчика, чтобы не грузить горячий путь).
+static const LONG kFsStatLimit = 20000;
 static volatile LONG g_fsCalls = 0;    // всего вызовов CreateFileA/W
 static volatile LONG g_fsErrors = 0;   // из них неудачных
 static volatile LONG g_fsNotFound = 0; // из них "файл не найден" (ERROR_FILE_NOT_FOUND/PATH_NOT_FOUND)
@@ -31,6 +35,18 @@ static char g_progFilesX86[248] = { 0 };// Program Files (x86)
 static char g_tempPath[248] = { 0 };    // %TEMP%
 static char g_ownTextDir[248] = { 0 };  // <каталог exe>\text_DLL - наши собственные логи/дампы
 static size_t g_winDirLen = 0, g_progFilesLen = 0, g_progFilesX86Len = 0, g_tempPathLen = 0, g_ownTextDirLen = 0;
+// G.2: каталог игры - для превращения относительных имён ("Data Files\...")
+// в полные пути в логе. Имя уникальное (g_fsGameDir), чтобы LTCG не слил
+// эту переменную с чужими статиками одинаковой формы.
+static char g_fsGameDir[MAX_PATH] = { 0 };
+static size_t g_fsGameDirLen = 0;
+// G.2: таблицы статистики.
+typedef struct { char name[128]; volatile LONG count; } FsFileStat;   // топ горячих файлов
+typedef struct { char ext[16];  volatile LONG count; } FsExtStat;     // счётчики по расширениям
+typedef struct { DWORD addr;    volatile LONG count; } FsRetStat;     // адреса возврата (кто вызвал)
+static FsFileStat g_fsHotFiles[256];
+static FsExtStat  g_fsExts[64];
+static FsRetStat  g_fsRetSites[64];
 /////////////////////////////////////////////////////////////////////////////
 // FsIsSystemPath
 // --------------------------------------------------------------------------
@@ -48,23 +64,194 @@ static bool FsIsSystemPath(const char* path)
     return false;
 }
 /////////////////////////////////////////////////////////////////////////////
+// G.2: FsDecodeAccess / FsDispositionName
+// --------------------------------------------------------------------------
+// Превращаем dwDesiredAccess и dwCreationDisposition в читаемые строки.
+/////////////////////////////////////////////////////////////////////////////
+static void FsDecodeAccess(DWORD access, char* out, size_t outSize)
+{
+    bool r = (access & GENERIC_READ) != 0;
+    bool w = (access & GENERIC_WRITE) != 0;
+    if (r && w)      strcpy_s(out, outSize, "R/W");
+    else if (r)      strcpy_s(out, outSize, "R");
+    else if (w)      strcpy_s(out, outSize, "W");
+    else             sprintf_s(out, outSize, "0x%X", (unsigned)access);
+}
+static const char* FsDispositionName(DWORD disp)
+{
+    switch (disp)
+    {
+    case CREATE_NEW:        return "CREATE_NEW";
+    case CREATE_ALWAYS:     return "CREATE_ALWAYS";
+    case OPEN_EXISTING:     return "OPEN_EXISTING";
+    case OPEN_ALWAYS:       return "OPEN_ALWAYS";
+    case TRUNCATE_EXISTING: return "TRUNCATE_EXISTING";
+    default:                return "?";
+    }
+}
+/////////////////////////////////////////////////////////////////////////////
+// G.2: BuildFsPath
+// --------------------------------------------------------------------------
+// Полный путь для лога: абсолютные имена копируем как есть, префикс ".\"
+// срезаем, относительные достраиваем каталогом игры.
+/////////////////////////////////////////////////////////////////////////////
+static void BuildFsPath(char* out, size_t outSize, const char* name)
+{
+    out[0] = 0;
+    if (name == NULL || outSize == 0) return;
+    if (name[1] == ':')
+    {
+        lstrcpynA(out, name, (int)outSize);
+        return;
+    }
+    const char* src = name;
+    if (name[0] == '.' && (name[1] == '\\' || name[1] == '/')) src = name + 2;
+    size_t used = 0;
+    if (g_fsGameDirLen > 0)
+    {
+        lstrcpynA(out, g_fsGameDir, (int)outSize);
+        used = lstrlenA(out);
+    }
+    if (used > 0 && used < outSize - 1)
+    {
+        char last = out[used - 1];
+        if (last != '\\' && last != '/') { out[used++] = '\\'; out[used] = 0; }
+    }
+    if (used < outSize - 1) lstrcpynA(out + used, src, (int)(outSize - used));
+}
+/////////////////////////////////////////////////////////////////////////////
+// G.2: хеш и счётчики статистики (топ файлов / расширения / адреса возврата)
+/////////////////////////////////////////////////////////////////////////////
+static unsigned FsHashName(const char* s)
+{
+    unsigned h = 2166136261u;
+    while (*s) { h = (h ^ (unsigned char)*s) * 16777619u; s++; }
+    return h;
+}
+static void CountFsFile(const char* path)
+{
+    unsigned idx = FsHashName(path) & 255;
+    for (int i = 0; i < 8; i++)
+    {
+        FsFileStat* slot = &g_fsHotFiles[(idx + i) & 255];
+        if (slot->name[0] == 0)
+        {
+            lstrcpynA(slot->name, path, 128);
+            InterlockedIncrement(&slot->count);
+            return;
+        }
+        if (lstrcmpA(slot->name, path) == 0)
+        {
+            InterlockedIncrement(&slot->count);
+            return;
+        }
+    }
+}
+static void CountFsExt(const char* path)
+{
+    const char* base = path;
+    const char* p = path;
+    while (*p) { if (*p == '\\' || *p == '/') base = p + 1; p++; }
+    const char* dot = NULL;
+    const char* q = base;
+    int n = 0;
+    while (*q) { if (*q == '.') dot = q; q++; n++; }
+    int extLen = 0;
+    if (dot != NULL) extLen = n - (int)(dot - base) - 1;
+    if (extLen <= 0 || extLen > 8) return; // "." и слишком длинные хвосты не считаем
+    char ext[16];
+    lstrcpynA(ext, dot, 16);
+    unsigned idx = FsHashName(ext) & 63;
+    for (int i = 0; i < 8; i++)
+    {
+        FsExtStat* slot = &g_fsExts[(idx + i) & 63];
+        if (slot->ext[0] == 0)
+        {
+            lstrcpynA(slot->ext, ext, 16);
+            InterlockedIncrement(&slot->count);
+            return;
+        }
+        if (lstrcmpiA(slot->ext, ext) == 0)
+        {
+            InterlockedIncrement(&slot->count);
+            return;
+        }
+    }
+}
+static void CountFsRet(DWORD addr)
+{
+    unsigned idx = (addr >> 4) & 63;
+    for (int i = 0; i < 8; i++)
+    {
+        FsRetStat* slot = &g_fsRetSites[(idx + i) & 63];
+        if (slot->addr == 0)
+        {
+            slot->addr = addr;
+            InterlockedIncrement(&slot->count);
+            return;
+        }
+        if (slot->addr == addr)
+        {
+            InterlockedIncrement(&slot->count);
+            return;
+        }
+    }
+}
+/////////////////////////////////////////////////////////////////////////////
+// G.2: FsResolveAddress
+// --------------------------------------------------------------------------
+// Адрес возврата -> "модуль+0xСмещение" (kernel32, без psapi).
+/////////////////////////////////////////////////////////////////////////////
+static void FsResolveAddress(void* addr, char* out, size_t outSize)
+{
+    HMODULE hMod = NULL;
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+        (LPCSTR)addr, &hMod) && hMod != NULL)
+    {
+        char modPath[MAX_PATH];
+        if (GetModuleFileNameA(hMod, modPath, MAX_PATH) > 0)
+        {
+            const char* name = strrchr(modPath, '\\');
+            name = (name != NULL) ? (name + 1) : modPath;
+            DWORD off = (DWORD)((DWORD_PTR)addr - (DWORD_PTR)hMod);
+            sprintf_s(out, outSize, "%s+0x%X", name, off);
+            return;
+        }
+    }
+    sprintf_s(out, outSize, "0x%08X", (unsigned)(DWORD_PTR)addr);
+}
+/////////////////////////////////////////////////////////////////////////////
 // FsPreLog / FsPostLog
 // --------------------------------------------------------------------------
 // Общая логика для CreateFileA и CreateFileW: шаг А (до вызова оригинала)
 // решает, логировать ли детально; шаг В (после) разбирает результат.
+// G.2: добавлены флаги доступа, режим создания, полный путь и адрес возврата.
 /////////////////////////////////////////////////////////////////////////////
-static void FsPreLog(const char* path, LONG* callNo, bool* logThis)
+static void FsPreLog(const char* path, DWORD access, DWORD disposition, void* retAddr, LONG* callNo, bool* logThis)
 {
     *callNo = InterlockedIncrement(&g_fsCalls);
+    bool isSystem = FsIsSystemPath(path);
     // Детально пишем только первые kFsLogLimit вызовов И только не-системные пути.
-    *logThis = (*callNo <= kFsLogLimit) && !FsIsSystemPath(path);
+    *logThis = (*callNo <= kFsLogLimit) && !isSystem;
+    // G.2: статистику (топы) считаем по первым kFsStatLimit не-системным вызовам.
+    if (!isSystem && *callNo <= kFsStatLimit)
+    {
+        CountFsFile(path);
+        CountFsExt(path);
+        CountFsRet((DWORD)(DWORD_PTR)retAddr);
+    }
     if (*logThis)
     {
         InterlockedIncrement(&g_fsLogged);
-        DEEP_SCAN_LOG("Перехвачен вызов CreateFile. Файл: \"%s\"", path);
+        char accessStr[24];
+        FsDecodeAccess(access, accessStr, sizeof(accessStr));
+        char full[560];
+        BuildFsPath(full, sizeof(full), path);
+        DEEP_SCAN_LOG("Перехвачен вызов CreateFile: \"%s\" -> \"%s\" | доступ=%s, создание=%s | ret=0x%08X",
+            path, full, accessStr, FsDispositionName(disposition), (unsigned)(DWORD_PTR)retAddr);
     }
 }
-static void FsPostLog(HANDLE hFile, const char* path, bool logThis)
+static void FsPostLog(HANDLE hFile, const char* path, bool logThis, void* retAddr)
 {
     if (hFile == INVALID_HANDLE_VALUE)
     {
@@ -81,8 +268,8 @@ static void FsPostLog(HANDLE hFile, const char* path, bool logThis)
             if (errorCode == ERROR_FILE_NOT_FOUND || errorCode == ERROR_PATH_NOT_FOUND)
             {
                 InterlockedIncrement(&g_fsNotFound);
-                DEEP_SCAN_LOG("  -> РЕЗУЛЬТАТ: НЕУДАЧА. ФАЙЛ НЕ НАЙДЕН (код %lu). Искали: \"%s\"",
-                    errorCode, path);
+                DEEP_SCAN_LOG("  -> РЕЗУЛЬТАТ: НЕУДАЧА. ФАЙЛ НЕ НАЙДЕН (код %lu). Искали: \"%s\" | ret=0x%08X",
+                    errorCode, path, (unsigned)(DWORD_PTR)retAddr);
             }
             else
             {
@@ -126,17 +313,19 @@ static HANDLE WINAPI Detour_CreateFileA(
             dwCreationDisposition, dwFlagsAndAttributes, hTemplateFile);
     }
     g_inFileDetour = true;
+    // G.2: адрес возврата (кто из движка запросил файл) - снимаем ДО вызова оригинала.
+    void* retAddr = _ReturnAddress();
     // --- Шаг А: Логируем факт запроса, но с лимитом (Фаза 1.4) ---
     LONG callNo = 0;
     bool logThis = false;
-    FsPreLog(lpFileName ? lpFileName : "(null)", &callNo, &logThis);
+    FsPreLog(lpFileName ? lpFileName : "(null)", dwDesiredAccess, dwCreationDisposition, retAddr, &callNo, &logThis);
     // --- Шаг Б: Вызываем ОРИГИНАЛЬНУЮ функцию ---
     HANDLE hFile = pOriginal_CreateFileA(
         lpFileName, dwDesiredAccess, dwShareMode, lpSecurityAttributes,
         dwCreationDisposition, dwFlagsAndAttributes, hTemplateFile
     );
     // --- Шаг В: Анализируем результат ---
-    FsPostLog(hFile, lpFileName ? lpFileName : "(null)", logThis);
+    FsPostLog(hFile, lpFileName ? lpFileName : "(null)", logThis, retAddr);
     // --- Шаг Г: Возвращаем результат обратно в игру ---
     g_inFileDetour = false;
     return hFile;
@@ -163,6 +352,7 @@ static HANDLE WINAPI Detour_CreateFileW(
             dwCreationDisposition, dwFlagsAndAttributes, hTemplateFile);
     }
     g_inFileDetour = true;
+    void* retAddr = _ReturnAddress();
     // Конвертируем UNICODE-путь в ANSI для единого лога (буфер на стеке, без кучи).
     char pathA[520];
     pathA[0] = 0;
@@ -177,12 +367,12 @@ static HANDLE WINAPI Detour_CreateFileW(
     }
     LONG callNo = 0;
     bool logThis = false;
-    FsPreLog(pathA, &callNo, &logThis);
+    FsPreLog(pathA, dwDesiredAccess, dwCreationDisposition, retAddr, &callNo, &logThis);
     HANDLE hFile = pOriginal_CreateFileW(
         lpFileName, dwDesiredAccess, dwShareMode, lpSecurityAttributes,
         dwCreationDisposition, dwFlagsAndAttributes, hTemplateFile
     );
-    FsPostLog(hFile, pathA, logThis);
+    FsPostLog(hFile, pathA, logThis, retAddr);
     g_inFileDetour = false;
     return hFile;
 }
@@ -214,6 +404,25 @@ void InitFileSystemMonitor()
             }
         }
     }
+    // G.2: каталог игры - для полных путей относительных имён.
+    g_fsGameDirLen = 0;
+    {
+        char exePath[MAX_PATH];
+        DWORD n = GetModuleFileNameA(NULL, exePath, MAX_PATH);
+        if (n > 0)
+        {
+            lstrcpynA(g_fsGameDir, exePath, MAX_PATH);
+            int len = lstrlenA(g_fsGameDir);
+            while (len > 0 && g_fsGameDir[len - 1] != '\\') --len;
+            g_fsGameDir[len] = 0;
+            g_fsGameDirLen = (size_t)len;
+            DEEP_SCAN_LOG("Каталог игры для полных путей: \"%s\"", g_fsGameDir);
+        }
+    }
+    // G.2: обнуляем таблицы статистики перед новой сессией.
+    memset(g_fsHotFiles, 0, sizeof(g_fsHotFiles));
+    memset(g_fsExts, 0, sizeof(g_fsExts));
+    memset(g_fsRetSites, 0, sizeof(g_fsRetSites));
     // Сбрасываем счётчики и лимиты перед новой сессией (Фаза 1.4).
     InterlockedExchange(&g_fsCalls, 0);
     InterlockedExchange(&g_fsErrors, 0);
@@ -279,6 +488,54 @@ void ShutdownFileSystemMonitor()
     // Итоговая сводка за сессию (Фаза 1.4/2.1).
     DEEP_SCAN_LOG("ИТОГИ СЕССИИ: вызовов = %d, ошибок = %d, из них \"файл не найден\" = %d (детально: %d вызовов, %d ошибок)",
         (int)g_fsCalls, (int)g_fsErrors, (int)g_fsNotFound, (int)g_fsLogged, (int)g_fsErrLogged);
+    // G.2: топ горячих файлов. Сортируем "выбором максимума", обнуляя напечатанное.
+    DEEP_SCAN_LOG("ТОП горячих файлов (по первым %d вызовам):", (int)kFsStatLimit);
+    for (int rank = 1; rank <= 10; rank++)
+    {
+        FsFileStat* best = NULL;
+        for (int i = 0; i < 256; i++)
+        {
+            FsFileStat* s = &g_fsHotFiles[i];
+            if (s->name[0] == 0 || s->count <= 0) continue;
+            if (best == NULL || s->count > best->count) best = s;
+        }
+        if (best == NULL) break;
+        DEEP_SCAN_LOG("  ТОП[%d] \"%s\" - %d обращений", rank, best->name, (int)best->count);
+        InterlockedExchange(&best->count, 0);
+    }
+    // G.2: счётчики по расширениям.
+    DEEP_SCAN_LOG("Счётчики по расширениям:");
+    for (int rank = 1; rank <= 16; rank++)
+    {
+        FsExtStat* best = NULL;
+        for (int i = 0; i < 64; i++)
+        {
+            FsExtStat* s = &g_fsExts[i];
+            if (s->ext[0] == 0 || s->count <= 0) continue;
+            if (best == NULL || s->count > best->count) best = s;
+        }
+        if (best == NULL) break;
+        DEEP_SCAN_LOG("  ТОП[%d] \"%s\" - %d", rank, best->ext, (int)best->count);
+        InterlockedExchange(&best->count, 0);
+    }
+    // G.2: адреса возврата (кто чаще всего ходит к диску).
+    DEEP_SCAN_LOG("ТОП адресов возврата:");
+    for (int rank = 1; rank <= 12; rank++)
+    {
+        FsRetStat* best = NULL;
+        for (int i = 0; i < 64; i++)
+        {
+            FsRetStat* s = &g_fsRetSites[i];
+            if (s->addr == 0 || s->count <= 0) continue;
+            if (best == NULL || s->count > best->count) best = s;
+        }
+        if (best == NULL) break;
+        char resolved[80];
+        FsResolveAddress((void*)(DWORD_PTR)best->addr, resolved, sizeof(resolved));
+        DEEP_SCAN_LOG("  ТОП[%d] %s - %d вызовов", rank, resolved, (int)best->count);
+        InterlockedExchange(&best->count, 0);
+        best->addr = 0;
+    }
     DEEP_SCAN_LOG("Файловый Монитор отключен.");
 }
 /////////////////////////////////////////////////////////////////////////////

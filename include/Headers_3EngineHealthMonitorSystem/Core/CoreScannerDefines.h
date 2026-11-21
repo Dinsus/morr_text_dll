@@ -23,6 +23,9 @@ struct ScannerConfig {
     bool physicsMonitor;
     bool audioMonitor;
     bool textureMonitor;
+    bool objectCollisionMonitor;    // Монитор коллизий предметов (координаты, сетка, ошибки)
+    bool cellLoadMonitor;           // Монитор загрузки клеток (имя, тип, время, размер, невыгруженные)
+    bool saveLoadMonitor;           // Монитор сохранений/загрузок (имя, тип, время, размер, отметки Load)
     bool modConflictAnalyzer;
     bool correlationEngine;
     

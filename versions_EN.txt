@@ -1,3 +1,11 @@
+v3.02 (HealthEngine3 — deep monitors, 2026-11-21)
+
+Deep Scanner upgraded to "names and numbers" (accepted by the user, tested on 5 installs):
+- All 9 monitors extended: detailed file/texture/model/sound/script/cell names, created/freed counters (leak tracking), TOP lists, Play/Stop statistics.
+- New monitors: ObjectCollisionMonitor (item collisions: positions, grid-cell changes, out-of-grid errors), CellLoadMonitor (cell loading: names, references, timings, source map), SaveLoadMonitor (save/load: name, type, time, size, how much memory did NOT return after load).
+- CrashDumpSystem activated; silent-exit trap (ExitProcess/exit).
+- Crash lessons and G.4-G.7 plan: HealthEngine3.md / HealthEngine3-continue.md in the repo.
+
 v3.02 (HealthEngine2 — version parity, 2026-11-20)
 
 The old Russian 1C releases — M (1.2.0722) and M+T (1.3.1029) — brought up to the 1.6.1820 level:

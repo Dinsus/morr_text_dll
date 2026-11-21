@@ -5,6 +5,7 @@
 #include "Headers_3EngineHealthMonitorSystem/Modules_organs/GraphicsMonitor.h"
 #include "MinHook.h"
 #include <d3d8.h> // Подключаем заголовочный файл DirectX 8
+#include <intrin.h> // _ReturnAddress
 #include "Headers_2HelperFunctions/ErrorUtils.h"
 // --- 1. Память для хранения оригинальных функций ---
 // Morrowind использует DirectX 8, поэтому мы перехватываем его функцию создания.
@@ -44,6 +45,41 @@ static DWORD g_sessionStartTick = 0;
 // CreateVertexBuffer=23, CreateIndexBuffer=24.
 enum { V_D3D8_CREATEDEVICE = 15 };
 enum { V_DEV_RESET = 14, V_DEV_PRESENT = 15, V_DEV_CREATETEXTURE = 20, V_DEV_CREATEVB = 23, V_DEV_CREATEIB = 24 };
+enum { V_TEX_RELEASE = 2 }; // IUnknown::Release у IDirect3DTexture8
+/////////////////////////////////////////////////////////////////////////////
+// G.2 (HealthEngine3 §5.3): учёт VRAM + сайты создания + штормы DEVICELOST
+/////////////////////////////////////////////////////////////////////////////
+// Таблица отслеживаемых текстур (для ловли Release -> освобождение VRAM).
+struct TexTrack { IDirect3DTexture8* ptr; LONG64 bytes; LONG released; };
+static TexTrack g_texTrack[1024];
+static volatile LONG g_trackCount = 0;
+static volatile LONG g_trackLost = 0;      // не влезли в лимит 256
+static volatile LONG64 g_vramCreatedBytes = 0;
+static volatile LONG64 g_vramReleasedBytes = 0;
+typedef ULONG(STDMETHODCALLTYPE* TEX_RELEASE_T)(IDirect3DTexture8*);
+static TEX_RELEASE_T g_origTexRelease = NULL;
+static bool g_releaseHooked = false;
+static IDirect3DTexture8* g_firstTexForVtable = NULL;
+// Сайты создания ресурсов (адрес возврата -> счётчик).
+struct ResSite { DWORD addr; LONG count; };
+static ResSite g_texSites[64];  static volatile LONG g_texSiteCount = 0;
+static ResSite g_vbSites[16];   static volatile LONG g_vbSiteCount = 0;
+static ResSite g_ibSites[16];   static volatile LONG g_ibSiteCount = 0;
+static volatile LONG64 g_vbBytes = 0;
+static volatile LONG64 g_ibBytes = 0;
+// Шторм потери устройства: кольцо моментов потерь.
+static DWORD g_lostTimes[16];
+static volatile LONG g_lostIdx = 0;
+static volatile LONG g_storms = 0;
+static DWORD g_lastStormTick = 0;
+// D3DX-загрузки (имена файлов текстур у MGE XE и движка).
+typedef HRESULT(WINAPI* D3DX_CREATE_TEX_A_T)(void*, LPCSTR, void**);
+typedef HRESULT(WINAPI* D3DX_CREATE_TEX_W_T)(void*, LPCWSTR, void**);
+static D3DX_CREATE_TEX_A_T g_origD3dxA = NULL;
+static D3DX_CREATE_TEX_W_T g_origD3dxW = NULL;
+static HMODULE g_hD3dx = NULL;
+static volatile LONG g_d3dxLoads = 0;
+static volatile LONG g_d3dxLogged = 0;
 /////////////////////////////////////////////////////////////////////////////
 // HookVtableSlot
 // --------------------------------------------------------------------------
@@ -64,43 +100,202 @@ static bool HookVtableSlot(void* obj, unsigned index, void* detour, void** orig)
     return true;
 }
 /////////////////////////////////////////////////////////////////////////////
+// Вспомогательные: размер текстуры в байтах, сайты, разрешение адресов.
+/////////////////////////////////////////////////////////////////////////////
+static unsigned GfxFormatBpp(D3DFORMAT f)
+{
+    switch (f)
+    {
+    case D3DFMT_R8G8B8: return 3;
+    case D3DFMT_A8R8G8B8: case D3DFMT_X8R8G8B8:
+    case D3DFMT_A2B10G10R10: case D3DFMT_A2W10V10U10: return 4;
+    case D3DFMT_R5G6B5: case D3DFMT_X1R5G5B5: case D3DFMT_A1R5G5B5:
+    case D3DFMT_A4R4G4B4: case D3DFMT_A8R3G3B2: case D3DFMT_X4R4G4B4:
+    case D3DFMT_A8P8: case D3DFMT_A8L8: return 2;
+    case D3DFMT_R3G3B2: case D3DFMT_A8: case D3DFMT_P8: case D3DFMT_L8:
+    case D3DFMT_A4L4: return 1;
+    default: return 2;
+    }
+}
+static LONG64 GfxTexBytes(UINT w, UINT h, UINT levels, D3DFORMAT f)
+{
+    if (w == 0) w = 1; if (h == 0) h = 1;
+    if (f == D3DFMT_DXT1 || f == D3DFMT_DXT2 || f == D3DFMT_DXT3 || f == D3DFMT_DXT4 || f == D3DFMT_DXT5)
+    {
+        unsigned blockBytes = (f == D3DFMT_DXT1) ? 8 : 16;
+        LONG64 total = 0;
+        unsigned steps = (levels == 0) ? 16 : levels;
+        for (unsigned i = 0; i < steps; ++i)
+        {
+            unsigned bw = (w + 3) / 4; if (bw == 0) bw = 1;
+            unsigned bh = (h + 3) / 4; if (bh == 0) bh = 1;
+            total += (LONG64)bw * bh * blockBytes;
+            if (w == 1 && h == 1) break;
+            w = (w > 1) ? w / 2 : 1; h = (h > 1) ? h / 2 : 1;
+        }
+        return total;
+    }
+    unsigned bpp = GfxFormatBpp(f);
+    LONG64 total = 0;
+    unsigned steps = (levels == 0) ? 16 : levels;
+    for (unsigned i = 0; i < steps; ++i)
+    {
+        total += (LONG64)w * h * bpp;
+        if (w == 1 && h == 1) break;
+        w = (w > 1) ? w / 2 : 1; h = (h > 1) ? h / 2 : 1;
+    }
+    return total;
+}
+static void InsertSite(ResSite* t, volatile LONG* cnt, LONG cap, DWORD addr)
+{
+    if (addr == 0) return;
+    LONG n = *cnt;
+    for (LONG i = 0; i < n && i < cap; ++i)
+    {
+        if (t[i].addr == addr) { InterlockedIncrement(&t[i].count); return; }
+    }
+    if (n < cap)
+    {
+        // простая неатомарная вставка (гонки безвредны для статистики)
+        t[n].addr = addr; t[n].count = 1;
+        InterlockedIncrement(cnt);
+        return;
+    }
+    // выбор минимума: заменить самый редкий сайт
+    LONG worst = 0;
+    for (LONG i = 1; i < cap; ++i) if (t[i].count < t[worst].count) worst = i;
+    t[worst].addr = addr; t[worst].count = 1;
+}
+static void ResolveSite(DWORD addr, char* out, int outSize)
+{
+    out[0] = 0;
+    HMODULE h = NULL;
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)addr, &h) && h != NULL)
+    {
+        char modPath[MAX_PATH];
+        if (GetModuleFileNameA(h, modPath, MAX_PATH) > 0)
+        {
+            const char* base = modPath;
+            for (const char* p = modPath; *p; ++p) if (*p == '\\' || *p == '/') base = p + 1;
+            wsprintfA(out, "%s+0x%X", base, addr - (DWORD)(DWORD_PTR)h);
+        }
+    }
+    if (out[0] == 0) wsprintfA(out, "0x%08X", addr);
+}
+static void TrackTexture(IDirect3DTexture8* pTex, LONG64 bytes)
+{
+    if (pTex == NULL) return;
+    LONG idx = InterlockedIncrement(&g_trackCount) - 1;
+    if (idx >= 1024) { InterlockedIncrement(&g_trackLost); return; }
+    g_texTrack[idx].ptr = pTex;
+    g_texTrack[idx].bytes = bytes;
+    g_texTrack[idx].released = 0;
+    InterlockedExchangeAdd64(&g_vramCreatedBytes, bytes);
+}
+static void UntrackTexture(IDirect3DTexture8* pTex)
+{
+    if (pTex == NULL) return;
+    LONG n = g_trackCount; if (n > 1024) n = 1024;
+    for (LONG i = 0; i < n; ++i)
+    {
+        TexTrack* t = &g_texTrack[i];
+        if (t->ptr == pTex && InterlockedCompareExchange(&t->released, 1, 0) == 0)
+        {
+            InterlockedExchangeAdd64(&g_vramReleasedBytes, t->bytes);
+            return;
+        }
+    }
+}
+/////////////////////////////////////////////////////////////////////////////
+// Detour_TexRelease: ловим освобождение VRAM.
+// Внимание: vtable у IDirect3DTexture8 ОБЩИЙ на класс, поэтому детур
+// вызывается для ВСЕХ текстур - ищем self в таблице отслеживаемых.
+/////////////////////////////////////////////////////////////////////////////
+static ULONG STDMETHODCALLTYPE Detour_TexRelease(IDirect3DTexture8* self)
+{
+    if (self != NULL) UntrackTexture(self);
+    return g_origTexRelease(self);
+}
+static void InstallReleaseHook(IDirect3DTexture8* pTex)
+{
+    if (g_releaseHooked || pTex == NULL) return;
+    if (HookVtableSlot(pTex, V_TEX_RELEASE, (void*)&Detour_TexRelease, (void**)&g_origTexRelease))
+    {
+        g_releaseHooked = true;
+        g_firstTexForVtable = pTex;
+        DEEP_SCAN_LOG("  -> Хук на IDirect3DTexture8::Release установлен (учёт освобождения VRAM).");
+    }
+}
+/////////////////////////////////////////////////////////////////////////////
+// D3DX-детуры: имена файлов текстур (MGE XE / d3dx9, d3dx8).
+/////////////////////////////////////////////////////////////////////////////
+static HRESULT WINAPI Detour_D3dxCreateTexA(void* dev, LPCSTR pSrcFile, void** ppTexture)
+{
+    if (pSrcFile != NULL && InterlockedIncrement(&g_d3dxLogged) <= kResLogLimit)
+    {
+        DEEP_SCAN_LOG("D3DX-загрузка текстуры: \"%s\"", pSrcFile);
+    }
+    InterlockedIncrement(&g_d3dxLoads);
+    return g_origD3dxA(dev, pSrcFile, ppTexture);
+}
+static HRESULT WINAPI Detour_D3dxCreateTexW(void* dev, LPCWSTR pSrcFile, void** ppTexture)
+{
+    if (InterlockedIncrement(&g_d3dxLogged) <= kResLogLimit)
+    {
+        DEEP_SCAN_LOG("D3DX-загрузка текстуры (W-имя): вызов #%d", (int)g_d3dxLoads);
+    }
+    InterlockedIncrement(&g_d3dxLoads);
+    return g_origD3dxW(dev, pSrcFile, ppTexture);
+}
+/////////////////////////////////////////////////////////////////////////////
 // Detour_Dev_CreateTexture / CreateVertexBuffer / CreateIndexBuffer
 // --------------------------------------------------------------------------
-// Фаза 2.3: счётчики ресурсов (текстуры, VB, IB). Редкие вызовы - логируем
-// первые kResLogLimit детально.
+// Фаза 2.3 + G.2: счётчики ресурсов, VRAM-учёт, сайты создания.
 /////////////////////////////////////////////////////////////////////////////
 static HRESULT STDMETHODCALLTYPE Detour_Dev_CreateTexture(IDirect3DDevice8* self, UINT Width, UINT Height, UINT Levels, DWORD Usage, D3DFORMAT Format, D3DPOOL Pool, IDirect3DTexture8** ppTexture)
 {
     InterlockedIncrement(&g_texturesCreated);
+    DWORD ret = (DWORD)_ReturnAddress();
+    InsertSite(g_texSites, &g_texSiteCount, 64, ret);
+    LONG64 bytes = GfxTexBytes(Width, Height, Levels, Format);
     if (InterlockedIncrement(&g_resLogged) <= kResLogLimit)
     {
-        DEEP_SCAN_LOG("Создание текстуры: %ux%u, уровней=%u, формат=%u", Width, Height, Levels, (unsigned)Format);
+        DEEP_SCAN_LOG("Создание текстуры: %ux%u, уровней=%u, формат=%u (~%I64u б, ret=0x%08X)", Width, Height, Levels, (unsigned)Format, bytes, ret);
     }
-    return pOrigDev_CreateTexture(self, Width, Height, Levels, Usage, Format, Pool, ppTexture);
+    HRESULT hr = pOrigDev_CreateTexture(self, Width, Height, Levels, Usage, Format, Pool, ppTexture);
+    if (SUCCEEDED(hr) && ppTexture != NULL && *ppTexture != NULL)
+    {
+        TrackTexture(*ppTexture, bytes);
+        InstallReleaseHook(*ppTexture);
+    }
+    return hr;
 }
 static HRESULT STDMETHODCALLTYPE Detour_Dev_CreateVertexBuffer(IDirect3DDevice8* self, UINT Length, DWORD Usage, DWORD FVF, D3DPOOL Pool, IDirect3DVertexBuffer8** ppVertexBuffer)
 {
     InterlockedIncrement(&g_vbsCreated);
+    DWORD ret = (DWORD)_ReturnAddress();
+    InsertSite(g_vbSites, &g_vbSiteCount, 16, ret);
+    InterlockedExchangeAdd64(&g_vbBytes, (LONG64)Length);
     if (InterlockedIncrement(&g_resLogged) <= kResLogLimit)
     {
-        DEEP_SCAN_LOG("Создание VertexBuffer: длина=%u, FVF=0x%X", Length, FVF);
+        DEEP_SCAN_LOG("Создание VertexBuffer: длина=%u, FVF=0x%X (ret=0x%08X)", Length, FVF, ret);
     }
     return pOrigDev_CreateVertexBuffer(self, Length, Usage, FVF, Pool, ppVertexBuffer);
 }
 static HRESULT STDMETHODCALLTYPE Detour_Dev_CreateIndexBuffer(IDirect3DDevice8* self, UINT Length, DWORD Usage, D3DFORMAT Format, D3DPOOL Pool, IDirect3DIndexBuffer8** ppIndexBuffer)
 {
     InterlockedIncrement(&g_ibsCreated);
+    DWORD ret = (DWORD)_ReturnAddress();
+    InsertSite(g_ibSites, &g_ibSiteCount, 16, ret);
+    InterlockedExchangeAdd64(&g_ibBytes, (LONG64)Length);
     if (InterlockedIncrement(&g_resLogged) <= kResLogLimit)
     {
-        DEEP_SCAN_LOG("Создание IndexBuffer: длина=%u", Length);
+        DEEP_SCAN_LOG("Создание IndexBuffer: длина=%u (ret=0x%08X)", Length, ret);
     }
     return pOrigDev_CreateIndexBuffer(self, Length, Usage, Format, Pool, ppIndexBuffer);
 }
 /////////////////////////////////////////////////////////////////////////////
 // Detour_Dev_Reset
-// --------------------------------------------------------------------------
-// Фаза 2.3: Reset вызывается при восстановлении потерянного устройства
-// (device lost -> restored). Фиксируем этот момент.
 /////////////////////////////////////////////////////////////////////////////
 static HRESULT STDMETHODCALLTYPE Detour_Dev_Reset(IDirect3DDevice8* self, D3DPRESENT_PARAMETERS* pPresentationParameters)
 {
@@ -111,9 +306,8 @@ static HRESULT STDMETHODCALLTYPE Detour_Dev_Reset(IDirect3DDevice8* self, D3DPRE
 /////////////////////////////////////////////////////////////////////////////
 // Detour_Dev_Present
 // --------------------------------------------------------------------------
-// Фаза 2.3: Present вызывается КАЖДЫЙ кадр (горячий путь!). Поэтому внутри -
-// только счётчик Interlocked; лог раз в 600 кадров (примерно раз в 10 секунд
-// при 60 FPS). D3DERR_DEVICELOST фиксируется отдельным счётчиком.
+// Горячий путь! Только счётчик Interlocked; лог раз в 600 кадров.
+// G.2: D3DERR_DEVICELOST -> счётчик + детект ШТОРМА (>=3 потерь за 10 с).
 /////////////////////////////////////////////////////////////////////////////
 static HRESULT STDMETHODCALLTYPE Detour_Dev_Present(IDirect3DDevice8* self, CONST RECT* pSourceRect, CONST RECT* pDestRect, HWND hDestWindowOverride, CONST RGNDATA* pDirtyRegion)
 {
@@ -126,8 +320,21 @@ static HRESULT STDMETHODCALLTYPE Detour_Dev_Present(IDirect3DDevice8* self, CONS
     if (hr == D3DERR_DEVICELOST)
     {
         InterlockedIncrement(&g_deviceLostEvents);
-        // Логируем только первый раз, чтобы не спамить (после потери Present
-        // может возвращать D3DERR_DEVICELOST каждый кадр).
+        DWORD now = GetTickCount();
+        LONG idx = InterlockedIncrement(&g_lostIdx) - 1;
+        g_lostTimes[idx & 15] = now;
+        LONG within = 0;
+        for (LONG i = 0; i < 16; ++i)
+        {
+            DWORD t = g_lostTimes[i];
+            if (t != 0 && (now - t) <= 10000) ++within;
+        }
+        if (within >= 3 && (now - g_lastStormTick) > 5000)
+        {
+            g_lastStormTick = now;
+            InterlockedIncrement(&g_storms);
+            DEEP_SCAN_LOG("!!! ШТОРМ ПОТЕРИ УСТРОЙСТВА: %d потерь за 10 секунд !!!", (int)within);
+        }
         if (InterlockedExchange(&g_devLostLogged, 1) == 0)
         {
             DEEP_SCAN_LOG("ВНИМАНИЕ: УСТРОЙСТВО ПОТЕРЯНО (Present вернул D3DERR_DEVICELOST).");
@@ -137,9 +344,6 @@ static HRESULT STDMETHODCALLTYPE Detour_Dev_Present(IDirect3DDevice8* self, CONS
 }
 /////////////////////////////////////////////////////////////////////////////
 // Detour_D3D8_CreateDevice
-// --------------------------------------------------------------------------
-// Фаза 2.3: после создания устройства подменяем его vtable: Reset, Present,
-// CreateTexture, CreateVertexBuffer, CreateIndexBuffer.
 /////////////////////////////////////////////////////////////////////////////
 static HRESULT STDMETHODCALLTYPE Detour_D3D8_CreateDevice(
     IDirect3D8* self,
@@ -179,13 +383,10 @@ static HRESULT STDMETHODCALLTYPE Detour_D3D8_CreateDevice(
 }
 /////////////////////////////////////////////////////////////////////////////
 // Detour_Direct3DCreate8
-// --------------------------------------------------------------------------
-// НАШ ШПИОН. Перехватывает создание главного объекта DirectX.
 /////////////////////////////////////////////////////////////////////////////
 static IDirect3D8* WINAPI Detour_Direct3DCreate8(UINT SDKVersion)
 {
     DEEP_SCAN_LOG("Перехвачен вызов Direct3DCreate8. SDK Version: %u", SDKVersion);
-    // Вызываем оригинальную функцию, чтобы получить настоящий объект DirectX
     IDirect3D8* pD3D = pOriginal_Direct3DCreate8(SDKVersion);
     if (pD3D == NULL)
     {
@@ -194,7 +395,6 @@ static IDirect3D8* WINAPI Detour_Direct3DCreate8(UINT SDKVersion)
     else
     {
         DEEP_SCAN_LOG("  -> РЕЗУЛЬТАТ: УСПЕХ. Объект IDirect3D8 создан по адресу: 0x%p", pD3D);
-        // Фаза 2.3: подменяем слот CreateDevice, чтобы перехватить создание устройства.
         if (HookVtableSlot(pD3D, V_D3D8_CREATEDEVICE, &Detour_D3D8_CreateDevice, (void**)&pOrigD3D8_CreateDevice))
         {
             DEEP_SCAN_LOG("  -> Хук на IDirect3D8::CreateDevice установлен (vtable слот 15).");
@@ -205,18 +405,15 @@ static IDirect3D8* WINAPI Detour_Direct3DCreate8(UINT SDKVersion)
         }
         g_pD3D = pD3D;
     }
-    // Возвращаем игре оригинальный объект, чтобы она ничего не заподозрила
     return pD3D;
 }
 /////////////////////////////////////////////////////////////////////////////
 // InitGraphicsMonitor
-// --------------------------------------------------------------------------
-// Активирует "шпиона" за графикой.
 /////////////////////////////////////////////////////////////////////////////
 void InitGraphicsMonitor()
 {
     DEEP_SCAN_LOG("Инициализация Графического Монитора...");
-    // Сброс счётчиков сессии (Фаза 2.3).
+    // Сброс счётчиков сессии.
     InterlockedExchange(&g_devicesCreated, 0);
     InterlockedExchange(&g_framesPresented, 0);
     InterlockedExchange(&g_deviceLostEvents, 0);
@@ -226,9 +423,27 @@ void InitGraphicsMonitor()
     InterlockedExchange(&g_ibsCreated, 0);
     InterlockedExchange(&g_devLostLogged, 0);
     InterlockedExchange(&g_resLogged, 0);
+    // G.2: сброс новых счётчиков.
+    InterlockedExchange(&g_trackCount, 0);
+    InterlockedExchange(&g_trackLost, 0);
+    InterlockedExchange64(&g_vramCreatedBytes, 0);
+    InterlockedExchange64(&g_vramReleasedBytes, 0);
+    InterlockedExchange(&g_texSiteCount, 0);
+    InterlockedExchange(&g_vbSiteCount, 0);
+    InterlockedExchange(&g_ibSiteCount, 0);
+    InterlockedExchange64(&g_vbBytes, 0);
+    InterlockedExchange64(&g_ibBytes, 0);
+    InterlockedExchange(&g_lostIdx, 0);
+    InterlockedExchange(&g_storms, 0);
+    g_lastStormTick = 0;
+    InterlockedExchange(&g_d3dxLoads, 0);
+    InterlockedExchange(&g_d3dxLogged, 0);
+    for (LONG i = 0; i < 16; ++i) g_lostTimes[i] = 0;
+    for (LONG i = 0; i < 64; ++i) { g_texSites[i].addr = 0; g_texSites[i].count = 0; }
+    for (LONG i = 0; i < 16; ++i) { g_vbSites[i].addr = 0; g_vbSites[i].count = 0; g_ibSites[i].addr = 0; g_ibSites[i].count = 0; }
+    for (LONG i = 0; i < 1024; ++i) { g_texTrack[i].ptr = NULL; g_texTrack[i].bytes = 0; g_texTrack[i].released = 0; }
     g_sessionStartTick = GetTickCount();
-    // DirectX 8 не экспортирует свои функции так же просто, как kernel32.
-    // Нам нужно сначала найти адрес функции внутри d3d8.dll.
+    // Основной хук: Direct3DCreate8.
     HMODULE hD3D8 = GetModuleHandleA("d3d8.dll");
     LPVOID pTarget = (LPVOID)GetProcAddress(hD3D8, "Direct3DCreate8");
     if (pTarget == NULL)
@@ -247,47 +462,111 @@ void InitGraphicsMonitor()
         return;
     }
     DEEP_SCAN_LOG("Графический Монитор активирован. Хук на Direct3DCreate8 установлен.");
+    // G.2: D3DX-хуки (имена файлов текстур). Ищем любой загруженный d3dx.
+    const char* d3dxNames[] = {
+        "d3dx9_43.dll", "d3dx9_42.dll", "d3dx9_41.dll", "d3dx9_40.dll", "d3dx9_39.dll",
+        "d3dx9_38.dll", "d3dx9_37.dll", "d3dx9_36.dll", "d3dx9_35.dll", "d3dx9_34.dll",
+        "d3dx9_33.dll", "d3dx9_32.dll", "d3dx9_31.dll", "d3dx9_30.dll", "d3dx9_29.dll",
+        "d3dx9_28.dll", "d3dx9_27.dll", "d3dx9_26.dll", "d3dx9_25.dll", "d3dx9_24.dll",
+        "d3dx8.dll"
+    };
+    for (unsigned i = 0; i < sizeof(d3dxNames) / sizeof(d3dxNames[0]); ++i)
+    {
+        HMODULE h = GetModuleHandleA(d3dxNames[i]);
+        if (h != NULL) { g_hD3dx = h; break; }
+    }
+    if (g_hD3dx != NULL)
+    {
+        LPVOID pa = (LPVOID)GetProcAddress(g_hD3dx, "D3DXCreateTextureFromFileA");
+        LPVOID pw = (LPVOID)GetProcAddress(g_hD3dx, "D3DXCreateTextureFromFileW");
+        if (pa != NULL && MH_CreateHook(pa, &Detour_D3dxCreateTexA, reinterpret_cast<LPVOID*>(&g_origD3dxA)) == MH_OK)
+            MH_EnableHook(pa);
+        if (pw != NULL && MH_CreateHook(pw, &Detour_D3dxCreateTexW, reinterpret_cast<LPVOID*>(&g_origD3dxW)) == MH_OK)
+            MH_EnableHook(pw);
+        DEEP_SCAN_LOG("D3DX-хуки загрузки текстур: A=%s, W=%s.",
+            (g_origD3dxA != NULL) ? "установлен" : "нет",
+            (g_origD3dxW != NULL) ? "установлен" : "нет");
+    }
+    else
+    {
+        DEEP_SCAN_LOG("D3DX-модули не найдены - хуки имён D3DX пропущены.");
+    }
 }
 /////////////////////////////////////////////////////////////////////////////
 // ShutdownGraphicsMonitor
-// --------------------------------------------------------------------------
-// Корректно отключает наш модуль.
 /////////////////////////////////////////////////////////////////////////////
 void ShutdownGraphicsMonitor()
 {
     DEEP_SCAN_LOG("Отключение Графического Монитора...");
+    // G.2: восстановить Release-хук текстур (общий vtable).
+    if (g_releaseHooked && g_firstTexForVtable != NULL && g_origTexRelease != NULL)
+    {
+        __try
+        {
+            void** vtbl = *((void***)g_firstTexForVtable);
+            if (vtbl != NULL && vtbl[V_TEX_RELEASE] == (void*)&Detour_TexRelease)
+            {
+                DWORD oldProt = 0;
+                if (VirtualProtect(&vtbl[V_TEX_RELEASE], sizeof(void*), PAGE_READWRITE, &oldProt))
+                {
+                    vtbl[V_TEX_RELEASE] = (void*)g_origTexRelease;
+                    DWORD unused = 0;
+                    VirtualProtect(&vtbl[V_TEX_RELEASE], sizeof(void*), oldProt, &unused);
+                }
+            }
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+            DEEP_SCAN_LOG("Предупреждение: текстуры D3D уже уничтожены движком - Release-хук не восстановлен.");
+        }
+    }
     // Фаза 2.3: восстанавливаем vtable-слоты, если объекты ещё живы.
-    // VirtualProtect на мёртвой памяти просто вернёт FALSE - это безопасно.
+    // HealthEngine3: к моменту нашего шатдауна движок мог УЖЕ УНИЧТОЖИТЬ
+    // объекты D3D (краш при выходе, text.dll offset 0x12d1f, mov esi,[esi]).
     if (g_pD3D != NULL && pOrigD3D8_CreateDevice != NULL)
     {
-        void** vtbl = *((void***)g_pD3D);
-        if (vtbl != NULL)
+        __try
         {
-            DWORD oldProt = 0;
-            if (VirtualProtect(&vtbl[V_D3D8_CREATEDEVICE], sizeof(void*), PAGE_READWRITE, &oldProt))
+            void** vtbl = *((void***)g_pD3D);
+            if (vtbl != NULL && vtbl[V_D3D8_CREATEDEVICE] == (void*)&Detour_D3D8_CreateDevice)
             {
-                vtbl[V_D3D8_CREATEDEVICE] = pOrigD3D8_CreateDevice;
-                DWORD unused = 0;
-                VirtualProtect(&vtbl[V_D3D8_CREATEDEVICE], sizeof(void*), oldProt, &unused);
+                DWORD oldProt = 0;
+                if (VirtualProtect(&vtbl[V_D3D8_CREATEDEVICE], sizeof(void*), PAGE_READWRITE, &oldProt))
+                {
+                    vtbl[V_D3D8_CREATEDEVICE] = pOrigD3D8_CreateDevice;
+                    DWORD unused = 0;
+                    VirtualProtect(&vtbl[V_D3D8_CREATEDEVICE], sizeof(void*), oldProt, &unused);
+                }
             }
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+            DEEP_SCAN_LOG("Предупреждение: объект IDirect3D8 уже уничтожен движком - восстановление слота CreateDevice пропущено.");
         }
     }
     if (g_pDevice != NULL)
     {
-        void** vtbl = *((void***)g_pDevice);
-        if (vtbl != NULL)
+        __try
         {
-            DWORD oldProt = 0;
-            if (VirtualProtect(&vtbl[V_DEV_RESET], 6 * sizeof(void*), PAGE_READWRITE, &oldProt))
+            void** vtbl = *((void***)g_pDevice);
+            if (vtbl != NULL && vtbl[V_DEV_RESET] == (void*)&Detour_Dev_Reset)
             {
-                vtbl[V_DEV_RESET] = pOrigDev_Reset;
-                vtbl[V_DEV_PRESENT] = pOrigDev_Present;
-                vtbl[V_DEV_CREATETEXTURE] = pOrigDev_CreateTexture;
-                vtbl[V_DEV_CREATEVB] = pOrigDev_CreateVertexBuffer;
-                vtbl[V_DEV_CREATEIB] = pOrigDev_CreateIndexBuffer;
-                DWORD unused = 0;
-                VirtualProtect(&vtbl[V_DEV_RESET], 6 * sizeof(void*), oldProt, &unused);
+                DWORD oldProt = 0;
+                if (VirtualProtect(&vtbl[V_DEV_RESET], 6 * sizeof(void*), PAGE_READWRITE, &oldProt))
+                {
+                    vtbl[V_DEV_RESET] = pOrigDev_Reset;
+                    vtbl[V_DEV_PRESENT] = pOrigDev_Present;
+                    vtbl[V_DEV_CREATETEXTURE] = pOrigDev_CreateTexture;
+                    vtbl[V_DEV_CREATEVB] = pOrigDev_CreateVertexBuffer;
+                    vtbl[V_DEV_CREATEIB] = pOrigDev_CreateIndexBuffer;
+                    DWORD unused = 0;
+                    VirtualProtect(&vtbl[V_DEV_RESET], 6 * sizeof(void*), oldProt, &unused);
+                }
             }
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+            DEEP_SCAN_LOG("Предупреждение: устройство IDirect3DDevice8 уже уничтожено движком - восстановление слотов пропущено.");
         }
     }
     HMODULE hD3D8 = GetModuleHandleA("d3d8.dll");
@@ -297,15 +576,59 @@ void ShutdownGraphicsMonitor()
         MH_DisableHook(pTarget);
         MH_RemoveHook(pTarget);
     }
-    // Итоговая сводка графической сессии (Фаза 2.3).
+    // G.2: снять D3DX-хуки.
+    if (g_hD3dx != NULL)
+    {
+        LPVOID pa = (LPVOID)GetProcAddress(g_hD3dx, "D3DXCreateTextureFromFileA");
+        LPVOID pw = (LPVOID)GetProcAddress(g_hD3dx, "D3DXCreateTextureFromFileW");
+        if (pa != NULL && g_origD3dxA != NULL) { MH_DisableHook(pa); MH_RemoveHook(pa); }
+        if (pw != NULL && g_origD3dxW != NULL) { MH_DisableHook(pw); MH_RemoveHook(pw); }
+    }
+    // Итоговая сводка графической сессии.
     DWORD seconds = (GetTickCount() - g_sessionStartTick) / 1000;
     DEEP_SCAN_LOG("ИТОГИ ГРАФИЧЕСКОЙ СЕССИИ:");
     DEEP_SCAN_LOG("  Устройств создано: %d", (int)g_devicesCreated);
     DEEP_SCAN_LOG("  Кадров показано (Present): %d за ~%u сек (средний FPS: %d)",
         (int)g_framesPresented, seconds, (seconds > 0) ? (int)(g_framesPresented / (LONG)seconds) : 0);
-    DEEP_SCAN_LOG("  Потерь устройства: %d, сбросов (Reset): %d", (int)g_deviceLostEvents, (int)g_deviceResets);
+    DEEP_SCAN_LOG("  Потерь устройства: %d, сбросов (Reset): %d, штормов потери: %d",
+        (int)g_deviceLostEvents, (int)g_deviceResets, (int)g_storms);
     DEEP_SCAN_LOG("  Ресурсов создано: текстур=%d, VertexBuffer=%d, IndexBuffer=%d",
         (int)g_texturesCreated, (int)g_vbsCreated, (int)g_ibsCreated);
+    DEEP_SCAN_LOG("  VRAM: создано %I64u КБ, освобождено %I64u КБ, ОСТАЛОСЬ %I64u КБ (%d текстур не влезли в трекинг)",
+        (LONG64)(g_vramCreatedBytes / 1024), (LONG64)(g_vramReleasedBytes / 1024),
+        (LONG64)((g_vramCreatedBytes - g_vramReleasedBytes) / 1024), (int)g_trackLost);
+    DEEP_SCAN_LOG("  Память буферов: VB = %I64u КБ, IB = %I64u КБ", (LONG64)(g_vbBytes / 1024), (LONG64)(g_ibBytes / 1024));
+    DEEP_SCAN_LOG("  D3DX-загрузок текстур: %d", (int)g_d3dxLoads);
+    DEEP_SCAN_LOG("  ТОП сайтов создания текстур:");
+    {
+        LONG n = g_texSiteCount; if (n > 64) n = 64;
+        for (LONG i = 0; i < n; ++i)
+        {
+            char site[160];
+            ResolveSite(g_texSites[i].addr, site, 160);
+            DEEP_SCAN_LOG("    %s — %d раз", site, (int)g_texSites[i].count);
+        }
+    }
+    DEEP_SCAN_LOG("  ТОП сайтов создания VertexBuffer:");
+    {
+        LONG n = g_vbSiteCount; if (n > 16) n = 16;
+        for (LONG i = 0; i < n; ++i)
+        {
+            char site[160];
+            ResolveSite(g_vbSites[i].addr, site, 160);
+            DEEP_SCAN_LOG("    %s — %d раз", site, (int)g_vbSites[i].count);
+        }
+    }
+    DEEP_SCAN_LOG("  ТОП сайтов создания IndexBuffer:");
+    {
+        LONG n = g_ibSiteCount; if (n > 16) n = 16;
+        for (LONG i = 0; i < n; ++i)
+        {
+            char site[160];
+            ResolveSite(g_ibSites[i].addr, site, 160);
+            DEEP_SCAN_LOG("    %s — %d раз", site, (int)g_ibSites[i].count);
+        }
+    }
     DEEP_SCAN_LOG("Графический Монитор отключен.");
 }
 /////////////////////////////////////////////////////////////////////////////

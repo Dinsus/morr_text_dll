@@ -5,6 +5,7 @@
 #include <mmsystem.h>
 #include <initguid.h>
 #include <dsound.h> // Подключаем заголовочный файл DirectSound
+#include "mw_layout.h"
 #include "Headers_3EngineHealthMonitorSystem/Core/CoreScannerDefines.h"
 #include "Headers_3EngineHealthMonitorSystem/Modules_organs/AudioMonitor.h"
 #include "MinHook.h"
@@ -15,6 +16,7 @@ typedef HRESULT(WINAPI* DIRECTSOUNDCREATE_T)(LPCGUID, LPDIRECTSOUND*, LPUNKNOWN)
 DIRECTSOUNDCREATE_T pOriginal_DirectSoundCreate = NULL;
 // Фаза 2.4: счётчики аудиосессии.
 static volatile LONG g_buffersCreated = 0;
+static volatile LONG g_buffersReleased = 0; // HealthEngine3 G.2: освобождено буферов (Release с r==0)
 static volatile LONG g_plays = 0;
 static volatile LONG g_stops = 0;
 static volatile LONG g_restores = 0;
@@ -22,6 +24,136 @@ static volatile LONG g_coopLevels = 0;
 static const LONG kAudioLogLimit = 100; // лимит детальных логов
 static volatile LONG g_audioLogged = 0;
 /////////////////////////////////////////////////////////////////////////////
+// HealthEngine3 G.2: расширение Аудио Монитора
+// --------------------------------------------------------------------------
+// 1) ИМЯ/ПУТЬ ЗВУКОВОГО ФАЙЛА: хук центрального загрузчика звуков движка
+//    (для каждой версии exe свой RVA + своя сигнатура, верификация байтов).
+//    Загрузчик: HMMIO __thiscall sub(_BYTE* this, char* FileName, char a3) —
+//    имя файла в аргументе ("data files\sound\..."), внутри он читает .wav
+//    (mmio) или .mp3 (Bink, для голосов) и создаёт DS-буфер ЧЕРЕЗ указатель
+//    менеджера звука (this+12) — а это НАШ DSProxy. Значит связка
+//    «имя -> буфер» детерминированная: детур вешает имя, первый
+//    CreateSoundBuffer (из того же потока) его подхватывает.
+//    ВАЖНО: движок МУТИРУЕТ имя прямо в буфере (голоса: .wav -> .mp3),
+//    поэтому копируем строку ДО вызова оригинала.
+// 2) LEAK-УЧЁТ: счётчик освобождённых буферов (DSB_Release с r==0) +
+//    статический реестр живых буферов с именами и форматом.
+// 3) PLAY/STOP НА БУФЕР: реестр хранит счётчики Play/Stop каждого буфера,
+//    при выходе — ТОП-10 по Play и список незакрытых.
+// Адреса загрузчика (проверены в IDA, SEH-прологи по 16 байт):
+//   1.2.0722 RVA 0x1DB0 (VA 0x401DB0): 6A FF 68 BC 21 71 00 64 A1 00 00 00 00 50 64 89
+//   1.3.1029 RVA 0x1E20 (VA 0x401E20): 6A FF 68 6C EA 71 00 64 A1 00 00 00 00 50 64 89
+//   1.6.1820 RVA 0x1DB0 (VA 0x401DB0): 6A FF 68 CC 7C 72 00 64 A1 00 00 00 00 50 64 89
+/////////////////////////////////////////////////////////////////////////////
+static const unsigned char kSoundLoadSigM[16]  = { 0x6A, 0xFF, 0x68, 0xBC, 0x21, 0x71, 0x00, 0x64, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x50, 0x64, 0x89 };
+static const unsigned char kSoundLoadSigMT[16] = { 0x6A, 0xFF, 0x68, 0x6C, 0xEA, 0x71, 0x00, 0x64, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x50, 0x64, 0x89 };
+static const unsigned char kSoundLoadSigMB[16] = { 0x6A, 0xFF, 0x68, 0xCC, 0x7C, 0x72, 0x00, 0x64, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x50, 0x64, 0x89 };
+// void* __thiscall (self=ECX, FileName и a3 на стеке) — эмулируем fastcall.
+typedef void* (__fastcall* SOUND_LOAD_T)(void* self, void* edxUnused, char* FileName, char a3);
+static SOUND_LOAD_T pOriginal_SoundLoad = NULL;
+static volatile bool g_inSoundLoadDetour = false;
+static volatile LONG g_soundLoads = 0;    // всего загрузок звуковых файлов
+static volatile LONG g_soundLoadOk = 0;   // успешных (вернулся объект)
+static volatile LONG g_soundLoadFail = 0; // неудачных (null)
+
+// «Подвешенное» имя: детур загрузчика кладёт имя, CreateSoundBuffer его забирает.
+// Держим ID потока, чтобы фоновые потоки (MGE/Bink) не украли чужое имя.
+static char g_pendingSoundName[260];
+static volatile LONG g_pendingSoundValid = 0;
+static volatile DWORD g_pendingSoundThread = 0;
+
+// Статический реестр буферов: без аллокаций в хуках, фикс. ёмкость.
+#define K_MAX_AUDIO_BUFFERS 1024
+typedef struct AudioBufReg
+{
+    char name[128];      // имя звукового файла (если известно)
+    DWORD freq;          // из WAVEFORMATEX
+    WORD channels;
+    WORD bits;
+    volatile LONG plays; // частота Play НА этом буфере
+    volatile LONG stops; // частота Stop НА этом буфере
+    volatile LONG alive; // 1 = жив, 0 = освобождён (Release с r==0)
+} AudioBufReg;
+static AudioBufReg g_bufReg[K_MAX_AUDIO_BUFFERS];
+static volatile LONG g_bufRegUsed = 0;
+
+// Каталог игры для сборки полных путей звуков.
+static char g_gameDir[MAX_PATH] = { 0 };
+
+static bool VerifyEngineBytes(const unsigned char* addr, const unsigned char* sig, size_t len)
+{
+    if (addr == NULL || sig == NULL || len == 0) return false;
+    for (size_t i = 0; i < len; ++i)
+    {
+        if (addr[i] != sig[i]) return false;
+    }
+    return true;
+}
+
+// Безопасное копирование строки из памяти игры (может быть NULL/мусором)
+static void SafeCopyStr(char* dst, size_t dstSize, const char* src)
+{
+    dst[0] = 0;
+    if (src == NULL) return;
+    __try
+    {
+        lstrcpynA(dst, src, (int)dstSize);
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        dst[0] = 0;
+    }
+}
+
+// Полный путь звука. Движок сам передаёт "data files\sound\..." — префикс
+// НЕ дублируем (как в TextureMonitor: "Data Files" проверяем без регистра).
+static void BuildSoundPath(char* out, size_t outSize, const char* name)
+{
+    out[0] = 0;
+    if (name == NULL || name[0] == 0) return;
+    if (name[1] == ':')
+    {
+        lstrcpynA(out, name, (int)outSize); // уже абсолютный путь
+        return;
+    }
+    const char* src = name;
+    if (name[0] == '.' && (name[1] == '\\' || name[1] == '/')) src = name + 2;
+
+    int hasDfPrefix = 0;
+    {
+        char dfHead[12] = { 0 };
+        lstrcpynA(dfHead, src, 11);
+        if (lstrcmpiA(dfHead, "Data Files") == 0 && (src[10] == '\\' || src[10] == '/'))
+            hasDfPrefix = 1;
+    }
+    if (g_gameDir[0] != 0)
+    {
+        lstrcpynA(out, g_gameDir, (int)outSize);
+        if (!hasDfPrefix)
+        {
+            size_t used = lstrlenA(out);
+            if (used + 11 < outSize)
+                lstrcpynA(out + used, "Data Files\\", (int)(outSize - used));
+        }
+    }
+    size_t used = lstrlenA(out);
+    if (used < outSize)
+        lstrcpynA(out + used, src, (int)(outSize - used));
+}
+
+// Забираем «подвешенное» имя, если его оставил загрузчик ИЗ ЭТОГО ЖЕ ПОТОКА.
+static void TryTakePendingName(char* out, size_t outSize)
+{
+    out[0] = 0;
+    if (g_pendingSoundValid != 1) return;
+    if ((DWORD)g_pendingSoundThread != (DWORD)GetCurrentThreadId()) return;
+    if (InterlockedCompareExchange(&g_pendingSoundValid, 0, 1) == 1)
+    {
+        lstrcpynA(out, g_pendingSoundName, (int)outSize);
+    }
+}
+
+///////////////////////////////////////////////////////////////////////////
 // COM-ПРОКСИ IDirectSound8 / IDirectSoundBuffer (Фаза 2.4)
 // --------------------------------------------------------------------------
 // УРОК 2.4: НЕЛЬЗЯ подменять vtable-слоты dsound.dll-объектов напрямую:
@@ -30,7 +162,7 @@ static volatile LONG g_audioLogged = 0;
 // слот->детур -> C00000FD (три смерти подряд, 31683 вложенных вызова).
 // Вместо этого возвращаем игре ПРОКСИ-объекты: все вызовы идут через наши
 // методы, внутри которых только делегирование оригиналу. Никакой рекурсии.
-/////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////
 struct DSProxy
 {
     void** vtbl;
@@ -40,9 +172,42 @@ struct DSBProxy
 {
     void** vtbl;
     IDirectSoundBuffer* inner;
+    // HealthEngine3 G.2: индекс в реестре буферов (-1 = не зарегистрирован).
+    LONG regIndex;
 };
 static void** s_dsVtbl = NULL;
 static void** s_dsbVtbl = NULL;
+
+// Регистрация буфера в статическом реестре (имя + формат, счётчики в 0).
+static void RegisterAudioBuffer(DSBProxy* bp, const char* name, DWORD freq, WORD ch, WORD bits)
+{
+    LONG ri = InterlockedIncrement(&g_bufRegUsed) - 1;
+    if (ri < K_MAX_AUDIO_BUFFERS)
+    {
+        AudioBufReg* slot = &g_bufReg[ri];
+        lstrcpynA(slot->name, name, sizeof(slot->name));
+        slot->freq = freq;
+        slot->channels = ch;
+        slot->bits = bits;
+        InterlockedExchange(&slot->plays, 0);
+        InterlockedExchange(&slot->stops, 0);
+        InterlockedExchange(&slot->alive, 1);
+        bp->regIndex = ri;
+    }
+    else
+    {
+        bp->regIndex = -1; // реестр переполнен — только глобальные счётчики
+    }
+}
+
+// Имя буфера из реестра (для детальных логов).
+static const char* BufRegName(const DSBProxy* p)
+{
+    LONG ri = p->regIndex;
+    if (ri >= 0 && ri < K_MAX_AUDIO_BUFFERS && g_bufReg[ri].name[0] != 0)
+        return g_bufReg[ri].name;
+    return "(без имени)";
+}
 // --- IDirectSound8: QueryInterface/AddRef/Release/... ---
 static HRESULT STDMETHODCALLTYPE DS_Q(void* self, REFIID riid, void** ppvObj)
 {
@@ -87,21 +252,21 @@ static HRESULT STDMETHODCALLTYPE DS_CreateSB(void* self, LPCDSBUFFERDESC d, LPDI
     if (SUCCEEDED(hr) && real != NULL)
     {
         InterlockedIncrement(&g_buffersCreated);
-        if (d != NULL && d->lpwfxFormat != NULL)
+        char nameBuf[128];
+        nameBuf[0] = 0;
+        TryTakePendingName(nameBuf, sizeof(nameBuf)); // G.2: имя от загрузчика звуков
+
+        DWORD freq = 0; WORD ch = 0; WORD bits = 0; DWORD bytes = 0; DWORD flags = 0;
+        if (d != NULL)
         {
-            const WAVEFORMATEX* wf = d->lpwfxFormat;
-            if (InterlockedIncrement(&g_audioLogged) <= kAudioLogLimit)
+            bytes = d->dwBufferBytes;
+            flags = d->dwFlags;
+            if (d->lpwfxFormat != NULL)
             {
-                DEEP_SCAN_LOG("Создание звукового буфера: %u Гц, каналов=%u, бит=%u, размер=%u байт, флаги=0x%X",
-                    wf->nSamplesPerSec, wf->nChannels, wf->wBitsPerSample,
-                    d->dwBufferBytes, d->dwFlags);
-            }
-        }
-        else
-        {
-            if (InterlockedIncrement(&g_audioLogged) <= kAudioLogLimit)
-            {
-                DEEP_SCAN_LOG("Создание звукового буфера (описание без WAVEFORMATEX).");
+                const WAVEFORMATEX* wf = d->lpwfxFormat;
+                freq = wf->nSamplesPerSec;
+                ch = wf->nChannels;
+                bits = wf->wBitsPerSample;
             }
         }
         // Оборачиваем буфер в прокси.
@@ -110,11 +275,32 @@ static HRESULT STDMETHODCALLTYPE DS_CreateSB(void* self, LPCDSBUFFERDESC d, LPDI
         {
             bp->vtbl = s_dsbVtbl;
             bp->inner = real;
+            RegisterAudioBuffer(bp, nameBuf, freq, ch, bits);
             if (pp != NULL) *pp = (IDirectSoundBuffer*)bp;
         }
         else
         {
             if (pp != NULL) *pp = real;
+        }
+        if (InterlockedIncrement(&g_audioLogged) <= kAudioLogLimit)
+        {
+            if (d != NULL && d->lpwfxFormat != NULL)
+            {
+                if (nameBuf[0] != 0)
+                    DEEP_SCAN_LOG("Создание звукового буфера: %u Гц, каналов=%u, бит=%u, размер=%u байт, флаги=0x%X, имя=\"%s\"",
+                        freq, ch, bits, bytes, flags, nameBuf);
+                else
+                    DEEP_SCAN_LOG("Создание звукового буфера: %u Гц, каналов=%u, бит=%u, размер=%u байт, флаги=0x%X (без имени)",
+                        freq, ch, bits, bytes, flags);
+            }
+            else if (d == NULL)
+            {
+                DEEP_SCAN_LOG("Создание звукового буфера (без описания).");
+            }
+            else
+            {
+                DEEP_SCAN_LOG("Создание звукового буфера (описание без WAVEFORMATEX).");
+            }
         }
     }
     else
@@ -129,13 +315,23 @@ static HRESULT STDMETHODCALLTYPE DS_DupSB(void* self, LPDIRECTSOUNDBUFFER orig, 
 {
     DSProxy* p = (DSProxy*)self;
     IDirectSoundBuffer* realOrig = NULL;
+    char dupName[128];
+    dupName[0] = 0;
     if (orig != NULL)
     {
         // orig может быть нашим прокси.
         if (*(void**)orig == (void*)s_dsbVtbl)
+        {
             realOrig = ((DSBProxy*)orig)->inner;
+            // G.2: дубликат наследует имя исходного буфера.
+            LONG sri = ((DSBProxy*)orig)->regIndex;
+            if (sri >= 0 && sri < K_MAX_AUDIO_BUFFERS)
+                lstrcpynA(dupName, g_bufReg[sri].name, sizeof(dupName));
+        }
         else
+        {
             realOrig = orig;
+        }
     }
     IDirectSoundBuffer* realDup = NULL;
     HRESULT hr = p->inner->DuplicateSoundBuffer(realOrig, &realDup);
@@ -143,8 +339,24 @@ static HRESULT STDMETHODCALLTYPE DS_DupSB(void* self, LPDIRECTSOUNDBUFFER orig, 
     {
         InterlockedIncrement(&g_buffersCreated);
         DSBProxy* bp = (DSBProxy*)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(DSBProxy));
-        if (bp != NULL) { bp->vtbl = s_dsbVtbl; bp->inner = realDup; *pp = (IDirectSoundBuffer*)bp; }
-        else *pp = realDup;
+        if (bp != NULL)
+        {
+            bp->vtbl = s_dsbVtbl;
+            bp->inner = realDup;
+            RegisterAudioBuffer(bp, dupName, 0, 0, 0); // формат дубликата = формат оригинала
+            *pp = (IDirectSoundBuffer*)bp;
+        }
+        else
+        {
+            *pp = realDup;
+        }
+        if (InterlockedIncrement(&g_audioLogged) <= kAudioLogLimit)
+        {
+            if (dupName[0] != 0)
+                DEEP_SCAN_LOG("Дублирование звукового буфера (DuplicateSoundBuffer), имя=\"%s\"", dupName);
+            else
+                DEEP_SCAN_LOG("Дублирование звукового буфера (DuplicateSoundBuffer) (без имени).");
+        }
     }
     return hr;
 }
@@ -171,6 +383,11 @@ static ULONG STDMETHODCALLTYPE DSB_Release(void* self)
     ULONG r = p->inner->Release();
     if (r == 0)
     {
+        // G.2: leak-учёт — буфер окончательно закрыт.
+        InterlockedIncrement(&g_buffersReleased);
+        LONG ri = p->regIndex;
+        if (ri >= 0 && ri < K_MAX_AUDIO_BUFFERS)
+            InterlockedExchange(&g_bufReg[ri].alive, 0);
         HeapFree(GetProcessHeap(), 0, p);
     }
     return r;
@@ -193,12 +410,17 @@ static HRESULT STDMETHODCALLTYPE DSB_Init(void* self, LPDIRECTSOUND ds, LPCDSBUF
 static HRESULT STDMETHODCALLTYPE DSB_Lock(void* self, DWORD a, DWORD b, LPVOID* c, LPDWORD d, LPVOID* e, LPDWORD f, DWORD g) { return ((DSBProxy*)self)->inner->Lock(a, b, c, d, e, f, g); }
 static HRESULT STDMETHODCALLTYPE DSB_Play(void* self, DWORD r1, DWORD prio, DWORD flags)
 {
+    DSBProxy* p = (DSBProxy*)self;
     InterlockedIncrement(&g_plays);
+    // G.2: частота Play НА этом буфере.
+    LONG ri = p->regIndex;
+    if (ri >= 0 && ri < K_MAX_AUDIO_BUFFERS)
+        InterlockedIncrement(&g_bufReg[ri].plays);
     if (InterlockedIncrement(&g_audioLogged) <= kAudioLogLimit)
     {
-        DEEP_SCAN_LOG("Воспроизведение звука (Play), приоритет=%u, флаги=0x%X", prio, flags);
+        DEEP_SCAN_LOG("Воспроизведение звука (Play) \"%s\", приоритет=%u, флаги=0x%X", BufRegName(p), prio, flags);
     }
-    return ((DSBProxy*)self)->inner->Play(r1, prio, flags);
+    return p->inner->Play(r1, prio, flags);
 }
 static HRESULT STDMETHODCALLTYPE DSB_SetPos(void* self, DWORD v) { return ((DSBProxy*)self)->inner->SetCurrentPosition(v); }
 static HRESULT STDMETHODCALLTYPE DSB_SetFmt(void* self, LPCWAVEFORMATEX w) { return ((DSBProxy*)self)->inner->SetFormat(w); }
@@ -207,12 +429,17 @@ static HRESULT STDMETHODCALLTYPE DSB_SetPan(void* self, LONG v) { return ((DSBPr
 static HRESULT STDMETHODCALLTYPE DSB_SetFreq(void* self, DWORD v) { return ((DSBProxy*)self)->inner->SetFrequency(v); }
 static HRESULT STDMETHODCALLTYPE DSB_Stop(void* self)
 {
+    DSBProxy* p = (DSBProxy*)self;
     InterlockedIncrement(&g_stops);
+    // G.2: частота Stop НА этом буфере.
+    LONG ri = p->regIndex;
+    if (ri >= 0 && ri < K_MAX_AUDIO_BUFFERS)
+        InterlockedIncrement(&g_bufReg[ri].stops);
     if (InterlockedIncrement(&g_audioLogged) <= kAudioLogLimit)
     {
-        DEEP_SCAN_LOG("Остановка звука (Stop).");
+        DEEP_SCAN_LOG("Остановка звука (Stop) \"%s\".", BufRegName(p));
     }
-    return ((DSBProxy*)self)->inner->Stop();
+    return p->inner->Stop();
 }
 static HRESULT STDMETHODCALLTYPE DSB_Unlock(void* self, LPVOID a, DWORD b, LPVOID c, DWORD d) { return ((DSBProxy*)self)->inner->Unlock(a, b, c, d); }
 static HRESULT STDMETHODCALLTYPE DSB_Restore(void* self)
@@ -266,11 +493,11 @@ static void BuildProxyVtables()
     dsb[20] = (void*)&DSB_Restore;
     s_dsbVtbl = dsb;
 }
-/////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////
 // Detour_DirectSoundCreate8
 // --------------------------------------------------------------------------
 // Перехватываем создание главного объекта DirectSound и подсовываем ПРОКСИ.
-/////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////
 static HRESULT WINAPI Detour_DirectSoundCreate8(LPCGUID pcGuidDevice, LPDIRECTSOUND8* ppDS8, LPUNKNOWN pUnkOuter)
 {
     DEEP_SCAN_LOG("Перехвачен вызов DirectSoundCreate8.");
@@ -299,9 +526,9 @@ static HRESULT WINAPI Detour_DirectSoundCreate8(LPCGUID pcGuidDevice, LPDIRECTSO
     }
     return hr;
 }
-/////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////
 // Detour_DirectSoundCreate (классический)
-/////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////
 static HRESULT WINAPI Detour_DirectSoundCreate(LPCGUID pcGuidDevice, LPDIRECTSOUND* ppDS, LPUNKNOWN pUnkOuter)
 {
     DEEP_SCAN_LOG("Перехвачен вызов DirectSoundCreate (классический).");
@@ -330,18 +557,163 @@ static HRESULT WINAPI Detour_DirectSoundCreate(LPCGUID pcGuidDevice, LPDIRECTSOU
     }
     return hr;
 }
-/////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////
+// Detour_SoundLoad (HealthEngine3 G.2) — центральный загрузчик звуков движка
+///////////////////////////////////////////////////////////////////////////
+static void* __fastcall Detour_SoundLoad(void* self, void* edxUnused, char* FileName, char a3)
+{
+    if (g_inSoundLoadDetour)
+    {
+        if (pOriginal_SoundLoad) return pOriginal_SoundLoad(self, NULL, FileName, a3);
+        return NULL;
+    }
+    g_inSoundLoadDetour = true;
+
+    LONG callNo = InterlockedIncrement(&g_soundLoads);
+    // ВАЖНО: копируем имя ДО оригинала — движок мутирует его (голоса: .wav -> .mp3).
+    char nameBefore[260];
+    SafeCopyStr(nameBefore, sizeof(nameBefore), FileName);
+
+    // Вешаем имя для следующего CreateSoundBuffer ИЗ ЭТОГО ЖЕ ПОТОКА.
+    lstrcpynA(g_pendingSoundName, nameBefore, sizeof(g_pendingSoundName));
+    g_pendingSoundThread = GetCurrentThreadId();
+    InterlockedExchange(&g_pendingSoundValid, 1);
+
+    void* result = NULL;
+    if (pOriginal_SoundLoad) result = pOriginal_SoundLoad(self, NULL, FileName, a3);
+
+    InterlockedExchange(&g_pendingSoundValid, 0);
+
+    if (result != NULL) InterlockedIncrement(&g_soundLoadOk);
+    else InterlockedIncrement(&g_soundLoadFail);
+
+    if (InterlockedIncrement(&g_audioLogged) <= kAudioLogLimit)
+    {
+        if (nameBefore[0] != 0)
+        {
+            char fullPath[400];
+            BuildSoundPath(fullPath, sizeof(fullPath), nameBefore);
+            DWORD attrs = GetFileAttributesA(fullPath);
+            if (attrs != INVALID_FILE_ATTRIBUTES)
+                DEEP_SCAN_LOG("Загрузка звука #%d: \"%s\" [%s] -> %s", (int)callNo, nameBefore,
+                    a3 ? "3D" : "простой", result != NULL ? "УСПЕХ" : "ОШИБКА");
+            else
+                DEEP_SCAN_LOG("Загрузка звука #%d: \"%s\" [%s] -> %s [на диске нет - вероятно из BSA]", (int)callNo, nameBefore,
+                    a3 ? "3D" : "простой", result != NULL ? "УСПЕХ" : "ОШИБКА");
+            DEEP_SCAN_LOG("  -> полный путь: \"%s\"", fullPath);
+        }
+        else
+        {
+            DEEP_SCAN_LOG("Загрузка звука #%d: имя не прочитано [%s] -> %s", (int)callNo,
+                a3 ? "3D" : "простой", result != NULL ? "УСПЕХ" : "ОШИБКА");
+        }
+    }
+
+    g_inSoundLoadDetour = false;
+    return result;
+}
+///////////////////////////////////////////////////////////////////////////
+// Установка хука загрузчика звуков: версия -> верификация байтов -> MinHook
+///////////////////////////////////////////////////////////////////////////
+static DWORD SoundLoadRva(void)
+{
+    switch (mw_version)
+    {
+    case MW_MORROWIND: return 0x1DB0;  // 1.2.0722 (VA 0x401DB0)
+    case MW_TRIBUNAL:  return 0x1E20;  // 1.3.1029 (VA 0x401E20)
+    case MW_BLOODMOON: return 0x1DB0;  // 1.6.1820 (VA 0x401DB0)
+    default: return 0;
+    }
+}
+static const unsigned char* SoundLoadSigForVersion(void)
+{
+    switch (mw_version)
+    {
+    case MW_MORROWIND: return kSoundLoadSigM;
+    case MW_TRIBUNAL:  return kSoundLoadSigMT;
+    case MW_BLOODMOON: return kSoundLoadSigMB;
+    default: return NULL;
+    }
+}
+static bool InstallEngineSoundHook()
+{
+    DWORD rva = SoundLoadRva();
+    const unsigned char* sig = SoundLoadSigForVersion();
+    if (rva == 0 || sig == NULL)
+    {
+        DEEP_SCAN_LOG("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук загрузчика звуков НЕ установлен.", (int)mw_version);
+        return false;
+    }
+    HMODULE base = GetModuleHandleA(NULL);
+    unsigned char* fn = (unsigned char*)base + rva;
+    if (!VerifyEngineBytes(fn, sig, 16))
+    {
+        DEEP_SCAN_LOG("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ: RVA 0x%X не совпал с сигнатурой! Хук загрузчика звуков НЕ установлен.", rva);
+        return false;
+    }
+    MH_STATUS status = MH_CreateHook((LPVOID)fn, (LPVOID)&Detour_SoundLoad, (LPVOID*)&pOriginal_SoundLoad);
+    if (status != MH_OK)
+    {
+        DEEP_SCAN_LOG("  -> ОШИБКА: MH_CreateHook (загрузчик звуков) = %d", (int)status);
+        return false;
+    }
+    status = MH_EnableHook((LPVOID)fn);
+    if (status != MH_OK)
+    {
+        DEEP_SCAN_LOG("  -> ОШИБКА: MH_EnableHook (загрузчик звуков) = %d", (int)status);
+        return false;
+    }
+    DEEP_SCAN_LOG("  -> Хук загрузчика звуков установлен (RVA 0x%X).", rva);
+    return true;
+}
+///////////////////////////////////////////////////////////////////////////
 // InitAudioMonitor
-/////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////
 void InitAudioMonitor()
 {
     DEEP_SCAN_LOG("Инициализация Аудио Монитора...");
     InterlockedExchange(&g_buffersCreated, 0);
+    InterlockedExchange(&g_buffersReleased, 0);
     InterlockedExchange(&g_plays, 0);
     InterlockedExchange(&g_stops, 0);
     InterlockedExchange(&g_restores, 0);
     InterlockedExchange(&g_coopLevels, 0);
     InterlockedExchange(&g_audioLogged, 0);
+    InterlockedExchange(&g_soundLoads, 0);
+    InterlockedExchange(&g_soundLoadOk, 0);
+    InterlockedExchange(&g_soundLoadFail, 0);
+    InterlockedExchange(&g_bufRegUsed, 0);
+    InterlockedExchange(&g_pendingSoundValid, 0);
+    g_pendingSoundName[0] = 0;
+    g_pendingSoundThread = 0;
+    g_inSoundLoadDetour = false;
+    for (int i = 0; i < K_MAX_AUDIO_BUFFERS; ++i)
+    {
+        g_bufReg[i].name[0] = 0;
+        g_bufReg[i].freq = 0;
+        g_bufReg[i].channels = 0;
+        g_bufReg[i].bits = 0;
+        g_bufReg[i].plays = 0;
+        g_bufReg[i].stops = 0;
+        g_bufReg[i].alive = 0;
+    }
+    // Каталог игры для сборки полных путей звуков (HealthEngine3 G.2).
+    {
+        char exePath[MAX_PATH];
+        if (GetModuleFileNameA(NULL, exePath, MAX_PATH) > 0)
+        {
+            lstrcpynA(g_gameDir, exePath, MAX_PATH);
+            int len = lstrlenA(g_gameDir);
+            while (len > 0 && g_gameDir[len - 1] != '\\') --len;
+            g_gameDir[len] = 0;
+            DEEP_SCAN_LOG("  Каталог игры: \"%s\"", g_gameDir);
+        }
+    }
+    // HealthEngine3 G.2: хук центрального загрузчика звуков движка.
+    if (!InstallEngineSoundHook())
+    {
+        DEEP_SCAN_LOG("  -> Имена звуковых файлов будут недоступны; остальной монитор работает.");
+    }
     HMODULE hDSound = GetModuleHandleA("dsound.dll");
     LPVOID pTarget8 = (LPVOID)GetProcAddress(hDSound, "DirectSoundCreate8");
     if (pTarget8 != NULL)
@@ -377,11 +749,11 @@ void InitAudioMonitor()
     {
         DEEP_SCAN_LOG("ПРЕДУПРЕЖДЕНИЕ: DirectSoundCreate не найден в dsound.dll!");
     }
-    DEEP_SCAN_LOG("Аудио Монитор активирован (COM-прокси).");
+    DEEP_SCAN_LOG("Аудио Монитор активирован (COM-прокси + имена файлов).");
 }
-/////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////
 // ShutdownAudioMonitor
-/////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////
 void ShutdownAudioMonitor()
 {
     DEEP_SCAN_LOG("Отключение Аудио Монитора...");
@@ -393,10 +765,85 @@ void ShutdownAudioMonitor()
         LPVOID p2 = (LPVOID)GetProcAddress(hDSound, "DirectSoundCreate");
         if (p2) { MH_DisableHook(p2); MH_RemoveHook(p2); }
     }
+    {
+        DWORD rva = SoundLoadRva();
+        if (rva != 0 && pOriginal_SoundLoad != NULL)
+        {
+            LPVOID fn = (LPVOID)((unsigned char*)GetModuleHandleA(NULL) + rva);
+            MH_DisableHook(fn);
+            MH_RemoveHook(fn);
+        }
+        pOriginal_SoundLoad = NULL;
+    }
+    InterlockedExchange(&g_pendingSoundValid, 0);
+
+    LONG created = g_buffersCreated;
+    LONG released = g_buffersReleased;
+    LONG used = g_bufRegUsed;
+    if (used > K_MAX_AUDIO_BUFFERS) used = K_MAX_AUDIO_BUFFERS;
+
     DEEP_SCAN_LOG("ИТОГИ АУДИОСЕССИИ:");
-    DEEP_SCAN_LOG("  Буферов создано: %d", (int)g_buffersCreated);
+    DEEP_SCAN_LOG("  Загрузок звуковых файлов: %d (успешно %d, ошибок %d)",
+        (int)g_soundLoads, (int)g_soundLoadOk, (int)g_soundLoadFail);
+    DEEP_SCAN_LOG("  Буферов создано: %d, освобождено: %d, НЕ ЗАКРЫТО: %d",
+        (int)created, (int)released, (int)(created - released));
     DEEP_SCAN_LOG("  SetCooperativeLevel: %d, Play: %d, Stop: %d, Restore (после потери): %d",
         (int)g_coopLevels, (int)g_plays, (int)g_stops, (int)g_restores);
+
+    // G.2: незакрытые буферы (leak-список, сначала — до пометок ТОПа).
+    if (used > 0)
+    {
+        LONG aliveCount = 0;
+        for (LONG i = 0; i < used; ++i)
+            if (g_bufReg[i].alive) ++aliveCount;
+        if (aliveCount > 0)
+        {
+            DEEP_SCAN_LOG("  НЕЗАКРЫТЫЕ БУФЕРЫ (%d):", (int)aliveCount);
+            LONG shown = 0;
+            for (LONG i = 0; i < used && shown < 20; ++i)
+            {
+                if (!g_bufReg[i].alive) continue;
+                const char* nm = g_bufReg[i].name;
+                DEEP_SCAN_LOG("    #%d \"%s\" (%u Гц, %u кан., %u бит), Play=%d, Stop=%d",
+                    (int)(i + 1),
+                    (nm[0] ? nm : "(без имени)"),
+                    g_bufReg[i].freq, g_bufReg[i].channels, g_bufReg[i].bits,
+                    (int)g_bufReg[i].plays, (int)g_bufReg[i].stops);
+                ++shown;
+            }
+            if (aliveCount > shown)
+                DEEP_SCAN_LOG("    ... и ещё %d буферов.", (int)(aliveCount - shown));
+        }
+        else
+        {
+            DEEP_SCAN_LOG("  Незакрытых буферов нет (все освобождены).");
+        }
+
+        // G.2: ТОП-10 буферов по частоте Play.
+        LONG top = (used < 10) ? used : 10;
+        for (LONG pass = 0; pass < top; ++pass)
+        {
+            LONG best = -1;
+            LONG bestPlays = 0;
+            for (LONG i = 0; i < used; ++i)
+            {
+                if (g_bufReg[i].plays > bestPlays)
+                {
+                    bestPlays = g_bufReg[i].plays;
+                    best = i;
+                }
+            }
+            if (best < 0 || bestPlays <= 0) break;
+            const char* nm = g_bufReg[best].name;
+            DEEP_SCAN_LOG("  ТОП[%d] \"%s\" — Play: %d, Stop: %d (%u Гц, %u кан., %u бит%s)",
+                (int)(pass + 1),
+                (nm[0] ? nm : "(без имени)"),
+                (int)bestPlays, (int)g_bufReg[best].stops,
+                g_bufReg[best].freq, g_bufReg[best].channels, g_bufReg[best].bits,
+                g_bufReg[best].alive ? ", ЖИВ" : "");
+            InterlockedExchange(&g_bufReg[best].plays, -1); // помечаем выбранным
+        }
+    }
     DEEP_SCAN_LOG("Аудио Монитор отключен.");
 }
-/////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////
