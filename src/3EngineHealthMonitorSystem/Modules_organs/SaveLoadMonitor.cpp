@@ -211,6 +211,31 @@ static DWORD GetNewestSaveSize(void)
     return best;
 }
 
+// Memory snapshot (WorkingSet + Private, KB). SaveLoadCorrelator core (step 2).
+static void SnapshotMem(DWORD* wsKb, DWORD* privKb)
+{
+    PROCESS_MEMORY_COUNTERS_EX mc = { 0 };
+    mc.cb = sizeof(mc);
+    if (K32GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&mc, sizeof(mc)))
+    {
+        *wsKb = (DWORD)(mc.WorkingSetSize / 1024);
+        *privKb = (DWORD)(mc.PrivateUsage / 1024);
+    }
+    else
+    {
+        *wsKb = 0;
+        *privKb = 0;
+    }
+}
+
+// Before/after snapshots (SaveLoadCorrelator, step 2).
+static DWORD g_memBeforeSaveWsKb = 0;
+static DWORD g_memBeforeSavePrivateKb = 0;
+static DWORD g_memAfterSaveWsKb = 0;
+static DWORD g_memAfterSavePrivateKb = 0;
+static DWORD g_memAfterLoadWsKb = 0;
+static DWORD g_memAfterLoadPrivateKb = 0;
+
 // --- Детуры ---
 
 // SAVE: bool __thiscall(this, const char* a2 /*имя*/, char* a3 /*заголовок окна*/).
@@ -227,10 +252,12 @@ static bool __fastcall Detour_SaveGame(void* self, void* edxUnused, const char* 
     SafeCopyStr((DWORD)(DWORD_PTR)a2, name, sizeof(name));
     const char* kind = ClassifySaveName(name);
 
+    SnapshotMem(&g_memBeforeSaveWsKb, &g_memBeforeSavePrivateKb);
     double t0 = NowMs();
     bool result = false;
     if (pOriginal_SaveGame) result = pOriginal_SaveGame(self, NULL, a2, a3);
     double t1 = NowMs();
+    SnapshotMem(&g_memAfterSaveWsKb, &g_memAfterSavePrivateKb);
     LONG ms = (LONG)(t1 - t0);
 
     InterlockedExchangeAdd(&g_saveMs, ms);
@@ -247,6 +274,13 @@ static bool __fastcall Detour_SaveGame(void* self, void* edxUnused, const char* 
             result ? "" : " НЕ УДАЛОСЬ");
     }
 
+    if ((int)n <= kSaveLogLimit)
+    {
+        DEEP_SCAN_LOG("  [corr] SAVE #%d: mem WS %+lld KB, Private %+lld KB.",
+            (int)n,
+            (long long)g_memAfterSaveWsKb - (long long)g_memBeforeSaveWsKb,
+            (long long)g_memAfterSavePrivateKb - (long long)g_memBeforeSavePrivateKb);
+    }
     g_inSaveDetour = false;
     return result;
 }
@@ -281,6 +315,7 @@ static char __fastcall Detour_LoadGame(void* self, void* edxUnused, int a2)
     char result = 0;
     if (pOriginal_LoadGame) result = pOriginal_LoadGame(self, NULL, a2);
     double t1 = NowMs();
+    SnapshotMem(&g_memAfterLoadWsKb, &g_memAfterLoadPrivateKb);
     LONG ms = (LONG)(t1 - t0);
 
     InterlockedExchangeAdd(&g_loadMs, ms);
@@ -298,6 +333,13 @@ static char __fastcall Detour_LoadGame(void* self, void* edxUnused, int a2)
             (result == 0) ? " НЕ УДАЛОСЬ" : "");
     }
 
+    if ((int)n <= kSaveLoadLogLimit)
+    {
+        DEEP_SCAN_LOG("  [corr] LOAD #%d: mem WS %+lld KB, Private %+lld KB (not returned after load).",
+            (int)n,
+            (long long)g_memAfterLoadWsKb - (long long)g_memBeforeLoadWsKb,
+            (long long)g_memAfterLoadPrivateKb - (long long)g_memBeforeLoadPrivateKb);
+    }
     g_inLoadDetour = false;
     return result;
 }
