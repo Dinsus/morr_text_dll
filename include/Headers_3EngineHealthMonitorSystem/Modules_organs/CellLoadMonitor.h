@@ -6,4 +6,8 @@ void InitCellLoadMonitor();
 
 // Функция для корректного отключения Монитора Загрузки Клеток
 void ShutdownCellLoadMonitor();
+
+// Геттеры атомарных счётчиков для анализаторов (MemoryLeakAnalyzer).
+long CellLoadMonitor_GetChangeCount();
+long CellLoadMonitor_Get3dLoadCount();
 /////////////////////////////////////////////////////////////////////////////

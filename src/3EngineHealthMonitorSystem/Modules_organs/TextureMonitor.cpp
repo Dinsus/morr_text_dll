@@ -489,3 +489,16 @@ void ShutdownTextureMonitor()
     DEEP_SCAN_LOG("Монитор Текстур отключен.");
 }
 /////////////////////////////////////////////////////////////////////////////
+
+// ---------------------------------------------------------------------------
+// Геттеры атомарных счётчиков для анализаторов (MemoryLeakAnalyzer).
+// ---------------------------------------------------------------------------
+long TextureMonitor_GetLoadRequests()
+{
+    return (long)g_texLoadRequests;
+}
+
+long TextureMonitor_GetReleased()
+{
+    return (long)g_texReleased;
+}

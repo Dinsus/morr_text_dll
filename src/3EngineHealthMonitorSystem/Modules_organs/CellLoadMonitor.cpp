@@ -960,3 +960,16 @@ void ShutdownCellLoadMonitor()
     DEEP_SCAN_LOG("Монитор Загрузки Клеток отключен.");
 }
 /////////////////////////////////////////////////////////////////////////////
+
+// ---------------------------------------------------------------------------
+// Геттеры атомарных счётчиков для анализаторов (MemoryLeakAnalyzer).
+// ---------------------------------------------------------------------------
+long CellLoadMonitor_GetChangeCount()
+{
+    return (long)g_cellChanges;
+}
+
+long CellLoadMonitor_Get3dLoadCount()
+{
+    return (long)g_cell3dLoads;
+}

@@ -146,6 +146,7 @@ set(SOURCE_DLL
 	src/3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/PatternMatcher.cpp
 	src/3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/StackTracer.cpp
 	src/3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/TemporalAnalyzer.cpp
+	src/3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/MemoryLeakAnalyzer.cpp
 	
 	
 )

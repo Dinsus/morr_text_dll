@@ -8,7 +8,8 @@
 #include <vector>
 #include "Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/PatternMatcher.h"     // Подключаем "Детектива"
 #include "Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/TemporalAnalyzer.h"   // Подключаем "Аналитика Ритма"
-#include "Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/ModConflictAnalyzer.h" // Фаза 3.3: порядок загрузки модов
+#include "Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/ModConflictAnalyzer.h"
+#include "Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/MemoryLeakAnalyzer.h" // Фаза 3.3: порядок загрузки модов
 /////////////////////////////////////////////////////////////////////////////
 // Фаза 3.3: "Пророк" — связки «мод X > событие Y».
 // --------------------------------------------------------------------------
@@ -156,6 +157,7 @@ void InitCorrelationEngine()
     InitPatternMatcher();
     // Запускаем "Аналитика Ритма" (TemporalAnalyzer) - тренды и штормы.
     InitTemporalAnalyzer();
+    InitMemoryLeakAnalyzer();
     // Запускаем "Пророка" (собственный поток) - связки «мод X > событие Y».
     g_bStopCorrel = false;
     g_hCorrelThread = CreateThread(NULL, 0, CorrelatorThread, NULL, 0, NULL);
@@ -186,6 +188,7 @@ void ShutdownCorrelationEngine()
     // 2. Останавливаем "Детектива" и "Аналитика Ритма".
     ShutdownPatternMatcher();
     ShutdownTemporalAnalyzer();
+    ShutdownMemoryLeakAnalyzer();
     DEEP_SCAN_LOG("Интеллектуальное Ядро отключено.");
 }
 /////////////////////////////////////////////////////////////////////////////
