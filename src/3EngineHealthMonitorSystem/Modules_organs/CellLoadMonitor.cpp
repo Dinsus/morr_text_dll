@@ -81,6 +81,23 @@ static const unsigned char kCell3dSigMB[24] = {
     0x00, 0x51, 0x56, 0x8B
 };
 
+// Сигнатура смены ВНЕШНЕЙ активной клетки (24 байта, per-версия; телепорт по экстерьерам).
+static const unsigned char kCellChangeExtSigM[24] = {
+    0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x14, 0x8B, 0x45, 0x08, 0x56,
+    0x57, 0x50, 0x8B, 0xF1, 0x6A, 0x02, 0xE8, 0x5B, 0x5D, 0x00,
+    0x00, 0xA1, 0xA0, 0x67
+};
+static const unsigned char kCellChangeExtSigMT[24] = {
+    0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x14, 0x8B, 0x45, 0x08, 0x56,
+    0x57, 0x50, 0x8B, 0xF1, 0x6A, 0x02, 0xE8, 0x7B, 0x5D, 0x00,
+    0x00, 0xA1, 0x20, 0xCE
+};
+static const unsigned char kCellChangeExtSigMB[24] = {
+    0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x14, 0x8B, 0x45, 0x08, 0x56,
+    0x57, 0x50, 0x8B, 0xF1, 0x6A, 0x02, 0xE8, 0xFB, 0x5D, 0x00,
+    0x00, 0xA1, 0xE0, 0x67
+};
+
 // ---------------------------------------------------------------------------
 // Раскладка по версиям.
 // ---------------------------------------------------------------------------
@@ -92,6 +109,9 @@ struct CellLoadLayout
     DWORD cell3dRva;            // хук B: загрузка 3D клетки
     DWORD cell3dSigLen;         // 24
     const unsigned char* cell3dSig;
+    DWORD changeExtRva;         // хук A2: смена ВНЕШНЕЙ активной клетки (телепорт по экстерьерам)
+    DWORD changeExtSigLen;      // 24
+    const unsigned char* changeExtSig;
     DWORD cacheDwordOff;        // кэш 3D-узла в клетке (dword-индекс: 11 = байт 0x2C, 44 = байт 0xB0)
     DWORD refsOff1;             // байт-смещение первого реф-листа клетки (0 = неизвестно)
     DWORD refsOff2;             // байт-смещение второго реф-листа клетки (0 = неизвестно)
@@ -100,16 +120,19 @@ struct CellLoadLayout
 static const CellLoadLayout kLayoutM = {
     0x837A0, 24, kCellChangeSigM,
     0xDB330, 24, kCell3dSigM,
+    0x83EC0, 24, kCellChangeExtSigM,
     11, 0, 0
 };
 static const CellLoadLayout kLayoutMT = {
     0x84800, 24, kCellChangeSigMT,
     0xDD4F0, 24, kCell3dSigMT,
+    0x84F90, 24, kCellChangeExtSigMT,
     11, 0, 0
 };
 static const CellLoadLayout kLayoutMB = {
     0x89050, 24, kCellChangeSigMB,
     0xE2330, 24, kCell3dSigMB,
+    0x897E0, 24, kCellChangeExtSigMB,
     44, 48, 64
 };
 
@@ -120,6 +143,8 @@ typedef int(__fastcall* CELL_CHANGE_T)(void* self, void* edxUnused, int newCell,
 typedef int(__fastcall* CELL_3D_T)(void* self, void* edxUnused);
 static CELL_CHANGE_T pOriginal_CellChange = NULL;
 static CELL_3D_T    pOriginal_Cell3D = NULL;
+typedef int(__fastcall* CELL_CHANGE_EXT_T)(void* self, void* edxUnused, float* pos);
+static CELL_CHANGE_EXT_T pOriginal_CellChangeExt = NULL;
 
 // ---------------------------------------------------------------------------
 // Состояние монитора.
@@ -127,8 +152,10 @@ static CELL_3D_T    pOriginal_Cell3D = NULL;
 static volatile bool  g_cellMonitorInitialized = false;
 static volatile bool  g_inCellChangeDetour = false;
 static volatile bool  g_inCell3dDetour = false;
+static volatile bool  g_inCellChangeExtDetour = false;
 
-static volatile LONG g_cellChanges = 0;      // вызовов смены клетки (хук A)
+static volatile LONG g_cellChanges = 0;      // вызовов смены клетки (хук A, интерьер)
+static volatile LONG g_extCellChanges = 0; // вызовов смены ВНЕШНЕЙ клетки (хук A2, экстерьер)
 static volatile LONG g_cellChangeSame = 0;   // повторный вход в ту же клетку
 static volatile LONG g_cell3dCalls = 0;      // всего вызовов 3D (хук B)
 static volatile LONG g_cell3dRepeats = 0;    // из них с уже готовым кэшем (не логируются)
@@ -720,6 +747,35 @@ static int __fastcall Detour_Cell3D(void* self, void* edxUnused)
 }
 
 // ---------------------------------------------------------------------------
+// Детур A2: смена ВНЕШНЕЙ активной клетки (телепорт по экстерьерам).
+// Только атомарный счётчик + лог: новая клетка грузится асинхронно стримером,
+// поэтому реестр/имена здесь НЕ трогаем (их ведёт хук B, загрузка 3D).
+// ---------------------------------------------------------------------------
+static int __fastcall Detour_CellChangeExt(void* self, void* edxUnused, float* pos)
+{
+    if (g_inCellChangeExtDetour)
+    {
+        if (pOriginal_CellChangeExt) return pOriginal_CellChangeExt(self, NULL, pos);
+        return 0;
+    }
+    g_inCellChangeExtDetour = true;
+
+    LONG callNo = InterlockedIncrement(&g_extCellChanges);
+
+    int result = 0;
+    if (pOriginal_CellChangeExt) result = pOriginal_CellChangeExt(self, NULL, pos);
+
+    if (callNo <= kCellChangeLogLimit)
+    {
+        InterlockedIncrement(&g_cellChangeLogged);
+        DEEP_SCAN_LOG("Смена ВНЕШНЕЙ активной клетки #%d (телепорт/переход по экстерьеру).", (int)callNo);
+    }
+
+    g_inCellChangeExtDetour = false;
+    return result;
+}
+
+// ---------------------------------------------------------------------------
 // SetupLayout
 // ---------------------------------------------------------------------------
 static bool SetupLayout(void)
@@ -752,7 +808,7 @@ static bool SetupLayout(void)
 void InitCellLoadMonitor()
 {
     DEEP_SCAN_LOG("Инициализация Монитора Загрузки Клеток...");
-    if (g_cellMonitorInitialized || pOriginal_CellChange != NULL || pOriginal_Cell3D != NULL)
+    if (g_cellMonitorInitialized || pOriginal_CellChange != NULL || pOriginal_Cell3D != NULL || pOriginal_CellChangeExt != NULL)
     {
         DEEP_SCAN_LOG("  -> Уже инициализирован, пропускаю.");
         return;
@@ -784,6 +840,7 @@ void InitCellLoadMonitor()
 
     unsigned char* fnChange = (unsigned char*)base + g_layout.changeRva;
     unsigned char* fn3d = (unsigned char*)base + g_layout.cell3dRva;
+    unsigned char* fnChangeExt = (unsigned char*)base + g_layout.changeExtRva;
 
     if (!VerifyEngineBytes(fnChange, g_layout.changeSig, g_layout.changeSigLen))
     {
@@ -799,6 +856,13 @@ void InitCellLoadMonitor()
     }
     DEEP_SCAN_LOG("  -> Верификация байтов пройдена (загрузка 3D, RVA 0x%X).", g_layout.cell3dRva);
 
+    if (!VerifyEngineBytes(fnChangeExt, g_layout.changeExtSig, g_layout.changeExtSigLen))
+    {
+        DEEP_SCAN_LOG("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ (смена ВНЕШНЕЙ клетки): адрес 0x%p (RVA 0x%X) не совпал с сигнатурой! Хук НЕ установлен.", (void*)fnChangeExt, g_layout.changeExtRva);
+        return;
+    }
+    DEEP_SCAN_LOG("  -> Верификация байтов пройдена (смена ВНЕШНЕЙ клетки, RVA 0x%X).", g_layout.changeExtRva);
+
     MH_STATUS st1 = MH_CreateHook((LPVOID)fnChange, (LPVOID)&Detour_CellChange, (LPVOID*)&pOriginal_CellChange);
     if (st1 != MH_OK)
     {
@@ -811,11 +875,18 @@ void InitCellLoadMonitor()
         DEEP_SCAN_LOG("  -> ОШИБКА: MH_CreateHook (загрузка 3D) = %d", (int)st2);
         return;
     }
+    MH_STATUS st3 = MH_CreateHook((LPVOID)fnChangeExt, (LPVOID)&Detour_CellChangeExt, (LPVOID*)&pOriginal_CellChangeExt);
+    if (st3 != MH_OK)
+    {
+        DEEP_SCAN_LOG("  -> ОШИБКА: MH_CreateHook (смена ВНЕШНЕЙ клетки) = %d", (int)st3);
+        return;
+    }
     st1 = MH_EnableHook((LPVOID)fnChange);
     st2 = MH_EnableHook((LPVOID)fn3d);
-    if (st1 != MH_OK || st2 != MH_OK)
+    st3 = MH_EnableHook((LPVOID)fnChangeExt);
+    if (st1 != MH_OK || st2 != MH_OK || st3 != MH_OK)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: MH_EnableHook = %d / %d", (int)st1, (int)st2);
+        DEEP_SCAN_LOG("  -> ОШИБКА: MH_EnableHook = %d / %d / %d", (int)st1, (int)st2, (int)st3);
         return;
     }
 
@@ -826,6 +897,7 @@ void InitCellLoadMonitor()
     }
 
     InterlockedExchange(&g_cellChanges, 0);
+    InterlockedExchange(&g_extCellChanges, 0);
     InterlockedExchange(&g_cellChangeSame, 0);
     InterlockedExchange(&g_cell3dCalls, 0);
     InterlockedExchange(&g_cell3dRepeats, 0);
@@ -846,7 +918,7 @@ void InitCellLoadMonitor()
     InterlockedExchange(&g_siteOutsideMs, 0);
 
     g_cellMonitorInitialized = true;
-    DEEP_SCAN_LOG("  -> 2 хука установлены (смена клетки 0x%X, загрузка 3D 0x%X). Монитор Загрузки Клеток активен.", g_layout.changeRva, g_layout.cell3dRva);
+    DEEP_SCAN_LOG("  -> 3 хука установлены (смена клетки 0x%X, загрузка 3D 0x%X, смена ВНЕШНЕЙ клетки 0x%X). Монитор Загрузки Клеток активен.", g_layout.changeRva, g_layout.cell3dRva, g_layout.changeExtRva);
 }
 
 // ---------------------------------------------------------------------------
@@ -862,18 +934,22 @@ void ShutdownCellLoadMonitor()
         {
             LPVOID fnChange = (LPVOID)((unsigned char*)base + g_layout.changeRva);
             LPVOID fn3d = (LPVOID)((unsigned char*)base + g_layout.cell3dRva);
+            LPVOID fnChangeExt = (LPVOID)((unsigned char*)base + g_layout.changeExtRva);
             MH_DisableHook(fnChange);
             MH_RemoveHook(fnChange);
             MH_DisableHook(fn3d);
             MH_RemoveHook(fn3d);
+            MH_DisableHook(fnChangeExt);
+            MH_RemoveHook(fnChangeExt);
         }
         pOriginal_CellChange = NULL;
         pOriginal_Cell3D = NULL;
+        pOriginal_CellChangeExt = NULL;
         g_cellMonitorInitialized = false;
     }
 
-    DEEP_SCAN_LOG("ИТОГИ КЛЕТОЧНОЙ СЕССИИ: смен активной клетки = %d (повторный вход в ту же = %d), вызовов 3D = %d (повторных с готовым кэшем = %d), реальных загрузок 3D = %d, уникальных клеток = %d, переиспользований адреса = %d, сумма референсов = %d.",
-        (int)g_cellChanges, (int)g_cellChangeSame,
+    DEEP_SCAN_LOG("ИТОГИ КЛЕТОЧНОЙ СЕССИИ: смен активной клетки (интерьер) = %d, смен ВНЕШНЕЙ клетки = %d (повторный вход в ту же = %d), вызовов 3D = %d (повторных с готовым кэшем = %d), реальных загрузок 3D = %d, уникальных клеток = %d, переиспользований адреса = %d, сумма референсов = %d.",
+        (int)g_cellChanges, (int)g_extCellChanges, (int)g_cellChangeSame,
         (int)g_cell3dCalls, (int)g_cell3dRepeats, (int)g_cell3dLoads,
         (int)g_cellCount, (int)g_cellPtrReuse, (int)g_cellRefsTotal);
 

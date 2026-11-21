@@ -14,6 +14,7 @@
 //   A: M sub_4E68D0 (RVA 0x0E68D0) / MT sub_4E8BC0 (0x0E8BC0) / MB sub_4EE0A0 (0x0EE0A0)
 //   B: M sub_4E5F30 (RVA 0x0E5F30) / MT sub_4E8200 (0x0E8200) / MB sub_4ED6C0 (0x0ED6C0)
 //   C (валидатор, старый хук): M 0x2AE290 / MT 0x2BAA60 / MB 0x2C3790
+//   D (выгрузка модели, G.4 слепые зоны): M 0x0EA290 / MT 0x0EC780 / MB 0x0F1BB0
 
 // Сигнатура валидатора (27 байт, общая для трёх версий):
 //   81 ec a8 00 00 00 53 55 56 57 8d 44 24 38 89 4c 24 10 8b 49 58 68 80 00 00 00 50
@@ -31,6 +32,21 @@ static const unsigned char kCreateModelSigM[16]  = { 0x6A,0xFF,0x68,0xE5,0x76,0x
 static const unsigned char kCreateModelSigMT[16] = { 0x6A,0xFF,0x68,0xE5,0x3F,0x72,0x00,0x64,0xA1,0x00,0x00,0x00,0x00,0x50,0x64,0x89 };
 static const unsigned char kCreateModelSigMB[16] = { 0x6A,0xFF,0x68,0x55,0xD4,0x72,0x00,0x64,0xA1,0x00,0x00,0x00,0x00,0x50,0x64,0x89 };
 
+// G.4 (слепые зоны): сигнатура удаления модели из хэш-мапы (16 байт, общая для трёх версий).
+// sub_XXXXXX(this=хэш-мапа, key=имя модели) — remove; в бинаре ДВЕ копии (модель-менеджер + др. мапа).
+static const unsigned char kRemoveModelSig[16] = {
+    0x53, 0x55, 0x8B, 0x6C, 0x24, 0x0C, 0x56, 0x57,
+    0x8B, 0xF1, 0x8B, 0x06, 0x55, 0xFF, 0x50, 0x04
+};
+
+// G.4 (слепые зоны): сигнатура освобождения геометрии модели (24 байта, общая для трёх версий).
+// sub_XXXXXX(this=запись модели в хэш-мапе) — релиз субресурса при смене клетки.
+static const unsigned char kModelReleaseSig[24] = {
+    0x8B, 0x41, 0x44, 0x85, 0xC0, 0x74, 0x21, 0x83,
+    0x38, 0x02, 0x74, 0x08, 0x8B, 0x40, 0x04, 0x85,
+    0xC0, 0x75, 0xF4, 0xC3, 0x85, 0xC0, 0x74, 0x10
+};
+
 // int __thiscall sub_XXXXXX(int this, char* name) — менеджер моделей: кэш-поиск по имени,
 // при промахе вызывает создателя модели. Возвращает модель (int).
 typedef int(__fastcall* GET_MODEL_T)(void* self, void* edxUnused, char* name);
@@ -44,6 +60,16 @@ static CREATE_MODEL_T pOriginal_CreateModel = NULL;
 // int __thiscall sub_XXXXXX(int this) — валидатор NIF. this+4 = версия.
 typedef char(__fastcall* NIF_VALIDATE_T)(void* self, void* edxUnused);
 static NIF_VALIDATE_T pOriginal_NifValidate = NULL;
+
+// char __thiscall sub_XXXXXX(void* hashMap, const char* key) — удаление модели из хэш-мапы
+// менеджера моделей (освобождение при счётчике использования до 0). Возвращает 0/1.
+typedef char(__fastcall* REMOVE_MODEL_T)(void* self, void* edxUnused, const char* key);
+static REMOVE_MODEL_T pOriginal_RemoveModel = NULL;
+
+// int __thiscall sub_XXXXXX(void* modelEntry) — освобождение геометрии модели
+// (вызывается при смене клетки для каждого узла модель-хэш-мапы).
+typedef int(__fastcall* MODEL_RELEASE_T)(void* self, void* edxUnused);
+static MODEL_RELEASE_T pOriginal_ModelRelease = NULL;
 
 static volatile bool g_nifMonitorInitialized = false;
 static volatile bool g_inNifDetour = false;
@@ -61,6 +87,13 @@ static const LONG kModelLogLimit = 100;     // лимит детальных логов
 static const LONG kModelErrLogLimit = 50;   // лимит логов ошибок
 
 // Каталог игры (для полных путей). Уникальное имя — защита от LTCG-слияния статиков.
+static volatile bool g_inRemoveModelDetour = false;
+static volatile LONG g_modelUnloads = 0;      // выгрузок моделей (хук D)
+static volatile LONG g_modelUnloadLogged = 0; // логов выгрузок выдано
+static volatile bool g_inModelReleaseDetour = false;
+static volatile LONG g_modelGeomReleases = 0;   // выгрузок геометрии (хук E, cell change)
+static volatile LONG g_modelGeomLogged = 0;
+
 static char g_mdlGameDir[MAX_PATH] = { 0 };
 
 // Таблица имён моделей: имя -> число упоминаний (для ТОП-10).
@@ -191,6 +224,28 @@ static DWORD CreateModelRva(void)
     }
 }
 
+static DWORD RemoveModelRva(void)
+{
+    switch (mw_version)
+    {
+    case MW_MORROWIND: return 0x0EA290;  // 1.2.0722 (VA 0x4EA290)
+    case MW_TRIBUNAL:  return 0x0EC780;  // 1.3.1029 (VA 0x4EC780)
+    case MW_BLOODMOON: return 0x0F1BB0;  // 1.6.1820 (VA 0x4F1BB0)
+    default: return 0;
+    }
+}
+
+static DWORD ModelReleaseRva(void)
+{
+    switch (mw_version)
+    {
+    case MW_MORROWIND: return 0x0E4270;  // 1.2.0722 (VA 0x4E4270)
+    case MW_TRIBUNAL:  return 0x0E6540;  // 1.3.1029 (VA 0x4E6540)
+    case MW_BLOODMOON: return 0x0EBA00;  // 1.6.1820 (VA 0x4EBA00)
+    default: return 0;
+    }
+}
+
 static const unsigned char* GetModelSig(void)
 {
     switch (mw_version)
@@ -310,6 +365,66 @@ static const char** __fastcall Detour_CreateModel(void* self, void* edxUnused, c
 /////////////////////////////////////////////////////////////////////////////
 // Detour_NifValidate — валидатор заголовка NIF (хук C, старый).
 /////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////
+// Detour_RemoveModel — выгрузка модели (хук D, G.4 слепые зоны).
+/////////////////////////////////////////////////////////////////////////////
+static char __fastcall Detour_RemoveModel(void* self, void* edxUnused, const char* key)
+{
+    if (g_inRemoveModelDetour)
+    {
+        if (pOriginal_RemoveModel) return pOriginal_RemoveModel(self, NULL, key);
+        return 0;
+    }
+    g_inRemoveModelDetour = true;
+
+    LONG unloadNo = InterlockedIncrement(&g_modelUnloads);
+    char safeName[160] = { 0 };
+    if (key != NULL) lstrcpynA(safeName, key, 160);
+    if (unloadNo <= kModelLogLimit)
+    {
+        InterlockedIncrement(&g_modelUnloadLogged);
+        DEEP_SCAN_LOG("Выгрузка модели #%d: \"%s\"", (int)unloadNo, safeName);
+    }
+
+    char result = 0;
+    if (pOriginal_RemoveModel)
+    {
+        result = pOriginal_RemoveModel(self, NULL, key);
+    }
+
+    g_inRemoveModelDetour = false;
+    return result;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+// Detour_ModelRelease — освобождение геометрии модели (хук E, G.4 слепые зоны).
+/////////////////////////////////////////////////////////////////////////////
+static int __fastcall Detour_ModelRelease(void* self, void* edxUnused)
+{
+    if (g_inModelReleaseDetour)
+    {
+        if (pOriginal_ModelRelease) return pOriginal_ModelRelease(self, NULL);
+        return 0;
+    }
+    g_inModelReleaseDetour = true;
+
+    LONG relNo = InterlockedIncrement(&g_modelGeomReleases);
+    if (relNo <= kModelLogLimit)
+    {
+        InterlockedIncrement(&g_modelGeomLogged);
+        DEEP_SCAN_LOG("Выгрузка геометрии модели #%d (cell change).", (int)relNo);
+    }
+
+    int result = 0;
+    if (pOriginal_ModelRelease)
+    {
+        result = pOriginal_ModelRelease(self, NULL);
+    }
+
+    g_inModelReleaseDetour = false;
+    return result;
+}
+
 static char __fastcall Detour_NifValidate(void* self, void* edxUnused)
 {
     if (g_inNifDetour)
@@ -408,6 +523,28 @@ void InitModelMonitor()
         any = true;
     }
 
+    DWORD rvaD = RemoveModelRva();
+    if (rvaD == 0)
+    {
+        DEEP_SCAN_LOG("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук выгрузки моделей не установлен.", (int)mw_version);
+    }
+    else if (InstallModelHook("выгрузка модели (remove из хэш-мапы)", rvaD, kRemoveModelSig, sizeof(kRemoveModelSig),
+                              (void*)&Detour_RemoveModel, (void**)&pOriginal_RemoveModel))
+    {
+        any = true;
+    }
+
+    DWORD rvaE = ModelReleaseRva();
+    if (rvaE == 0)
+    {
+        DEEP_SCAN_LOG("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук выгрузки геометрии не установлен.", (int)mw_version);
+    }
+    else if (InstallModelHook("выгрузка геометрии модели (cell change)", rvaE, kModelReleaseSig, sizeof(kModelReleaseSig),
+                              (void*)&Detour_ModelRelease, (void**)&pOriginal_ModelRelease))
+    {
+        any = true;
+    }
+
     if (!any)
     {
         DEEP_SCAN_LOG("  -> НИ ОДИН хук не установлен, монитор остался неактивен.");
@@ -421,6 +558,10 @@ void InitModelMonitor()
     InterlockedExchange(&g_modelLoads, 0);
     InterlockedExchange(&g_modelReqLogged, 0);
     InterlockedExchange(&g_modelLoadLogged, 0);
+    InterlockedExchange(&g_modelUnloads, 0);
+    InterlockedExchange(&g_modelUnloadLogged, 0);
+    InterlockedExchange(&g_modelGeomReleases, 0);
+    InterlockedExchange(&g_modelGeomLogged, 0);
     ZeroMemory(g_modelNames, sizeof(g_modelNames));
     g_nifMonitorInitialized = true;
     DEEP_SCAN_LOG("  -> Монитор Моделей активен.");
@@ -459,11 +600,27 @@ void ShutdownModelMonitor()
             MH_RemoveHook(fn);
             pOriginal_CreateModel = NULL;
         }
+        DWORD rvaD = RemoveModelRva();
+        if (rvaD != 0 && pOriginal_RemoveModel != NULL)
+        {
+            LPVOID fn = (LPVOID)((unsigned char*)base + rvaD);
+            MH_DisableHook(fn);
+            MH_RemoveHook(fn);
+            pOriginal_RemoveModel = NULL;
+        }
+        DWORD rvaE = ModelReleaseRva();
+        if (rvaE != 0 && pOriginal_ModelRelease != NULL)
+        {
+            LPVOID fn = (LPVOID)((unsigned char*)base + rvaE);
+            MH_DisableHook(fn);
+            MH_RemoveHook(fn);
+            pOriginal_ModelRelease = NULL;
+        }
         g_nifMonitorInitialized = false;
     }
 
-    DEEP_SCAN_LOG("ИТОГИ МОДЕЛЬНОЙ СЕССИИ: NIF-проверок = %d, ошибок валидации = %d; запросов моделей = %d, фактических загрузок = %d.",
-        (int)g_nifCalls, (int)g_nifFailed, (int)g_modelRequests, (int)g_modelLoads);
+    DEEP_SCAN_LOG("ИТОГИ МОДЕЛЬНОЙ СЕССИИ: NIF-проверок = %d, ошибок валидации = %d; запросов моделей = %d, фактических загрузок = %d, выгрузок из кэша = %d, выгрузок геометрии (cell change) = %d, ЖИВЫХ МОДЕЛЕЙ = %d.",
+        (int)g_nifCalls, (int)g_nifFailed, (int)g_modelRequests, (int)g_modelLoads, (int)g_modelUnloads, (int)g_modelGeomReleases, (int)(g_modelLoads - g_modelUnloads));
 
     // ТОП-10 имён моделей (сортировка выбором по убыванию).
     char topNames[10][128];
