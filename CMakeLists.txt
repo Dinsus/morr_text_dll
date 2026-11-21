@@ -135,6 +135,7 @@ set(SOURCE_DLL
     src/3EngineHealthMonitorSystem/Modules_organs/ScriptMonitor.cpp
     src/3EngineHealthMonitorSystem/Modules_organs/SaveLoadMonitor.cpp
     src/3EngineHealthMonitorSystem/Modules_organs/TextureMonitor.cpp
+    src/3EngineHealthMonitorSystem/Modules_organs/MgeFootprintMonitor.cpp
     
     # 4c. "Мозг" (Анализ и Диагностика)
 	src/3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/ConflictReporter.cpp

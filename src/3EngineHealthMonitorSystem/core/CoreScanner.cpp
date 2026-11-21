@@ -15,6 +15,7 @@
 #include "Headers_3EngineHealthMonitorSystem/Modules_organs/TextureMonitor.h"     // "будим от сна" наш монитор текстур Морровинда
 #include "Headers_3EngineHealthMonitorSystem/Modules_organs/ObjectCollisionMonitor.h" // "будим от сна" наш монитор коллизий предметов
 #include "Headers_3EngineHealthMonitorSystem/Modules_organs/CellLoadMonitor.h"        // "будим от сна" наш монитор загрузки клеток
+#include "Headers_3EngineHealthMonitorSystem/Modules_organs/MgeFootprintMonitor.h"   // MGE footprint (G.4 step 4)
 #include "Headers_3EngineHealthMonitorSystem/Modules_organs/SaveLoadMonitor.h"        // монитор сохранений/загрузок (G.3)
 #include "Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/CrashDumpSystem.h" // "будим от сна" нашего Патологоанатома
 #include "Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/ModConflictAnalyzer.h"// "будим от сна" наш архивариус по конфликтам
@@ -42,6 +43,8 @@ void InitCellLoadMonitor();
 void ShutdownCellLoadMonitor();
 void InitSaveLoadMonitor();
 void ShutdownSaveLoadMonitor();
+void InitMgeFootprintMonitor();
+void ShutdownMgeFootprintMonitor();
 void InitModConflictAnalyzer();
 void ShutdownModConflictAnalyzer();
 void InitEventStream();
@@ -159,6 +162,7 @@ void InitCoreScanner()
     { 
         InitSaveLoadMonitor();
     }
+    InitMgeFootprintMonitor();  // passive MGE footprint (no hooks)
     if (g_scannerConfig.modConflictAnalyzer) 
     { 
         InitModConflictAnalyzer();
@@ -235,6 +239,7 @@ void ShutdownCoreScanner()
     {
         ShutdownSaveLoadMonitor();
     }
+    ShutdownMgeFootprintMonitor();
     if (g_scannerConfig.modConflictAnalyzer)
     {
         ShutdownModConflictAnalyzer();
