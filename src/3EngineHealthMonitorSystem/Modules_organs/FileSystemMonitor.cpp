@@ -5,12 +5,36 @@
 #include "Headers_3EngineHealthMonitorSystem/Core/CoreScannerDefines.h"
 #include "Headers_3EngineHealthMonitorSystem/Modules_organs/FileSystemMonitor.h"
 #include "MinHook.h"
+#include "mw_layout.h"
 // --- 1. Создаём "память" для хранения оригинальных функций ---
 // Нам нужно сохранить указатели на настоящие CreateFileA/CreateFileW, чтобы вызывать их после нашей работы.
 typedef HANDLE(WINAPI* CREATEFILEA_T)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
 typedef HANDLE(WINAPI* CREATEFILEW_T)(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
 CREATEFILEA_T pOriginal_CreateFileA = NULL;
 CREATEFILEW_T pOriginal_CreateFileW = NULL;
+/////////////////////////////////////////////////////////////////////////////
+// G.4 (шаг 5): хук центрального ридера ресурсов (off_7C29E4 = sub_47A810).
+// --------------------------------------------------------------------------
+// Через него движок читает ВСЕ ресурсы по ЛОГИЧЕСКОМУ имени: и loose-файлы
+// из папок (их видит и CreateFileA/W), и файлы из BSA-архивов (которые мимо
+// CreateFile невидимы). Вердикт в логе - определённый: "ПОЛНАЯ ПАПКА"
+// (путь до файла) или "БСА-АРХИВ" (имя архива).
+typedef int(__cdecl* BSA_READER_T)(const char* name, int mode, int bufSize);
+BSA_READER_T pOriginal_BsaReader = NULL;
+static LPVOID g_bsaReaderFn = NULL;
+static volatile bool g_inBsaDetour = false;
+static volatile LONG g_bsaCalls = 0;      // всего вызовов ридера
+static volatile LONG g_bsaLoose = 0;      // из них ресурс лежал в папке
+static volatile LONG g_bsaArchived = 0;   // из них ресурс лежал в BSA
+static volatile LONG g_bsaNotFound = 0;   // из них ресурс не найден
+static volatile LONG g_bsaLogged = 0;     // сколько залогировано детально
+static const LONG kBsLogLimit = 200;      // лимит детальных логов ридера
+static const LONG kBsStatLimit = 20000;   // лимит разрешения (папка/БСА)
+// Адреса, выводимые ИЗ захуканной функции (одинаковы в M/MT/MB):
+// резолвер = fn + 0x8C + rel32 (call sub_47A960 на +0x87),
+// менеджер архивов = *(DWORD*)(fn + 0x9E) (mov ecx,[abs] на +0x9C).
+static int(__cdecl* g_pBsaResolve)(const char*, char*) = NULL;
+static DWORD g_bsaManagerVa = 0;
 static volatile bool g_inFileDetour = false; // Фаза 1.2: НЕ __declspec(thread)! CreateFileA может вызваться из ранней
 // инициализации потока (LdrpGetNewTlsVector), когда TLS-вектор потока ещё не создан - доступ
 // к TLS-переменной даст AV по нулевому __tls_array (см. MemoryMonitor.cpp).
@@ -63,6 +87,32 @@ static bool FsIsSystemPath(const char* path)
     if (g_ownTextDirLen && _strnicmp(path, g_ownTextDir, g_ownTextDirLen) == 0) return true;
     return false;
 }
+/////////////////////////////////////////////////////////////////////////////
+// VerifyEngineBytes (локальная копия, как в других мониторах)
+// --------------------------------------------------------------------------
+static bool VerifyEngineBytes(const unsigned char* addr, const unsigned char* sig, size_t len)
+{
+    for (size_t i = 0; i < len; ++i)
+    {
+        if (addr[i] != sig[i]) return false;
+    }
+    return true;
+}
+/////////////////////////////////////////////////////////////////////////////
+// G.4 (шаг 5): раскладка BSA-ридера по версиям (RVA + 16-байт сигнатура).
+// --------------------------------------------------------------------------
+struct FsBsaLayout
+{
+    DWORD readerRva;
+    DWORD sigLen;
+    const unsigned char* sig;
+};
+static const unsigned char kBsaReaderSigM[]  = { 0x64,0xA1,0x00,0x00,0x00,0x00,0x6A,0xFF,0x68,0x6C,0x53,0x71,0x00,0x50,0x64,0x89 };
+static const unsigned char kBsaReaderSigMT[] = { 0x64,0xA1,0x00,0x00,0x00,0x00,0x6A,0xFF,0x68,0x1C,0x1C,0x72,0x00,0x50,0x64,0x89 };
+static const unsigned char kBsaReaderSigMB[] = { 0x64,0xA1,0x00,0x00,0x00,0x00,0x6A,0xFF,0x68,0x6C,0xB0,0x72,0x00,0x50,0x64,0x89 };
+static const FsBsaLayout kBsaLayoutM  = { 0x75B10, 16, kBsaReaderSigM };
+static const FsBsaLayout kBsaLayoutMT = { 0x76140, 16, kBsaReaderSigMT };
+static const FsBsaLayout kBsaLayoutMB = { 0x7A810, 16, kBsaReaderSigMB };
 /////////////////////////////////////////////////////////////////////////////
 // G.2: FsDecodeAccess / FsDispositionName
 // --------------------------------------------------------------------------
@@ -377,6 +427,100 @@ static HANDLE WINAPI Detour_CreateFileW(
     return hFile;
 }
 /////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////
+// Detour_BsaReader
+// --------------------------------------------------------------------------
+// ВТОРОЙ глаз файлового монитора: вызывается ВМЕСТО ридера ресурсов.
+// Сначала отдаём управление оригиналу, затем резолвим так же, как игра
+// (2 = в BSA, 1 = папка, 0 = не найдено) и пишем честный вердикт.
+/////////////////////////////////////////////////////////////////////////////
+static int __cdecl Detour_BsaReader(const char* name, int mode, int bufSize)
+{
+    if (g_inBsaDetour)
+    {
+        return pOriginal_BsaReader(name, mode, bufSize);
+    }
+    g_inBsaDetour = true;
+
+    // Сначала оригинал: игра делает свою работу как обычно.
+    int result = pOriginal_BsaReader(name, mode, bufSize);
+
+    // Дальше - только наблюдение (первые kBsStatLimit несистемных вызовов).
+    LONG callNo = InterlockedIncrement(&g_bsaCalls);
+    if (callNo <= kBsStatLimit && name != NULL && name[0] != 0 && !FsIsSystemPath(name))
+    {
+        int verdict = 0;
+        char resolved[780];
+        resolved[0] = 0;
+        if (mode == 1)
+        {
+            // Прямое чтение: вызывающий сам знает путь к файлу.
+            verdict = 1;
+            lstrcpynA(resolved, name, sizeof(resolved) - 1);
+        }
+        else if (g_pBsaResolve != NULL)
+        {
+            verdict = g_pBsaResolve(name, resolved);
+        }
+
+        if (verdict == 2)
+        {
+            InterlockedIncrement(&g_bsaArchived);
+        }
+        else if (verdict == 1)
+        {
+            InterlockedIncrement(&g_bsaLoose);
+        }
+        else
+        {
+            InterlockedIncrement(&g_bsaNotFound);
+        }
+
+        if (InterlockedIncrement(&g_bsaLogged) <= kBsLogLimit)
+        {
+            void* retAddr = _ReturnAddress();
+            if (verdict == 2)
+            {
+                // Имя архива из кэша менеджера: *(manager+4) = нода архива,
+                // имя лежит в ноде по смещению +176 (strcpy(this+176, имя)).
+                char arc[280];
+                arc[0] = 0;
+                if (g_bsaManagerVa != 0)
+                {
+                    DWORD mgr = *(DWORD*)g_bsaManagerVa;
+                    if (mgr != 0)
+                    {
+                        DWORD node = *(DWORD*)(mgr + 4);
+                        if (node != 0)
+                        {
+                            const char* p = (const char*)(node + 176);
+                            if (_strnicmp(p, "Data Files\\", 11) == 0) p += 11;
+                            if (p[0] != 0) lstrcpynA(arc, p, sizeof(arc) - 1);
+                        }
+                    }
+                }
+                DEEP_SCAN_LOG("BSA-ридер: \"%s\" -> БСА-АРХИВ: \"%s\" | ret=0x%08X",
+                    name, arc[0] ? arc : "?", (unsigned)(DWORD_PTR)retAddr);
+            }
+            else if (verdict == 1)
+            {
+                char full[560];
+                BuildFsPath(full, sizeof(full), resolved);
+                DEEP_SCAN_LOG("BSA-ридер: \"%s\" -> ПОЛНАЯ ПАПКА: \"%s\" | ret=0x%08X",
+                    name, full, (unsigned)(DWORD_PTR)retAddr);
+            }
+            else
+            {
+                DEEP_SCAN_LOG("BSA-ридер: \"%s\" -> НЕ НАЙДЕН | ret=0x%08X",
+                    name, (unsigned)(DWORD_PTR)retAddr);
+            }
+        }
+    }
+
+    g_inBsaDetour = false;
+    return result;
+}
+
 // InitFileSystemMonitor
 // --------------------------------------------------------------------------
 // Активирует наш "шпионский" модуль.
@@ -429,6 +573,11 @@ void InitFileSystemMonitor()
     InterlockedExchange(&g_fsNotFound, 0);
     InterlockedExchange(&g_fsLogged, 0);
     InterlockedExchange(&g_fsErrLogged, 0);
+    InterlockedExchange(&g_bsaCalls, 0);
+    InterlockedExchange(&g_bsaLoose, 0);
+    InterlockedExchange(&g_bsaArchived, 0);
+    InterlockedExchange(&g_bsaNotFound, 0);
+    InterlockedExchange(&g_bsaLogged, 0);
     // Создаём хуки. Цель - CreateFileA/CreateFileW из kernel32.dll.
     // Указатели берём через GetProcAddress, чтобы не зависеть от импорт-таблицы.
     HMODULE hKernel32 = GetModuleHandleA("kernel32.dll");
@@ -464,6 +613,76 @@ void InitFileSystemMonitor()
     {
         DEEP_SCAN_LOG("ПРЕДУПРЕЖДЕНИЕ: CreateFileW не найден в kernel32.dll!");
     }
+    // G.4 (шаг 5): хук центрального ридера ресурсов (BSA + loose).
+    {
+        const FsBsaLayout* lay = NULL;
+        switch (mw_version)
+        {
+        case MW_MORROWIND: lay = &kBsaLayoutM; break;
+        case MW_TRIBUNAL:  lay = &kBsaLayoutMT; break;
+        case MW_BLOODMOON: lay = &kBsaLayoutMB; break;
+        default:           lay = NULL; break;
+        }
+        if (lay == NULL)
+        {
+            DEEP_SCAN_LOG("ПРЕДУПРЕЖДЕНИЕ: неизвестная версия движка - хук BSA-ридера пропущен.");
+        }
+        else
+        {
+            unsigned char* fn = (unsigned char*)GetModuleHandleA(NULL) + lay->readerRva;
+            if (!VerifyEngineBytes(fn, lay->sig, lay->sigLen))
+            {
+                DEEP_SCAN_LOG("ПРЕДУПРЕЖДЕНИЕ: сигнатура BSA-ридера не совпала - хук пропущен.");
+            }
+            else if (MH_CreateHook(fn, &Detour_BsaReader, reinterpret_cast<LPVOID*>(&pOriginal_BsaReader)) != MH_OK)
+            {
+                DEEP_SCAN_LOG("ОШИБКА: Не удалось создать хук для BSA-ридера!");
+            }
+            else if (MH_EnableHook(fn) != MH_OK)
+            {
+                DEEP_SCAN_LOG("ОШИБКА: Не удалось включить хук для BSA-ридера!");
+            }
+            else
+            {
+                g_bsaReaderFn = fn;
+                // Резолвер и менеджер архивов выводим из самой функции
+                // (call rel32 на +0x87 и mov ecx,[abs] на +0x9C - оффсеты
+                // проверены и одинаковы во всех трёх версиях M/MT/MB).
+                if (fn[0x87] == 0xE8)
+                {
+                    g_pBsaResolve = (int(__cdecl*)(const char*, char*))(fn + 0x8C + *(LONG*)(fn + 0x88));
+                }
+                if (fn[0x9C] == 0x8B && fn[0x9D] == 0x0D)
+                {
+                    g_bsaManagerVa = *(DWORD*)(fn + 0x9E);
+                }
+                // Список BSA из Morrowind.ini (секция [Archives]) - контекст лога.
+                {
+                    char iniPath[MAX_PATH];
+                    lstrcpynA(iniPath, g_fsGameDir, MAX_PATH - 16);
+                    lstrcatA(iniPath, "Morrowind.ini");
+                    char keys[4096];
+                    GetPrivateProfileStringA("Archives", NULL, "", keys, sizeof(keys) - 1, iniPath);
+                    char arcList[1024];
+                    arcList[0] = 0;
+                    int pos = 0;
+                    for (const char* k = keys; *k != 0; k += lstrlenA(k) + 1)
+                    {
+                        char val[120];
+                        GetPrivateProfileStringA("Archives", k, "", val, sizeof(val) - 1, iniPath);
+                        if (val[0] == 0) continue;
+                        int len = lstrlenA(val);
+                        if (pos + len + 2 >= (int)sizeof(arcList)) break;
+                        if (pos > 0) { arcList[pos++] = ','; arcList[pos++] = ' '; }
+                        lstrcpynA(arcList + pos, val, sizeof(arcList) - pos - 1);
+                        pos += len;
+                    }
+                    DEEP_SCAN_LOG("BSA-ридер: архивы из Morrowind.ini [Archives]: %s", arcList[0] ? arcList : "(пусто)");
+                }
+                DEEP_SCAN_LOG("Хук на BSA-ридер установлен.");
+            }
+        }
+    }
     DEEP_SCAN_LOG("Файловый Монитор активирован. Хук на CreateFileA установлен.");
 }
 /////////////////////////////////////////////////////////////////////////////
@@ -484,6 +703,13 @@ void ShutdownFileSystemMonitor()
     {
         MH_DisableHook(pCreateFileW);
         MH_RemoveHook(pCreateFileW);
+    }
+    // G.4 (шаг 5): снимаем хук BSA-ридера.
+    if (g_bsaReaderFn != NULL)
+    {
+        MH_DisableHook(g_bsaReaderFn);
+        MH_RemoveHook(g_bsaReaderFn);
+        g_bsaReaderFn = NULL;
     }
     // Итоговая сводка за сессию (Фаза 1.4/2.1).
     DEEP_SCAN_LOG("ИТОГИ СЕССИИ: вызовов = %d, ошибок = %d, из них \"файл не найден\" = %d (детально: %d вызовов, %d ошибок)",
@@ -536,6 +762,10 @@ void ShutdownFileSystemMonitor()
         InterlockedExchange(&best->count, 0);
         best->addr = 0;
     }
+    // G.4 (шаг 5): итоги BSA-ридера.
+    DEEP_SCAN_LOG("BSA-ридер ИТОГИ (по первым %d вызовам): всего = %d (полная папка = %d, БСА-архив = %d, не найдено = %d; детально = %d)",
+        (int)kBsStatLimit, (int)g_bsaCalls, (int)g_bsaLoose, (int)g_bsaArchived, (int)g_bsaNotFound,
+        (int)(g_bsaLogged < kBsLogLimit ? g_bsaLogged : kBsLogLimit));
     DEEP_SCAN_LOG("Файловый Монитор отключен.");
 }
 /////////////////////////////////////////////////////////////////////////////
