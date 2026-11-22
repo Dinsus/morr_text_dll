@@ -1,3 +1,17 @@
+v3.02.2 (SaveCleaner — savegame cleaner, 2026-11-22)
+
+New SaveCleaner module: saves are cleaned right in the game, without external tools.
+- After every save (F5, menu, autosave) text.dll checks the savegame and removes
+  four kinds of "dirt": bad deletes, orphan contents, debris records of removed
+  mods, and overriding leveled lists.
+- Before every rewrite a backup copy <name>.ess.scbak is created;
+  the journal is savecleaner.log in the game folder.
+- The algorithms reproduce "Repair All" from Wrye Mash (Morrowind Modding Wiki /
+  the Wrye Mash project) — parity verified on real saves (first live cleanup on
+  a modded build: 14 globals of removed mods).
+- Everything is OFF by default: [SaveCleaner] section in angel.ini (Enabled=0).
+  Details — SaveCleaner.txt; self-test — tools\SaveCleanerSelfTest.
+
 v3.02.1 (HealthEngine3 — final: G.2-G.7 closed, 2026-11-22)
 
 The HealthEngine3 phase is fully complete (accepted by the user; tests on all 5 installs, including Fullrest Repack + Tamriel Rebuilt):
