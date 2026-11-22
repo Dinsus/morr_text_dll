@@ -27,6 +27,7 @@
 #include <stdio.h> // <-- Добавлено для нашего "лога первого вздоха"
 #include "Headers_2HelperFunctions/AngelLogger.h" // Фаза 1.1: FlushAngelLogs при выгрузке
 #include "Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/CrashDumpSystem.h" // Фаза 1.3: CrashNow-харнесс (ANGEL_TEST_BUILD)
+#include "Headers_4SaveCleaner/SaveCleaner.h" // HealthEngine4: пост-обработка сейвов
 
 HMODULE g_hModule = NULL; // Память для хранения хэндла нашей DLL
 BOOL PRIVATE Initialize(void);
@@ -253,6 +254,13 @@ BOOL PRIVATE Initialize(void)
         CreateFirstLightLog("Initialize: Запуск InitCoreScanner (Глубинный Сканер)...");
         InitCoreScanner();
     }
+    // 5. SaveCleaner (HealthEngine4): пост-обработка сейвов сразу после записи.
+    // Гейт [SaveCleaner] Enabled=0 по умолчанию. Работает во ВСЕХ версиях.
+    if (GetPrivateProfileInt("SaveCleaner", "Enabled", 0, ".\\Angel.ini") != 0)
+    {
+        CreateFirstLightLog("Initialize: Запуск InitSaveCleaner (SaveCleaner)...");
+        InitSaveCleaner();
+    }
     CreateFirstLightLog("Initialize: Все системы успешно инициализированы.");
     return TRUE;
 }
@@ -265,12 +273,14 @@ static BOOL PRIVATE Unload(void)
         // быть включён и в M, поэтому гасим его тоже; ShutdownCoreScanner сам
         // проверяет enableScanner и при выключенном сканере просто выходит.
         FreeVanillaData();
+        ShutdownSaveCleaner();
         ShutdownCoreScanner();
         // Выписываем накопленные строки лога перед выходом (Фаза 1.1).
         FlushAngelLogs(false);
         return TRUE;
     }
     // Отключаем модули в обратном порядке
+    ShutdownSaveCleaner();
     ShutdownCoreScanner();
     UnloadDialogEngine();
     // Выписываем накопленные строки лога перед выходом (Фаза 1.1).
