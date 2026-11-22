@@ -40,6 +40,7 @@ include_directories(
     include/Headers_3EngineHealthMonitorSystem/Core       						# Ядро "Глубинного Сканера"
     include/Headers_3EngineHealthMonitorSystem/Modules_organs 					# "Органы чувств" Сканера
     include/Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics # "Мозг" Сканера
+    include/Headers_4SaveCleaner                                              	# SaveCleaner (пост-обработка сейвов)
 	include/Headers_4OverlayInjector/											# Steam Overlay
     libs/minhook/include                                						# Заголовок для MinHook
 	libs/d3d8/include															# Заголовок для D3D8
@@ -53,6 +54,7 @@ include_directories(
     ${CMAKE_SOURCE_DIR}/include/Headers_3EngineHealthMonitorSystem/Core                             # Ядро "Глубинного Сканера"
     ${CMAKE_SOURCE_DIR}/include/Headers_3EngineHealthMonitorSystem/Modules_organs                   # "Органы чувств" Сканера
     ${CMAKE_SOURCE_DIR}/include/Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics # "Мозг" Сканера
+    ${CMAKE_SOURCE_DIR}/include/Headers_4SaveCleaner                                                  # SaveCleaner (пост-обработка сейвов)
 	${CMAKE_SOURCE_DIR}/include/Headers_4OverlayInjector/					 						# Steam Overlay
     ${CMAKE_SOURCE_DIR}/libs/minhook/include                                                        # Заголовки MinHook
     ${CMAKE_SOURCE_DIR}/libs/d3d8/include                                                           # Заголовки D3D8
@@ -149,6 +151,12 @@ set(SOURCE_DLL
 	src/3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/StackTracer.cpp
 	src/3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/TemporalAnalyzer.cpp
 	src/3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/MemoryLeakAnalyzer.cpp
+
+    # --- 5. SaveCleaner (пост-обработка сейвов, HealthEngine4) ---
+    src/4SaveCleaner/SaveCleaner.cpp
+    src/4SaveCleaner/EssParser.cpp
+    src/4SaveCleaner/EsmReader.cpp
+    src/4SaveCleaner/SaveRepair.cpp
 	
 	
 )
@@ -186,6 +194,28 @@ target_include_directories(text PUBLIC
     ${CMAKE_SOURCE_DIR}/include/Headers_3EngineHealthMonitorSystem/Core
     ${CMAKE_SOURCE_DIR}/include/Headers_3EngineHealthMonitorSystem/Modules_organs
     ${CMAKE_SOURCE_DIR}/include/Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics
+    ${CMAKE_SOURCE_DIR}/include/Headers_4SaveCleaner
     ${CMAKE_SOURCE_DIR}/libs/minhook/include
     ${CMAKE_SOURCE_DIR}/libs/d3d8/include
 )
+
+# --- SaveCleaner SelfTest (консольный EXE, НЕ входит в text.dll) ---
+# Проверяет РЕАЛЬНЫЙ код EssParser.cpp + SaveRepair.cpp на мутированной копии
+# сейва (оригинал на диске не трогается). Сборка: --target savecleaner_selftest
+add_executable(savecleaner_selftest
+    tools/SaveCleanerSelfTest/main.cpp
+    src/4SaveCleaner/EssParser.cpp
+    src/4SaveCleaner/EsmReader.cpp
+    src/4SaveCleaner/SaveRepair.cpp
+)
+set_target_properties(savecleaner_selftest PROPERTIES EXCLUDE_FROM_ALL TRUE)
+target_include_directories(savecleaner_selftest PRIVATE
+    ${CMAKE_SOURCE_DIR}/tools/SaveCleanerSelfTest/stub_include   # stub stdafx.h ПЕРВЫМ — не тянет ядро
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/include/Headers_4SaveCleaner
+    ${CMAKE_SOURCE_DIR}/include/Headers_2HelperFunctions
+)
+set_target_properties(savecleaner_selftest PROPERTIES
+    MSVC_RUNTIME_LIBRARY "MultiThreaded"
+)
+target_link_libraries(savecleaner_selftest PRIVATE Shlwapi.lib)
