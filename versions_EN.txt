@@ -1,3 +1,12 @@
+v3.02.1 (HealthEngine3 — final: G.2-G.7 closed, 2026-11-22)
+
+The HealthEngine3 phase is fully complete (accepted by the user; tests on all 5 installs, including Fullrest Repack + Tamriel Rebuilt):
+- G.4: full audit of all 12 monitors against the real engine functions (IDA) and blind spots closed — FileSystemMonitor now sees reads from BSA archives ("BSA-ARCHIVE: name.bsa" / "FULL FOLDER: path"), CellLoadMonitor counts EXTERIOR cell changes (teleports), ModelMonitor counts geometry unloads; new MgeFootprintMonitor prints the MGE XE footprint (4 memory pools from mgeXE.log).
+- G.5: the "eternal texture cache" investigation — the cache lives in cold pages (costs no physical memory), the real limit is the 32-bit process commit; added heap hygiene after each load (HeapHygiene) and a memory watchdog (WatchdogPrivateMB — an in-game warning near the limit; threshold auto-picks: 3500 MB with MCP, 1900 for vanilla).
+- G.6: byte-level verification (IDA) DISPROVED the myth "loading a save does not clean the old world" — the engine honestly tears the world down; added the save inspector (SaveInspector): contents of every save (cells, corpses, scripts, globals, quests, fog-of-war map); F5/menu/autosave all write the same format.
+- G.7: verification on Fullrest Repack + Tamriel Rebuilt passed.
+- New developer tools: tools\scripts\save_inspector.py (.ess parser) and the G5-texture-leak-notes.md investigation journal; HealthEngine3-continue.md — status "DONE", lessons 1-20.
+
 v3.02 (HealthEngine3 — deep monitors, 2026-11-21)
 
 Deep Scanner upgraded to "names and numbers" (accepted by the user, tested on 5 installs):
