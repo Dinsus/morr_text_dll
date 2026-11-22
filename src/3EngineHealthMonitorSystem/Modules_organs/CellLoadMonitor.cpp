@@ -806,10 +806,21 @@ static int __fastcall Detour_CellChangeExt(void* self, void* edxUnused, float* p
 
     LONG callNo = InterlockedIncrement(&g_extCellChanges);
 
-    int result = 0;
+        // G.6 дожимка: запомнить ѕќ »ƒј≈ћ”ё внешнюю клетку (self[43]) ƒќ оригинала.
+    DWORD oldCell = 0;
+    if (self != NULL)
+    {
+        __try { oldCell = *(DWORD*)((DWORD)self + 0xAC); }
+        __except (EXCEPTION_EXECUTE_HANDLER) { oldCell = 0; }
+    }
+
+int result = 0;
     if (pOriginal_CellChangeExt) result = pOriginal_CellChangeExt(self, NULL, pos);
 
-    // G.5: после смены ¬Ќ≈ЎЌ≈… клетки Ч LRU-выселение вечного кэша моделей
+        // G.6 дожимка: честно пометить покинутую клетку выгруженной в реестре.
+    if (g_useRegistry && oldCell != 0) NoteCellUnloaded(oldCell);
+
+// G.5: после смены ¬Ќ≈ЎЌ≈… клетки Ч LRU-выселение вечного кэша моделей
     // (внутри no-op, пока angel.ini [DeepScanner] ModelCacheEvict=0).
     ModelMonitor_EvictLRU();
 
