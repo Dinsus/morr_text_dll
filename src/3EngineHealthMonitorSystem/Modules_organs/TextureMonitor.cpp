@@ -53,6 +53,20 @@ static const unsigned char kReleaseTextureSig[16] = { 0x56, 0x8B, 0xF1, 0x8B, 0x
 typedef int(__fastcall* RELEASE_TEXTURE_T)(void* self, void* edxUnused);
 static RELEASE_TEXTURE_T pOriginal_ReleaseTexture = NULL;
 
+// G.5: деструктор 0x48-обЄртки текстуры Ч единственна€ точка смерти обЄртки
+// (разрушение мира при Load, выгрузка клеток в MGE). ’укаем, чтобы вычЄркивать
+// мЄртвые указатели из таблицы переиспользовани€ (иначе Ч битый указатель,
+// access violation в фабрике, как в тесте 21.11.2026 на F9).
+// —игнатуры (7 байт, SEH-пролог):
+//   1.2.0722 RVA 0x2BFBF0: 6a ff 68 1e d4 71 00
+//   1.3.1029 RVA 0x2CC470: 6a ff 68 5e 9d 72 00
+//   1.6.1820 RVA 0x2D5240: 6a ff 68 5e 32 73 00
+static const unsigned char kWrapDtorSigM[7]  = { 0x6A, 0xFF, 0x68, 0x1E, 0xD4, 0x71, 0x00 };
+static const unsigned char kWrapDtorSigMT[7] = { 0x6A, 0xFF, 0x68, 0x5E, 0x9D, 0x72, 0x00 };
+static const unsigned char kWrapDtorSigMB[7] = { 0x6A, 0xFF, 0x68, 0x5E, 0x32, 0x73, 0x00 };
+typedef void (__fastcall* TEX_WRAP_DTOR_T)(void* self, void* edxUnused);
+static TEX_WRAP_DTOR_T pOriginal_WrapperDtor = NULL;
+
 static volatile bool g_textureMonitorInitialized = false;
 static volatile bool g_inDdsDetour = false;
 static volatile bool g_inLoadDetour = false;
@@ -63,6 +77,89 @@ static volatile LONG g_ddsFailed = 0;       // валидаци€ не прошла
 static volatile LONG g_ddsLogged = 0;       // детальных логов выдано
 static volatile LONG g_texLoadRequests = 0; // запросов загрузки текстур
 static volatile LONG g_texReleased = 0;     // выгрузок пиксельных данных
+
+// G.5 (фикс вечного кэша): движок ”ћ≈≈“ переиспользовать обЄртки текстур Ч
+// DDS-фабрика сравнивает 5 стабильных полей (ширина/высота/параметры/мип-каунт)
+// и возвращает переданную обЄртку как есть. Ќо NIF-путь зовЄт LoadTexture с a3=0
+// (обход кэша) и каждый повторный телепорт плодит свежие обЄртки + пиксельные
+// данные, которые никто никогда не освобождает (Release-слот = заглушка).
+// ћы подмен€ем a3=0 на прошлую обЄртку этого же имени: фабрика сама решит,
+// совпали ли параметры. Ќе совпали Ч создаст новую, как раньше (регресса нет).
+// ¬ј∆Ќќ (тест 21.11.2026): обЄртки вечны “ќЋ№ ќ внутри сессии мира Ч при Load
+// движок разрушает мир и освобождает все обЄртки (dtor), а MGE выгружает их и
+// при смене клеток. ѕоэтому таблица инвалидируетс€ хуком на dtor обЄртки
+// (Detour_WrapperDtor). “аблица только дл€ *.dds (фабрика F2 Ч единственна€,
+// чей reuse проверен по байтам).
+#define K_MAX_REUSE_TEX 1024
+typedef struct TexReuseEntry {
+    volatile LONG hash;      // FNV-1a (case-insensitive) имени; 0 = пусто
+    char name[128];
+    volatile LONG wrapper;   // указатель на 0x48-обЄртку (вечна всю сессию)
+} TexReuseEntry;
+static TexReuseEntry g_reuseMap[K_MAX_REUSE_TEX];
+static volatile LONG g_reuseEnabled = 0;      // флаг: angel.ini [DeepScanner] TextureReuse=1
+static volatile LONG g_reuseSubstituted = 0; // попыток подмены a3
+static volatile LONG g_reuseReused = 0;      // подмена сработала (result == cached)
+static volatile LONG g_reuseFresh = 0;       // создано новых обЄрток
+static volatile LONG g_reuseStored = 0;      // зан€тых слотов таблицы
+
+static int EndsWithDds(const char* s)
+{
+    if (s == NULL) return 0;
+    int n = lstrlenA(s);
+    if (n < 4) return 0;
+    const char* p = s + n - 4;
+    return (p[0] == '.' && (p[1] == 'd' || p[1] == 'D') && (p[2] == 'd' || p[2] == 'D') && (p[3] == 's' || p[3] == 'S'));
+}
+
+static LONG HashNameCI(const char* s)
+{
+    LONG h = 2166136261u;
+    if (s != NULL)
+    {
+        for (const char* p = s; *p; ++p)
+        {
+            unsigned char c = (unsigned char)*p;
+            if (c >= 'A' && c <= 'Z') c = (unsigned char)(c - 'A' + 'a');
+            h ^= c;
+            h *= 16777619u;
+        }
+    }
+    if (h == 0) h = 0x9E3779B9u;
+    return h;
+}
+
+static void* ReuseFind(const char* name)
+{
+    if (name == NULL || name[0] == 0 || !EndsWithDds(name)) return NULL;
+    LONG h = HashNameCI(name);
+    TexReuseEntry* e = &g_reuseMap[(DWORD)h & (K_MAX_REUSE_TEX - 1)];
+    if (e->hash == h && e->name[0] != 0 && lstrcmpiA(e->name, name) == 0)
+        return (void*)(LONG_PTR)InterlockedExchangeAdd(&e->wrapper, 0);
+    return NULL;
+}
+
+static void ReuseRecord(const char* name, void* wrapper)
+{
+    if (name == NULL || name[0] == 0 || wrapper == NULL || !EndsWithDds(name)) return;
+    LONG h = HashNameCI(name);
+    TexReuseEntry* e = &g_reuseMap[(DWORD)h & (K_MAX_REUSE_TEX - 1)];
+    // 1) тот же хэш и то же им€ Ч обновл€ем указатель
+    if (e->hash == h && e->name[0] != 0 && lstrcmpiA(e->name, name) == 0)
+    {
+        InterlockedExchange(&e->wrapper, (LONG)(LONG_PTR)wrapper);
+        return;
+    }
+    // 2) свободный слот Ч захватываем
+    if (InterlockedCompareExchange(&e->hash, h, 0) == 0)
+    {
+        lstrcpynA(e->name, name, sizeof(e->name));
+        InterlockedExchange(&e->wrapper, (LONG)(LONG_PTR)wrapper);
+        InterlockedIncrement(&g_reuseStored);
+    }
+    // 3) коллизи€ Ч пропускаем (потер€ одного слота дл€ фикса некритична)
+}
+
 static const LONG kTextureLogLimit = 100;   // лимит детальных логов
 static const LONG kTextureErrLogLimit = 50; // лимит логов ошибок
 
@@ -219,6 +316,28 @@ static DWORD ReleaseTextureRva(void)
     }
 }
 
+static DWORD WrapperDtorRva(void)
+{
+    switch (mw_version)
+    {
+    case MW_MORROWIND: return 0x2BFBF0;  // 1.2.0722 (VA 0x6BFBF0)
+    case MW_TRIBUNAL:  return 0x2CC470;  // 1.3.1029 (VA 0x6CC470)
+    case MW_BLOODMOON: return 0x2D5240;  // 1.6.1820 (VA 0x6D5240)
+    default: return 0;
+    }
+}
+
+static const unsigned char* WrapDtorSigForVersion(void)
+{
+    switch (mw_version)
+    {
+    case MW_MORROWIND: return kWrapDtorSigM;
+    case MW_TRIBUNAL:  return kWrapDtorSigMT;
+    case MW_BLOODMOON: return kWrapDtorSigMB;
+    default: return NULL;
+    }
+}
+
 static const unsigned char* LoadTextureSigForVersion(void)
 {
     switch (mw_version)
@@ -292,8 +411,32 @@ static int __fastcall Detour_LoadTexture(void* self, void* edxUnused, LPCSTR lpT
     char nameBefore[260];
     SafeCopyStr(nameBefore, sizeof(nameBefore), lpText);
 
+    int a3Use = a3;
+    void* cached = NULL;
+    if (g_reuseEnabled && a3 == 0 && nameBefore[0] != 0)
+    {
+        cached = ReuseFind(nameBefore);
+        if (cached != NULL)
+        {
+            a3Use = (int)(LONG_PTR)cached;
+            InterlockedIncrement(&g_reuseSubstituted);
+        }
+    }
+
     int result = 0;
-    if (pOriginal_LoadTexture) result = pOriginal_LoadTexture(self, NULL, lpText, a3);
+    if (pOriginal_LoadTexture) result = pOriginal_LoadTexture(self, NULL, lpText, a3Use);
+
+    // G.5: если создалась Ќќ¬јя обЄртка (перва€ загрузка имени или параметры
+    // не совпали) Ч кладЄм еЄ в таблицу дл€ следующих загрузок.
+    if (g_reuseEnabled && a3 == 0 && result != 0 && (void*)(LONG_PTR)result != cached)
+    {
+        ReuseRecord(nameBefore, (void*)(LONG_PTR)result);
+        InterlockedIncrement(&g_reuseFresh);
+    }
+    else if (cached != NULL && (void*)(LONG_PTR)result == cached)
+    {
+        InterlockedIncrement(&g_reuseReused);
+    }
 
     if (nameBefore[0] != 0)
     {
@@ -340,6 +483,28 @@ static int __fastcall Detour_ReleaseTexture(void* self, void* edxUnused)
 
     g_inReleaseDetour = false;
     return result;
+}
+
+///////////////////////////////////////////////////////////////////////////
+// Detour_WrapperDtor Ч смерть 0x48-обЄртки: вычЄркиваем еЄ из таблицы G.5.
+// “олько счЄтчики и сканирование —¬ќ≈… таблицы Ч без логов в гор€чем пути.
+///////////////////////////////////////////////////////////////////////////
+static volatile LONG g_wrapDtorCalls = 0;        // смертей обЄрток за сессию
+static volatile LONG g_wrapDtorInvalidated = 0;  // вычеркнуто записей из таблицы
+
+static void __fastcall Detour_WrapperDtor(void* self, void* edxUnused)
+{
+    InterlockedIncrement(&g_wrapDtorCalls);
+    for (int i = 0; i < K_MAX_REUSE_TEX; ++i)
+    {
+        if (g_reuseMap[i].hash != 0 && (void*)(LONG_PTR)InterlockedExchangeAdd(&g_reuseMap[i].wrapper, 0) == self)
+        {
+            g_reuseMap[i].hash = 0;
+            g_reuseMap[i].wrapper = 0;
+            InterlockedIncrement(&g_wrapDtorInvalidated);
+        }
+    }
+    if (pOriginal_WrapperDtor) pOriginal_WrapperDtor(self, NULL);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -404,6 +569,7 @@ void InitTextureMonitor()
     any = InstallMonitorHook("DDS-парсер", DdsParseRva(), kDdsParseSig, sizeof(kDdsParseSig), (LPVOID)&Detour_DdsParse, (LPVOID*)&pOriginal_DdsParse) || any;
     any = InstallMonitorHook("«агрузчик текстур", LoadTextureRva(), LoadTextureSigForVersion(), 16, (LPVOID)&Detour_LoadTexture, (LPVOID*)&pOriginal_LoadTexture) || any;
     any = InstallMonitorHook("ќсвобождение пиксельных данных", ReleaseTextureRva(), kReleaseTextureSig, sizeof(kReleaseTextureSig), (LPVOID)&Detour_ReleaseTexture, (LPVOID*)&pOriginal_ReleaseTexture) || any;
+    any = InstallMonitorHook("ƒеструктор обЄртки текстуры (G.5)", WrapperDtorRva(), WrapDtorSigForVersion(), 7, (LPVOID)&Detour_WrapperDtor, (LPVOID*)&pOriginal_WrapperDtor) || any;
 
     if (!any)
     {
@@ -422,6 +588,24 @@ void InitTextureMonitor()
     {
         g_texNames[i].name[0] = 0;
         g_texNames[i].count = 0;
+    }
+    g_reuseEnabled = (GetPrivateProfileIntA("DeepScanner", "TextureReuse", 0, ".\\Angel.ini") != 0);
+    InterlockedExchange(&g_reuseSubstituted, 0);
+    InterlockedExchange(&g_reuseReused, 0);
+    InterlockedExchange(&g_reuseFresh, 0);
+    InterlockedExchange(&g_reuseStored, 0);
+    InterlockedExchange(&g_wrapDtorCalls, 0);
+    InterlockedExchange(&g_wrapDtorInvalidated, 0);
+    if (g_reuseEnabled && pOriginal_WrapperDtor == NULL)
+    {
+        g_reuseEnabled = 0;
+        DEEP_SCAN_LOG("  -> Ѕ≈«ќѕј—Ќќ—“№: dtor-хук не установлен Ч переиспользование G.5 ќ“ Ћё„≈Ќќ (иначе битые указатели после Load).");
+    }
+    for (int i = 0; i < K_MAX_REUSE_TEX; ++i)
+    {
+        g_reuseMap[i].hash = 0;
+        g_reuseMap[i].name[0] = 0;
+        g_reuseMap[i].wrapper = 0;
     }
     g_textureMonitorInitialized = true;
     DEEP_SCAN_LOG("  -> ћонитор “екстур активен.");
@@ -457,13 +641,24 @@ void ShutdownTextureMonitor()
             MH_DisableHook(fn);
             MH_RemoveHook(fn);
         }
+        rva = WrapperDtorRva();
+        if (rva != 0 && pOriginal_WrapperDtor != NULL)
+        {
+            LPVOID fn = (LPVOID)((unsigned char*)base + rva);
+            MH_DisableHook(fn);
+            MH_RemoveHook(fn);
+        }
         pOriginal_DdsParse = NULL;
         pOriginal_LoadTexture = NULL;
         pOriginal_ReleaseTexture = NULL;
+        pOriginal_WrapperDtor = NULL;
         g_textureMonitorInitialized = false;
     }
     DEEP_SCAN_LOG("»“ќ√» “≈ —“”–Ќќ… —≈——»»: запросов загрузки = %d, DDS-проверок = %d (OK = %d, ошибок валидации = %d), выгрузок пиксельных данных = %d.",
         (int)g_texLoadRequests, (int)g_ddsCalls, (int)g_ddsOk, (int)g_ddsFailed, (int)g_texReleased);
+    DEEP_SCAN_LOG("  ѕереиспользование текстур (G.5): %s. ѕодмен a3 = %d, из них сработало = %d, свежих обЄрток = %d, умерших обЄрток = %d (вычеркнуто = %d), в таблице = %d.",
+        g_reuseEnabled ? "¬ Ћё„≈Ќќ" : "¬џ Ћё„≈Ќќ (включить: angel.ini [DeepScanner] TextureReuse=1)",
+        (int)g_reuseSubstituted, (int)g_reuseReused, (int)g_reuseFresh, (int)g_wrapDtorCalls, (int)g_wrapDtorInvalidated, (int)g_reuseStored);
     LONG loadedNotReleased = (LONG)(g_ddsOk - g_texReleased);
     DEEP_SCAN_LOG("  Ѕаланс Ђуспешные парсы минус выгрузкиї = %+d Ч потенциально загруженных-но-не-выгруженных текстур.", (int)loadedNotReleased);
 

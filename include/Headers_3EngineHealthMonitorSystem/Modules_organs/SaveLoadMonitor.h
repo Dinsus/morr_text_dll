@@ -4,3 +4,4 @@
 
 void InitSaveLoadMonitor();
 void ShutdownSaveLoadMonitor();
+long SaveLoadMonitor_IsLoadInProgress(void);

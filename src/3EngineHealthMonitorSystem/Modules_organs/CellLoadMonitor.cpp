@@ -4,7 +4,10 @@
 #include "mw_layout.h"
 #include "Headers_3EngineHealthMonitorSystem/Core/CoreScannerDefines.h"
 #include "Headers_3EngineHealthMonitorSystem/Modules_organs/CellLoadMonitor.h"
+#include "Headers_3EngineHealthMonitorSystem/Modules_organs/ModelMonitor.h"
+#include "Headers_3EngineHealthMonitorSystem/Modules_organs/SaveLoadMonitor.h"
 #include "MinHook.h"
+#include <intrin.h>
 
 // Фаза G.3 (HealthEngine3.md §5.12): МОНИТОР ЗАГРУЗКИ КЛЕТОК.
 //
@@ -164,6 +167,32 @@ static volatile LONG g_cell3dLogged = 0;
 static volatile LONG g_cellChangeLogged = 0;
 static volatile LONG g_cellRefsTotal = 0;    // сумма референсов по реальным загрузкам 3D (1.6)
 static volatile LONG g_cellPtrReuse = 0;     // переиспользований адреса клетки другой клеткой
+
+// G.5 эксперимент: родная эвакуация кэша внешних клеток движковым сносом
+// (sub_4BAB00, MB 1.6.1820). Гейт angel.ini [DeepScanner] NativeCellEvict=0.
+static volatile LONG g_nativeEvictEnabled = 0;    // 1 = эксперимент включен
+static volatile LONG g_nativeEvictCalls = 0;      // сколько раз запускалась петля
+static volatile LONG g_nativeEvictedCells = 0;    // сколько клеток отдано на снос
+static volatile LONG g_nativeEvictSkipped = 0;   // A6: пропущено — клетки в сетках 3x3/5x5 вокруг игрока
+typedef void(__stdcall* NATIVE_UNLOAD_T)(void* cell);
+static NATIVE_UNLOAD_T pNativeCellUnload = NULL;
+// S8-диагностика: хуки-счётчики на регистратор клеток и родной снос (только MB 1.6.1820).
+static const unsigned char kS8RegistrarSig[16] = { 0x83, 0xEC, 0x10, 0x53, 0x8B, 0x5C, 0x24, 0x18, 0x55, 0x56, 0x57, 0x8B, 0xF9, 0x8B, 0xCB, 0x89 };
+static const unsigned char kS8UnloadSig[12] = { 0x8B, 0x44, 0x24, 0x04, 0x50, 0xE8, 0x06, 0x00, 0x00, 0x00, 0xC2, 0x04 };
+typedef char(__fastcall* S8_REGISTRAR_T)(void* self, void* edxUnused, void* cell);
+static S8_REGISTRAR_T pOriginal_Registrar = NULL;
+static NATIVE_UNLOAD_T pOriginal_NativeUnloadS8 = NULL;
+static volatile LONG g_s8RegistrarCalls = 0;
+static volatile LONG g_s8NativeUnloads = 0;
+static volatile LONG g_s8UnloadFromRegistrar = 0;
+static volatile LONG g_s8UnloadFromOther = 0;
+static volatile LONG g_nativeEvictDiag = 0;
+// A7: LRU-возраст + бюджет + скип при загрузке сейва.
+static LONG g_slotLastSeen[512] = { 0 };           // тик последнего «виденного» на слот буфера
+static volatile LONG g_nativeEvictMinAge = 3;      // минимальный возраст для сноса (смен клеток)
+static volatile LONG g_nativeEvictBudget = 2;      // максимум сносов за одну смену
+static volatile LONG g_nativeEvictSkippedLoad = 0; // пропущено — идёт загрузка сейва
+static volatile LONG g_nativeEvictTooYoung = 0;    // пропущено — клетка ещё «свежая»
 
 static const LONG kCellChangeLogLimit = 100;
 static const LONG kCell3dLogLimit = 100;
@@ -747,6 +776,21 @@ static int __fastcall Detour_Cell3D(void* self, void* edxUnused)
 }
 
 // ---------------------------------------------------------------------------
+// G.5 A6: клетка лежит в сетках вокруг игрока?
+// Слоты world[1..9] (3x3) и world[10..34] (5x5) = указатели на пары {level, cell}.
+// Их 3D теардаун мира релизит ОТДЕЛЬНЫМ проходом (sub_483410), поэтому
+// двойной снос такой клетки даёт краш при выходе из игры.
+static int CellIsInGrids(DWORD* world, DWORD cell)
+{
+    for (int i = 1; i <= 34; ++i)
+    {
+        DWORD* pair = (DWORD*)world[i];
+        if (pair != NULL && pair[1] == cell) return 1;
+    }
+    return 0;
+}
+
+// ---------------------------------------------------------------------------
 // Детур A2: смена ВНЕШНЕЙ активной клетки (телепорт по экстерьерам).
 // Только атомарный счётчик + лог: новая клетка грузится асинхронно стримером,
 // поэтому реестр/имена здесь НЕ трогаем (их ведёт хук B, загрузка 3D).
@@ -764,6 +808,76 @@ static int __fastcall Detour_CellChangeExt(void* self, void* edxUnused, float* p
 
     int result = 0;
     if (pOriginal_CellChangeExt) result = pOriginal_CellChangeExt(self, NULL, pos);
+
+    // G.5: после смены ВНЕШНЕЙ клетки — LRU-выселение вечного кэша моделей
+    // (внутри no-op, пока angel.ini [DeepScanner] ModelCacheEvict=0).
+    ModelMonitor_EvictLRU();
+
+        // G.5 эксперимент A7: РОДНАЯ эвакуация кэша внешних клеток после телепорта.
+    // Безопасность: (i) НЕ во время загрузки сейва; (ii) клетки моложе MinAge смен
+    // не трогаем (вне очереди асинхронного 3D-стримера); (iii) бюджет сносов;
+    // (iv) A6: клетки сеток 3x3/5x5 вокруг игрока не сносим (двойной релиз при выходе).
+    if (g_nativeEvictEnabled && mw_version == MW_BLOODMOON && pNativeCellUnload != NULL)
+    {
+        if (!SaveLoadMonitor_IsLoadInProgress())
+        {
+            HMODULE base2 = GetModuleHandleA(NULL);
+            if (base2 != NULL)
+            {
+                DWORD world = (DWORD)self;
+                DWORD vtable = *(DWORD*)world;
+                if (world != 0 && vtable >= 0x400000 && vtable < 0x760000)
+                {
+                    DWORD active = *(DWORD*)(world + 0xAC);
+                    DWORD cap = *(DWORD*)((unsigned char*)base2 + 0x3C9B48);
+                    DWORD* buf = *(DWORD**)(world + 0xB4);
+                    if (cap > 0 && cap < 2048 && buf != NULL)
+                    {
+                        LONG tick = (LONG)g_extCellChanges;
+                        LONG minAge = g_nativeEvictMinAge;
+                        LONG budget = g_nativeEvictBudget;
+                        // проход 1: отметить «виденных» сейчас (активная + сетки)
+                        for (DWORD i = 0; i < cap && i < 512; ++i)
+                        {
+                            DWORD cell = buf[i];
+                            if (cell == 0) continue;
+                            if (cell == active || CellIsInGrids((DWORD*)world, cell))
+                            {
+                                InterlockedExchange(&g_slotLastSeen[i], tick);
+                            }
+                        }
+                        // проход 2: снос старых дальних, в пределах бюджета
+                        for (DWORD i = 0; i < cap && i < 512; ++i)
+                        {
+                            DWORD cell = buf[i];
+                            if (cell == 0 || cell == active) continue;
+                            if (CellIsInGrids((DWORD*)world, cell))
+                            {
+                                InterlockedIncrement(&g_nativeEvictSkipped);
+                                continue;
+                            }
+                            LONG seen = g_slotLastSeen[i];
+                            if (tick - seen < minAge)
+                            {
+                                InterlockedIncrement(&g_nativeEvictTooYoung);
+                                continue;
+                            }
+                            pNativeCellUnload((void*)cell);
+                            buf[i] = 0;
+                            g_slotLastSeen[i] = 0;
+                            InterlockedIncrement(&g_nativeEvictedCells);
+                            if (--budget <= 0) break;
+                        }
+                        InterlockedIncrement(&g_nativeEvictCalls);
+                    }
+                }
+            }
+        }
+        else
+        {
+            InterlockedIncrement(&g_nativeEvictSkippedLoad);
+        }
+    }
 
     if (callNo <= kCellChangeLogLimit)
     {
@@ -803,6 +917,25 @@ static bool SetupLayout(void)
 }
 
 // ---------------------------------------------------------------------------
+// S8: детур регистратора клеток (зовётся ПОТОКОМ СТРИМЕРА после каждой успешной загрузки 3D).
+static char __fastcall Detour_Registrar(void* self, void* edxUnused, void* cell)
+{
+    InterlockedIncrement(&g_s8RegistrarCalls);
+    return pOriginal_Registrar(self, edxUnused, cell);
+}
+
+// S8: детур родного сноса клетки (sub_4BAAF0). Классифицируем, КТО сносит.
+static void __stdcall Detour_NativeUnloadS8(void* cell)
+{
+    InterlockedIncrement(&g_s8NativeUnloads);
+    DWORD_PTR ret = (DWORD_PTR)_ReturnAddress();
+    if (ret >= 0x489EC0 && ret < 0x489F80)
+        InterlockedIncrement(&g_s8UnloadFromRegistrar);
+    else
+        InterlockedIncrement(&g_s8UnloadFromOther);
+    pOriginal_NativeUnloadS8(cell);
+}
+
 // InitCellLoadMonitor
 // ---------------------------------------------------------------------------
 void InitCellLoadMonitor()
@@ -838,6 +971,28 @@ void InitCellLoadMonitor()
         return;
     }
 
+    // G.5: родная эвакуация клеток - только MB (адреса выверены для 1.6.1820).
+    g_nativeEvictEnabled = (GetPrivateProfileIntA("DeepScanner", "NativeCellEvict", 0, ".\\Angel.ini") != 0);
+    if (g_nativeEvictEnabled && mw_version == MW_BLOODMOON)
+    {
+        pNativeCellUnload = (NATIVE_UNLOAD_T)((unsigned char*)base + 0x0BAAF0);
+        DEEP_SCAN_LOG("  -> Родная эвакуация клеток ВКЛЮЧЕНА (снос = 0x%p).", (void*)pNativeCellUnload);
+    }
+    else
+    {
+        pNativeCellUnload = NULL;
+        g_nativeEvictEnabled = 0;
+    }
+    if (g_nativeEvictEnabled)
+    {
+        g_nativeEvictMinAge = GetPrivateProfileIntA("DeepScanner", "NativeCellEvictMinAge", 3, ".\\Angel.ini");
+        if (g_nativeEvictMinAge < 0) g_nativeEvictMinAge = 0;
+        g_nativeEvictBudget = GetPrivateProfileIntA("DeepScanner", "NativeCellEvictBudget", 2, ".\\Angel.ini");
+        if (g_nativeEvictBudget < 1) g_nativeEvictBudget = 1;
+        if (g_nativeEvictBudget > 8) g_nativeEvictBudget = 8;
+        DEEP_SCAN_LOG("  -> A7: MinAge=%d смен, бюджет=%d клеток/смену.", (int)g_nativeEvictMinAge, (int)g_nativeEvictBudget);
+    }
+    g_nativeEvictDiag = (GetPrivateProfileIntA("DeepScanner", "NativeCellEvictDiag", 0, ".\\Angel.ini") != 0);
     unsigned char* fnChange = (unsigned char*)base + g_layout.changeRva;
     unsigned char* fn3d = (unsigned char*)base + g_layout.cell3dRva;
     unsigned char* fnChangeExt = (unsigned char*)base + g_layout.changeExtRva;
@@ -906,6 +1061,16 @@ void InitCellLoadMonitor()
     InterlockedExchange(&g_cellChangeLogged, 0);
     InterlockedExchange(&g_cellRefsTotal, 0);
     InterlockedExchange(&g_cellPtrReuse, 0);
+    InterlockedExchange(&g_nativeEvictCalls, 0);
+    InterlockedExchange(&g_nativeEvictedCells, 0);
+    InterlockedExchange(&g_nativeEvictSkipped, 0);
+    InterlockedExchange(&g_nativeEvictSkippedLoad, 0);
+    InterlockedExchange(&g_nativeEvictTooYoung, 0);
+    for (int i = 0; i < 512; ++i) g_slotLastSeen[i] = 0;
+    InterlockedExchange(&g_s8RegistrarCalls, 0);
+    InterlockedExchange(&g_s8NativeUnloads, 0);
+    InterlockedExchange(&g_s8UnloadFromRegistrar, 0);
+    InterlockedExchange(&g_s8UnloadFromOther, 0);
     InterlockedExchange(&g_cellCount, 0);
     for (int i = 0; i < K_MAX_SITES; ++i)
     {
@@ -918,6 +1083,31 @@ void InitCellLoadMonitor()
     InterlockedExchange(&g_siteOutsideMs, 0);
 
     g_cellMonitorInitialized = true;
+        if ((g_nativeEvictEnabled || g_nativeEvictDiag) && mw_version == MW_BLOODMOON)
+    {
+        unsigned char* fnReg = (unsigned char*)base + 0x89EC0;
+        unsigned char* fnUnload = (unsigned char*)base + 0xBAAF0;
+        if (VerifyEngineBytes(fnReg, kS8RegistrarSig, 16) && VerifyEngineBytes(fnUnload, kS8UnloadSig, 12))
+        {
+            MH_STATUS s8a = MH_CreateHook((LPVOID)fnReg, (LPVOID)&Detour_Registrar, (LPVOID*)&pOriginal_Registrar);
+            MH_STATUS s8b = MH_CreateHook((LPVOID)fnUnload, (LPVOID)&Detour_NativeUnloadS8, (LPVOID*)&pOriginal_NativeUnloadS8);
+            if (s8a == MH_OK && s8b == MH_OK)
+            {
+                MH_EnableHook((LPVOID)fnReg);
+                MH_EnableHook((LPVOID)fnUnload);
+                DEEP_SCAN_LOG("  -> S8-диагностика ВКЛЮЧЕНА (регистратор 0x%X, снос 0x%X).", 0x89EC0, 0xBAAF0);
+            }
+            else
+            {
+                DEEP_SCAN_LOG("  -> S8-диагностика: ошибка хука = %d/%d.", (int)s8a, (int)s8b);
+            }
+        }
+        else
+        {
+            DEEP_SCAN_LOG("  -> S8-диагностика: сигнатуры не совпали, хуки НЕ установлены.");
+        }
+    }
+
     DEEP_SCAN_LOG("  -> 3 хука установлены (смена клетки 0x%X, загрузка 3D 0x%X, смена ВНЕШНЕЙ клетки 0x%X). Монитор Загрузки Клеток активен.", g_layout.changeRva, g_layout.cell3dRva, g_layout.changeExtRva);
 }
 
@@ -941,17 +1131,34 @@ void ShutdownCellLoadMonitor()
             MH_RemoveHook(fn3d);
             MH_DisableHook(fnChangeExt);
             MH_RemoveHook(fnChangeExt);
+            if (pOriginal_Registrar != NULL)
+            {
+                MH_DisableHook((LPVOID)((unsigned char*)base + 0x89EC0));
+                MH_RemoveHook((LPVOID)((unsigned char*)base + 0x89EC0));
+                pOriginal_Registrar = NULL;
+            }
+            if (pOriginal_NativeUnloadS8 != NULL)
+            {
+                MH_DisableHook((LPVOID)((unsigned char*)base + 0xBAAF0));
+                MH_RemoveHook((LPVOID)((unsigned char*)base + 0xBAAF0));
+                pOriginal_NativeUnloadS8 = NULL;
+            }
         }
         pOriginal_CellChange = NULL;
         pOriginal_Cell3D = NULL;
         pOriginal_CellChangeExt = NULL;
+        pNativeCellUnload = NULL;
         g_cellMonitorInitialized = false;
     }
 
-    DEEP_SCAN_LOG("ИТОГИ КЛЕТОЧНОЙ СЕССИИ: смен активной клетки (интерьер) = %d, смен ВНЕШНЕЙ клетки = %d (повторный вход в ту же = %d), вызовов 3D = %d (повторных с готовым кэшем = %d), реальных загрузок 3D = %d, уникальных клеток = %d, переиспользований адреса = %d, сумма референсов = %d.",
+    DEEP_SCAN_LOG("ИТОГИ КЛЕТОЧНОЙ СЕССИИ: смен активной клетки (интерьер) = %d, смен ВНЕШНЕЙ клетки = %d (повторный вход в ту же = %d), вызовов 3D = %d (повторных с готовым кэшем = %d), реальных загрузок 3D = %d, уникальных клеток = %d, переиспользований адреса = %d, сумма референсов = %d. Родная эвакуация (G.5): запусков = %d, выгружено клеток = %d, пропущено (в сетке) = %d, пропущено (молодые) = %d, пропущено (загрузка) = %d.",
         (int)g_cellChanges, (int)g_extCellChanges, (int)g_cellChangeSame,
         (int)g_cell3dCalls, (int)g_cell3dRepeats, (int)g_cell3dLoads,
-        (int)g_cellCount, (int)g_cellPtrReuse, (int)g_cellRefsTotal);
+        (int)g_cellCount, (int)g_cellPtrReuse, (int)g_cellRefsTotal,
+        (int)g_nativeEvictCalls, (int)g_nativeEvictedCells, (int)g_nativeEvictSkipped,
+        (int)g_nativeEvictTooYoung, (int)g_nativeEvictSkippedLoad);
+    DEEP_SCAN_LOG("S8-диагностика: регистратор вызовов = %d, родных сносов = %d (из регистратора = %d, из прочих путей = %d).",
+        (int)g_s8RegistrarCalls, (int)g_s8NativeUnloads, (int)g_s8UnloadFromRegistrar, (int)g_s8UnloadFromOther);
 
     // Частота загрузок 3D ПО САЙТАМ. Счётчики детур B наполнял атомарно
     // (прямые логи оттуда ненадёжны — печатаем отсюда, из главного потока).

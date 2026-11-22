@@ -94,6 +94,23 @@ static volatile bool g_inModelReleaseDetour = false;
 static volatile LONG g_modelGeomReleases = 0;   // выгрузок геометрии (хук E, cell change)
 static volatile LONG g_modelGeomLogged = 0;
 
+// --- G.5 (вариант A): LRU-выселение вечного кэша моделей ---
+// Таблица имя -> последний тик запроса. Выселение идёт движковым remove
+// (pOriginal_RemoveModel) по имени — free-колбэк хэш-мапы сам освободит узел.
+typedef struct { char name[128]; volatile LONG lastTick; volatile LONG ninode; } ModelLruSlot;
+#define K_MODEL_LRU_SLOTS 512
+static ModelLruSlot g_modelLru[K_MODEL_LRU_SLOTS];
+static volatile LONG g_lruTick = 0;
+static volatile LONG g_lruEntries = 0;
+static volatile LONG g_lruEvictions = 0;  // успешных remove (наша кнопка)
+static volatile LONG g_lruSkips = 0;      // remove вернул 0 (записи уже нет)
+static volatile LONG g_lruReleased = 0;   // релизнутых NiNode (ref==1 -> вирт. dtor)
+static volatile LONG g_lruHeld = 0;       // пропущено: модель ещё держат (ref>1)
+static volatile LONG g_evictCalls = 0;    // сколько раз звали выселение
+static LONG g_evictEnabled = 0;           // angel.ini [DeepScanner] ModelCacheEvict
+static LONG g_evictMaxPerCell = 16;       // ModelCacheMax
+static LONG g_evictMinAge = 5000;         // ModelCacheMinAge (тиков с последнего запроса)
+
 static char g_mdlGameDir[MAX_PATH] = { 0 };
 
 // Таблица имён моделей: имя -> число упоминаний (для ТОП-10).
@@ -297,6 +314,81 @@ static bool InstallModelHook(const char* what, DWORD rva, const unsigned char* s
 }
 
 /////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////
+// G.5 (вариант A4): LRU-выселение вечного кэша моделей (разгадка §2.12b).
+// Вызывается из Detour_CellChangeExt (CellLoadMonitor) ПОСЛЕ смены внешней клетки.
+// Мапа = ДВУСТОРОННЯЯ {table1, table2}: GetModel ищет в table1, движковый remove
+// зовётся с table2. Мы выселяем из table1 (тот же vtable-класс, free-колбэк
+// освобождает только ключ) и САМИ релизим NiNode по движковому паттерну
+// (refcount--; == 0 -> вирт. dtor) — тогда умирают держатели и D3D-текстуры.
+// Только 1.6.1820 (смещения проверены в IDA); ВКЛ ТОЛЬКО через angel.ini
+// [DeepScanner] ModelCacheEvict=1.
+/////////////////////////////////////////////////////////////////////////////
+void ModelMonitor_EvictLRU(void)
+{
+    if (!g_evictEnabled) return;
+    if (pOriginal_RemoveModel == NULL) return;
+    if (mw_version != MW_BLOODMOON) return;   // A4: смещения выверены только для 1.6.1820
+    HMODULE base = GetModuleHandleA(NULL);
+    if (base == NULL) return;
+
+    // Цепочка (MB 1.6.1820, дизасм 4F0433/4F047B): dword_7C67E0 = сцена;
+    // сцена[0] = мир; мир+0x14 = двусторонняя мапа {table1, table2}.
+    DWORD scene = *(DWORD*)((unsigned char*)base + 0x3C67E0); // RVA = 0x7C67E0 - 0x400000
+    if (scene == 0) return;
+    DWORD world = *(DWORD*)scene;
+    if (world == 0) return;
+    DWORD map = *(DWORD*)(world + 20);
+    if (map == 0) return;
+    DWORD table1 = *(DWORD*)map;
+    if (table1 == 0) return;
+    DWORD vt1 = *(DWORD*)table1;
+    if (vt1 < 0x400000 || vt1 > 0x760000) return;   // sanity: vtable в .rdata
+
+    InterlockedIncrement(&g_evictCalls);
+    LONG now = g_lruTick;
+    LONG minAge = g_evictMinAge;
+    LONG budget = g_evictMaxPerCell;
+    if (budget < 1) budget = 16;
+
+    for (int i = 0; i < K_MODEL_LRU_SLOTS && budget > 0; ++i)
+    {
+        ModelLruSlot* s = &g_modelLru[i];
+        if (s->name[0] == 0) continue;
+        if (now - s->lastTick < minAge) continue;   // свежий — не трогаем
+        char removed = pOriginal_RemoveModel((void*)table1, NULL, s->name);
+        if (removed != 0)
+        {
+            InterlockedIncrement(&g_lruEvictions);
+            --budget;
+            LONG ninode = InterlockedExchange(&s->ninode, 0);
+            if (ninode != 0)
+            {
+                // Движковый паттерн релиза: refcount-- ; == 0 -> вирт. dtor (delete this).
+                LONG ref = InterlockedDecrement((volatile LONG*)(ninode + 4));
+                if (ref == 0)
+                {
+                    typedef void (__fastcall* NIDELETE_T)(void* self, void* edx, int flag);
+                    NIDELETE_T dtor = *(NIDELETE_T*)ninode;
+                    dtor((void*)ninode, NULL, 1);
+                    InterlockedIncrement(&g_lruReleased);
+                }
+                else
+                {
+                    InterlockedIncrement(&g_lruHeld);   // модель ещё держат — не трогаем
+                }
+            }
+        }
+        else
+        {
+            InterlockedIncrement(&g_lruSkips);
+        }
+        s->name[0] = 0;                             // вычёркиваем в любом случае
+        InterlockedDecrement(&g_lruEntries);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 // Detour_GetModel — запрос модели по имени (хук A).
 /////////////////////////////////////////////////////////////////////////////
 static int __fastcall Detour_GetModel(void* self, void* edxUnused, char* name)
@@ -318,10 +410,51 @@ static int __fastcall Detour_GetModel(void* self, void* edxUnused, char* name)
         DEEP_SCAN_LOG("Запрос модели #%d: \"%s\"", (int)reqNo, safeName);
     }
 
+    // G.5: LRU-отметка (имя -> тик) для выселения вечного кэша моделей.
+    if (g_evictEnabled && name != NULL && name[0] != 0)
+    {
+        LONG tick = InterlockedIncrement(&g_lruTick);
+        unsigned int lruSlot = (FnvHashName(safeName) >> 4) % K_MODEL_LRU_SLOTS;
+        for (int step = 0; step < 8; ++step)
+        {
+            ModelLruSlot* s = &g_modelLru[lruSlot];
+            if (s->name[0] == 0)
+            {
+                lstrcpynA(s->name, safeName, 128);
+                InterlockedExchange(&s->ninode, 0);
+                InterlockedExchange(&s->lastTick, tick);
+                InterlockedIncrement(&g_lruEntries);
+                break;
+            }
+            if (lstrcmpA(s->name, safeName) == 0)
+            {
+                InterlockedExchange(&s->lastTick, tick);
+                break;
+            }
+            lruSlot = (lruSlot + 1) % K_MODEL_LRU_SLOTS;
+        }
+    }
+
     int result = 0;
     if (pOriginal_GetModel)
     {
         result = pOriginal_GetModel(self, NULL, name);
+    }
+
+    // G.5: запоминаем живую модель (возвращённый NiNode) для выселения.
+    if (g_evictEnabled && result != 0 && safeName[0] != 0)
+    {
+        unsigned int lruSlot2 = (FnvHashName(safeName) >> 4) % K_MODEL_LRU_SLOTS;
+        for (int step = 0; step < 8; ++step)
+        {
+            ModelLruSlot* s = &g_modelLru[lruSlot2];
+            if (s->name[0] != 0 && lstrcmpA(s->name, safeName) == 0)
+            {
+                InterlockedExchange(&s->ninode, result);
+                break;
+            }
+            lruSlot2 = (lruSlot2 + 1) % K_MODEL_LRU_SLOTS;
+        }
     }
 
     g_inGetModelDetour = false;
@@ -486,6 +619,15 @@ void InitModelMonitor()
     }
     DEEP_SCAN_LOG("  -> Каталог игры для полных путей: \"%s\".", g_mdlGameDir);
 
+    // G.5: конфиг LRU-выселения (по умолчанию ВЫКЛ).
+    g_evictEnabled = GetPrivateProfileIntA("DeepScanner", "ModelCacheEvict", 0, ".\\Angel.ini");
+    g_evictMaxPerCell = GetPrivateProfileIntA("DeepScanner", "ModelCacheMax", 16, ".\\Angel.ini");
+    g_evictMinAge = GetPrivateProfileIntA("DeepScanner", "ModelCacheMinAge", 5000, ".\\Angel.ini");
+    if (g_evictEnabled != 0)
+    {
+        DEEP_SCAN_LOG("  -> LRU-выселение кэша моделей (G.5): ВКЛЮЧЕНО (max=%d, age=%d).", (int)g_evictMaxPerCell, (int)g_evictMinAge);
+    }
+
     bool any = false;
 
     DWORD rva = NifValidateRva();
@@ -563,6 +705,14 @@ void InitModelMonitor()
     InterlockedExchange(&g_modelGeomReleases, 0);
     InterlockedExchange(&g_modelGeomLogged, 0);
     ZeroMemory(g_modelNames, sizeof(g_modelNames));
+    ZeroMemory(g_modelLru, sizeof(g_modelLru));
+    InterlockedExchange(&g_lruTick, 0);
+    InterlockedExchange(&g_lruEntries, 0);
+    InterlockedExchange(&g_lruEvictions, 0);
+    InterlockedExchange(&g_lruSkips, 0);
+    InterlockedExchange(&g_lruReleased, 0);
+    InterlockedExchange(&g_lruHeld, 0);
+    InterlockedExchange(&g_evictCalls, 0);
     g_nifMonitorInitialized = true;
     DEEP_SCAN_LOG("  -> Монитор Моделей активен.");
 }
@@ -621,6 +771,9 @@ void ShutdownModelMonitor()
 
     DEEP_SCAN_LOG("ИТОГИ МОДЕЛЬНОЙ СЕССИИ: NIF-проверок = %d, ошибок валидации = %d; запросов моделей = %d, фактических загрузок = %d, выгрузок из кэша = %d, выгрузок геометрии (cell change) = %d, ЖИВЫХ МОДЕЛЕЙ = %d.",
         (int)g_nifCalls, (int)g_nifFailed, (int)g_modelRequests, (int)g_modelLoads, (int)g_modelUnloads, (int)g_modelGeomReleases, (int)(g_modelLoads - g_modelUnloads));
+
+    DEEP_SCAN_LOG("LRU-выселение кэша моделей (G.5): %s; вызовов = %d, выселено = %d, не найдено = %d, релизнуто NiNode = %d, пропущено (занято) = %d, записей в таблице = %d.",
+        g_evictEnabled ? "ВКЛЮЧЕНО" : "ВЫКЛЮЧЕНО", (int)g_evictCalls, (int)g_lruEvictions, (int)g_lruSkips, (int)g_lruReleased, (int)g_lruHeld, (int)g_lruEntries);
 
     // ТОП-10 имён моделей (сортировка выбором по убыванию).
     char topNames[10][128];

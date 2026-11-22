@@ -4,6 +4,8 @@
 #include "mw_layout.h"
 #include "Headers_3EngineHealthMonitorSystem/Core/CoreScannerDefines.h"
 #include "Headers_3EngineHealthMonitorSystem/Modules_organs/ScriptMonitor.h"
+#include "Headers_3EngineHealthMonitorSystem/Modules_organs/MemoryMonitor.h"
+#include "Headers_3EngineHealthMonitorSystem/Modules_organs/SaveLoadMonitor.h"
 #include "MinHook.h"
 
 // Фаза 4.4e: хук ТИКА скрипт-машины (а не входа интерпретатора).
@@ -598,11 +600,21 @@ static int __fastcall Detour_ScriptTick(void* self, void* edxUnused)
         QueryPerformanceCounter(&t1);
     }
 
+    // G.5: сторож памяти - внутриигровой попап в стиле LAlt-переключателя
+    // раскладки. Мы на ГЛАВНОМ потоке (тик), движковому UI это безопасно.
+    if (MemoryMonitor_ConsumeWatchdogPending())
+    {
+        game_popup_print("Оперативная память забилась, необходимо перезагрузить игру", 0, 1);
+    }
+
     const ScriptVersionLayout* L = CurrentLayout();
 
     // После тика: число активных + флаг ошибки + последний опкод (только чтения)
+    // G.5-фикс: при теардауне мира CountActiveScripts читает мусорный count
+    // списков машины -> кламп + скип обновления максимума при загрузке.
     int active = CountActiveScripts(L);
-    if (active > 0)
+    if (active < 0 || active > 65535) active = 0;
+    if (active > 0 && !SaveLoadMonitor_IsLoadInProgress())
     {
         LONG prev = g_maxActive;
         while (active > prev && InterlockedCompareExchange(&g_maxActive, active, prev) != prev)

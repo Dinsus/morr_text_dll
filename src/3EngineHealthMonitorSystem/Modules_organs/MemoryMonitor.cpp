@@ -245,6 +245,15 @@ static void RecordFree(PVOID addr)
 // (снимок памяти «до» + метка) теперь в Modules_organs\SaveLoadMonitor.cpp.
 // (RVA: M 0xBE270, MT 0xBFEC0, MB 0xC4800 — thiscall, SEH-пролог.)
 
+// G.5: сторож по PrivateBytes (коммит) - popup-предупреждение в игре.
+// Порог в МБ из [DeepScanner] WatchdogPrivateMB (0 = выключен);
+// гистерезис: взвод на 256 МБ ниже порога; кулдаун 60 с.
+static volatile LONG g_watchdogThresholdMb = 0;
+static volatile LONG g_watchdogWarnings = 0;
+static volatile LONG g_watchdogPending = 0;   // запрос на внутриигровой попап (снимает ScriptMonitor-тик)
+static volatile LONG g_watchdogArmed = 1;
+static DWORD g_watchdogLastWarnTick = 0;
+
 // Фоновый сэмплер: раз в 10 с - WorkingSet/PrivateBytes («график» роста) +
 // проверка отметок Load («после Load» - сколько памяти не вернулось).
 static DWORD WINAPI MemorySamplerThread(LPVOID)
@@ -267,6 +276,33 @@ static DWORD WINAPI MemorySamplerThread(LPVOID)
         SafeMemoryLog("СЭМПЛЕР[#%d, +%u с]: WorkingSet=%u КБ, Private=%u КБ, дельта с прошлого сэмпла=%+lld КБ",
             (int)n, (GetTickCount() - g_samplerStartTick) / 1000, wsKb, privKb, delta);
         g_lastSampleWsKb = wsKb;
+
+        // G.5: сторож по PrivateBytes (коммит). Флаг ставим тут (поток сэмплера),
+        // а ВНУТРИИГРОВОЙ попап показывает главный поток (Detour_ScriptTick) -
+        // системный MessageBox замораживал игру и пользователь попросил
+        // окошко в стиле LAlt-переключателя раскладки (game_popup_print).
+        LONG thresholdMb = InterlockedCompareExchange(&g_watchdogThresholdMb, 0, 0);
+        if (thresholdMb > 0)
+        {
+            LONG privMb = (LONG)(privKb / 1024);
+            if (g_watchdogArmed && privMb > thresholdMb)
+            {
+                DWORD nowTick = GetTickCount();
+                if (nowTick - g_watchdogLastWarnTick > 60000)
+                {
+                    g_watchdogLastWarnTick = nowTick;
+                    InterlockedExchange(&g_watchdogArmed, 0);
+                    InterlockedIncrement(&g_watchdogWarnings);
+                    InterlockedExchange(&g_watchdogPending, 1);
+                    SafeMemoryLog("СТОРОЖ ПАМЯТИ: Private %d МБ превысил порог %d МБ - запрошен внутриигровой попап.",
+                        (int)privMb, (int)thresholdMb);
+                }
+            }
+            else if (!g_watchdogArmed && privMb < thresholdMb - 256)
+            {
+                InterlockedExchange(&g_watchdogArmed, 1);
+            }
+        }
     }
     return 0;
 }
@@ -429,6 +465,27 @@ static BOOL WINAPI Detour_VirtualFree(LPVOID lpAddress, SIZE_T dwSize, DWORD dwF
 // --------------------------------------------------------------------------
 // Активирует "шпионов" за памятью.
 /////////////////////////////////////////////////////////////////////////////
+// G.5: авто-порог сторожа по PE-хидеру exe: флаг Large Address Aware
+// (MCP-патч 4 ГБ) -> 3500 МБ; чистый exe (2 ГБ) -> 1900 МБ.
+static LONG DetectWatchdogDefaultMb(void)
+{
+    LONG def = 1900;
+    __try
+    {
+        HMODULE exe = GetModuleHandleA(NULL);
+        IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)exe;
+        if (IsBadReadPtr(dos, sizeof(IMAGE_DOS_HEADER))) return def;
+        IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)((BYTE*)exe + dos->e_lfanew);
+        if (IsBadReadPtr(nt, sizeof(IMAGE_NT_HEADERS))) return def;
+        if (dos->e_magic == IMAGE_DOS_SIGNATURE && nt->Signature == IMAGE_NT_SIGNATURE)
+            return (nt->FileHeader.Characteristics & IMAGE_FILE_LARGE_ADDRESS_AWARE) ? 3500 : 1900;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+    }
+    return def;
+}
+
 void InitMemoryMonitor()
 {
     // ДЕТАЛЬНОЕ ЛОГИРОВАНИЕ ИНИЦИАЛИЗАЦИИ
@@ -444,6 +501,19 @@ void InitMemoryMonitor()
             (unsigned)(g_memStart.WorkingSetSize / 1024), (unsigned)(g_memStart.PeakWorkingSetSize / 1024));
     }
     
+    // G.5: сторож по PrivateBytes (порог в МБ). 0/нет ключа = авто-порог по PE-хидеру:
+    // LAA-флаг (MCP-патч, 4 ГБ) -> 3500 МБ; без LAA (чистый exe, 2 ГБ) -> 1900 МБ.
+    g_watchdogThresholdMb = GetPrivateProfileIntA("DeepScanner", "WatchdogPrivateMB", 0, ".\\Angel.ini");
+    if (g_watchdogThresholdMb <= 0)
+    {
+        g_watchdogThresholdMb = DetectWatchdogDefaultMb();
+        SafeMemoryLog("Сторож памяти: авто-порог %d МБ PrivateBytes (по PE-хидеру exe).", (int)g_watchdogThresholdMb);
+    }
+    else
+    {
+        SafeMemoryLog("Сторож памяти: порог %d МБ PrivateBytes (из Angel.ini).", (int)g_watchdogThresholdMb);
+    }
+
     // MinHook инициализируется ТОЛЬКО Ядром Сканера (синглтон, Фаза 1.2).
     // Здесь мы лишь проверяем флаг готовности и не трогаем MH_Initialize.
     SafeMemoryLog("1. MinHook готов (инициализирован Ядром Сканера).");
@@ -476,6 +546,9 @@ void InitMemoryMonitor()
     memset(g_sampledSites, 0, sizeof(g_sampledSites));
     g_allocSeq = 0;
     g_samplerCount = 0;
+    InterlockedExchange(&g_watchdogWarnings, 0);
+    g_watchdogLastWarnTick = 0;
+    InterlockedExchange(&g_watchdogArmed, 1);
     
     // Создаём и включаем хуки
     MH_STATUS status;
@@ -724,9 +797,18 @@ void ShutdownMemoryMonitor()
         }
     }
     
+    if (g_watchdogThresholdMb > 0)
+        SafeMemoryLog("  Сторож памяти (порог %d МБ): предупреждений показано = %d", (int)g_watchdogThresholdMb, (int)g_watchdogWarnings);
     SafeMemoryLog("  Сэмплов памяти за сессию: %d (отметки Load перенесены в SaveLoadMonitor)", (int)g_samplerCount);
     SafeMemoryLog("================================================");
     SafeMemoryLog("МОНИТОР ПАМЯТИ КОРРЕКТНО ОТКЛЮЧЕН");
     SafeMemoryLog("================================================");
+}
+
+// G.5: атомарное «снятие» запроса сторожа. Зовётся из тика ScriptMonitor
+// (главный поток) — там же показывается game_popup_print.
+long MemoryMonitor_ConsumeWatchdogPending(void)
+{
+    return InterlockedExchange(&g_watchdogPending, 0);
 }
 /////////////////////////////////////////////////////////////////////////////

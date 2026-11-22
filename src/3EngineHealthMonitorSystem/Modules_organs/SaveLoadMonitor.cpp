@@ -64,6 +64,16 @@ static volatile LONG g_slSamplerCount = 0;
 static DWORD g_slSamplerStartTick = 0;
 static DWORD g_lastSampleWsKb = 0;
 
+// --- G.5: гигиена куч после LoadGame (HeapHygiene=1) ---
+// Движок после теардауна мира не возвращает ОС свободные страницы куч
+// (фрагментация копится между загрузками). HeapCompact+HeapOptimizeResources
+// возвращают их; EmptyWorkingSet отдаёт физику. Трогают ТОЛЬКО свободные блоки.
+static volatile LONG g_hygieneEnabled = 0;
+static volatile LONG g_hygieneRuns = 0;
+static volatile LONG g_hygieneFreedKb = 0;
+
+static void RunHeapHygiene(void); // определена ниже, перед SlInstallHook
+
 // --- Сигнатуры (SEH-прологи 16 б, сняты в IDA 21.11.2026) ---
 static const unsigned char kSaveSigM[16]  = { 0x6A,0xFF,0x68,0x7E,0x6B,0x71,0x00,0x64,0xA1,0x00,0x00,0x00,0x00,0x50,0x64,0x89 };
 static const unsigned char kSaveSigMT[16] = { 0x6A,0xFF,0x68,0x7E,0x34,0x72,0x00,0x64,0xA1,0x00,0x00,0x00,0x00,0x50,0x64,0x89 };
@@ -340,6 +350,8 @@ static char __fastcall Detour_LoadGame(void* self, void* edxUnused, int a2)
             (long long)g_memAfterLoadWsKb - (long long)g_memBeforeLoadWsKb,
             (long long)g_memAfterLoadPrivateKb - (long long)g_memBeforeLoadPrivateKb);
     }
+    // G.5: гигиена куч - возвращаем ОС свободные страницы после теардауна мира.
+    if (g_hygieneEnabled) RunHeapHygiene();
     g_inLoadDetour = false;
     return result;
 }
@@ -374,6 +386,35 @@ static DWORD WINAPI SaveLoadSamplerThread(LPVOID)
         g_lastSampleWsKb = wsKb;
     }
     return 0;
+}
+
+// G.5: гигиена куч после теардауна мира. Замеряем PrivateUsage до/после.
+static void RunHeapHygiene(void)
+{
+    PROCESS_MEMORY_COUNTERS_EX mcBefore = { 0 };
+    mcBefore.cb = sizeof(mcBefore);
+    K32GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&mcBefore, sizeof(mcBefore));
+
+    DWORD want = GetProcessHeaps(0, NULL);
+    if (want > 64) want = 64;
+    HANDLE heaps[64];
+    DWORD got = GetProcessHeaps(want, heaps);
+    for (DWORD i = 0; i < got; ++i)
+    {
+        HeapCompact(heaps[i], 0);
+        HeapSetInformation(heaps[i], HeapOptimizeResources, NULL, 0);
+    }
+    SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
+
+    PROCESS_MEMORY_COUNTERS_EX mcAfter = { 0 };
+    mcAfter.cb = sizeof(mcAfter);
+    K32GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&mcAfter, sizeof(mcAfter));
+
+    long long freed = (long long)(mcBefore.PrivateUsage / 1024) - (long long)(mcAfter.PrivateUsage / 1024);
+    InterlockedIncrement(&g_hygieneRuns);
+    if (freed > 0) InterlockedExchangeAdd(&g_hygieneFreedKb, (LONG)freed);
+    DEEP_SCAN_LOG("  [hyg] Гигиена куч после Load: куч = %d, Private %+lld КБ (сессия: чисток %d, возвращено %d КБ).",
+        (int)got, freed, (int)g_hygieneRuns, (int)g_hygieneFreedKb);
 }
 
 // --- Установка хука с верификацией (паттерн проекта) ---
@@ -427,6 +468,9 @@ void InitSaveLoadMonitor()
         return;
     }
 
+    g_hygieneEnabled = (GetPrivateProfileIntA("DeepScanner", "HeapHygiene", 0, ".\\Angel.ini") != 0) ? 1 : 0;
+    if (g_hygieneEnabled) DEEP_SCAN_LOG("  -> Гигиена куч после Load: ВКЛЮЧЕНА.");
+
     // Сброс счётчиков.
     InterlockedExchange(&g_saves, 0);
     InterlockedExchange(&g_loads, 0);
@@ -445,6 +489,8 @@ void InitSaveLoadMonitor()
     g_loadMarkTick = 0;
     g_slSamplerCount = 0;
     g_lastSampleWsKb = 0;
+    InterlockedExchange(&g_hygieneRuns, 0);
+    InterlockedExchange(&g_hygieneFreedKb, 0);
 
     if (!SlInstallHook("SaveGame", SaveRva(), SaveSig(), 16, (LPVOID)&Detour_SaveGame, (LPVOID*)&pOriginal_SaveGame))
     {
@@ -508,5 +554,13 @@ void ShutdownSaveLoadMonitor()
         (int)g_loads, (int)g_badLoads, (int)g_loadMs,
         g_lastLoadName[0] ? g_lastLoadName : "(нет)", g_lastLoadSize);
     DEEP_SCAN_LOG("  Отметок Load за сессию: %d, сэмплов: %d", (int)g_loadMarks, (int)g_slSamplerCount);
+    if (g_hygieneEnabled)
+        DEEP_SCAN_LOG("  Гигиена куч: чисток %d, возвращено ОС %d КБ (Private).", (int)g_hygieneRuns, (int)g_hygieneFreedKb);
     DEEP_SCAN_LOG("МОНИТОР СОХРАНЕНИЙ/ЗАГРУЗОК ОТКЛЮЧЕН.");
+}
+
+// A7: геттер флага «идёт загрузка сейва» для CellLoadMonitor (скип эвакуации при LoadGame).
+long SaveLoadMonitor_IsLoadInProgress(void)
+{
+    return g_inLoadDetour ? 1 : 0;
 }
