@@ -9,3 +9,8 @@ _build
 /_reference/
 __pycache__/
 *.pyc
+/_work/
+/backup/dev-baks/
+*.bak
+/backup/2steam_GOTY/
+/tmp-re/
