@@ -183,7 +183,165 @@ static void BuildSavePath(const char* name, char* path, size_t pathSize)
     _snprintf_s(path, pathSize, _TRUNCATE, "%s\\Saves\\%s", dir, name);
 }
 
-// Размер файла сейва по имени (0 если нет).
+// --- Сейв-инспектор (G.6): разбор .ess после сохранения ---
+// Формат выверен на quiksave.ess MFR (1.3) и чистом 1.2.0722: записи type(4)+size(4)+
+// unknown(4)+flags(4) (16 б заголовок); TES3.size НЕ совпадает с фактическим концом
+// заголовка (движок пишет хвостовую таблицу) — начало записей ищем сканированием.
+static LONG g_saveInspectorEnabled = 0;
+static LONG g_saveInspectorRuns = 0;
+// Кольцевая очередь отложенных разборов (писатель = главный поток в Detour_SaveGame,
+// читатель = фоновый сэмплер / shutdown). Каждый сейв оставляет свой путь.
+#define K_SAVE_INSP_QUEUE 16
+static char g_saveInspectorQueue[K_SAVE_INSP_QUEUE][420];
+static volatile LONG g_saveInspectorHead = 0;
+static volatile LONG g_saveInspectorTail = 0;
+static volatile LONG g_saveInspectorDropped = 0;
+static volatile LONG g_lastInspectOk = 0;
+
+typedef struct SiTypeCount { char type[4]; DWORD count; DWORD bytes; } SiTypeCount;
+static SiTypeCount g_siTypes[40];
+static DWORD g_siTypeCount = 0;
+static DWORD g_siRecords = 0;
+static DWORD g_siCellsChanged = 0;
+
+static int SiIsType(const unsigned char* t)
+{
+    for (int k = 0; k < 4; ++k)
+    {
+        unsigned char c = t[k];
+        if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_')) return 0;
+    }
+    return 1;
+}
+
+static int SiFind(const char* t)
+{
+    for (DWORD i = 0; i < g_siTypeCount; ++i)
+        if (g_siTypes[i].type[0] == t[0] && g_siTypes[i].type[1] == t[1] &&
+            g_siTypes[i].type[2] == t[2] && g_siTypes[i].type[3] == t[3]) return (int)i;
+    return -1;
+}
+
+static void SiCount(const char* t, DWORD sz, DWORD flg)
+{
+    int i = SiFind(t);
+    if (i < 0)
+    {
+        if (g_siTypeCount >= 40) return;
+        i = (int)g_siTypeCount++;
+        memcpy(g_siTypes[i].type, t, 4);
+    }
+    ++g_siTypes[i].count;
+    g_siTypes[i].bytes += sz;
+    if (t[0] == 'C' && t[1] == 'E' && t[2] == 'L' && t[3] == 'L' && (flg & 1)) ++g_siCellsChanged;
+}
+
+static DWORD SiGet(const char* t) { int i = SiFind(t); return (i >= 0) ? g_siTypes[i].count : 0; }
+static DWORD SiBytes(const char* t) { int i = SiFind(t); return (i >= 0) ? g_siTypes[i].bytes : 0; }
+
+// Полный путь самого свежего .ess в Saves\ (для автоимён).
+static void GetNewestSavePath(char* out, size_t outSize)
+{
+    out[0] = 0;
+    char dir[320] = { 0 };
+    char pat[360];
+    GetCurrentDirectoryA(sizeof(dir) - 1, dir);
+    _snprintf_s(pat, sizeof(pat), _TRUNCATE, "%s\\Saves\\*.ess", dir);
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA(pat, &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    char best[320] = { 0 };
+    FILETIME bestTime = { 0 };
+    do
+    {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
+        {
+            if (CompareFileTime(&fd.ftLastWriteTime, &bestTime) > 0)
+            {
+                bestTime = fd.ftLastWriteTime;
+                _snprintf_s(best, sizeof(best), _TRUNCATE, "%s\\Saves\\%s", dir, fd.cFileName);
+            }
+        }
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+    if (best[0]) strncpy(out, best, outSize - 1);
+}
+
+// Разбор .ess: гистограмма типов + ключевые счётчики (только kernel32, без CRT).
+static void InspectSaveFile(const char* full)
+{
+    HANDLE h = CreateFileA(full, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE)
+    {
+        DWORD e = GetLastError();
+        const char* fn = full;
+        for (const char* p = full; *p; ++p) if (*p == '\\') fn = p + 1;
+        DEEP_SCAN_LOG("СЕЙВ-ИНСПЕКТОР: \"%s\" не открыт (err %lu) — движок держит файл, попробуем позже.", fn, e);
+        return;
+    }
+    DWORD fsz = GetFileSize(h, NULL);
+    if (fsz < 24 || fsz > 32 * 1024 * 1024)
+    {
+        CloseHandle(h);
+        DEEP_SCAN_LOG("СЕЙВ-ИНСПЕКТОР: файл пока %u байт — дописывается, попробуем позже.", fsz);
+        return;
+    }
+    unsigned char* buf = (unsigned char*)HeapAlloc(GetProcessHeap(), 0, fsz);
+    if (!buf) { CloseHandle(h); return; }
+    DWORD rd = 0;
+    BOOL okRead = ReadFile(h, buf, fsz, &rd, NULL);
+    CloseHandle(h);
+    if (!okRead || rd != fsz || memcmp(buf, "TES3", 4) != 0) { HeapFree(GetProcessHeap(), 0, buf); return; }
+
+    DWORD hs = (DWORD)buf[4] | ((DWORD)buf[5] << 8) | ((DWORD)buf[6] << 16) | ((DWORD)buf[7] << 24);
+    if ((long)hs + 16 > (long)fsz) { HeapFree(GetProcessHeap(), 0, buf); return; }
+
+    memset(g_siTypes, 0, sizeof(g_siTypes));
+    g_siTypeCount = 0; g_siRecords = 0; g_siCellsChanged = 0;
+
+    // Начало записей: сканируем окно вокруг 8+hs (см. комментарий вверху блока).
+    long start = 8 + (long)hs;
+    long found = -1;
+    for (long s = start - 96; s <= start + 192; s += 4)
+    {
+        if (s < 8 || s + 16 > (long)fsz) continue;
+        long pos = s;
+        int ok = 1;
+        while (pos + 16 <= (long)fsz)
+        {
+            if (!SiIsType(buf + pos)) { ok = 0; break; }
+            DWORD sz = (DWORD)buf[pos + 4] | ((DWORD)buf[pos + 5] << 8) | ((DWORD)buf[pos + 6] << 16) | ((DWORD)buf[pos + 7] << 24);
+            if (pos + 16 + (long)sz > (long)fsz) { ok = 0; break; }
+            pos += 16 + (long)sz;
+        }
+        if (ok && pos == (long)fsz) { found = s; break; }
+    }
+    if (found < 0) { HeapFree(GetProcessHeap(), 0, buf); return; }
+
+    long pos = found;
+    while (pos + 16 <= (long)fsz)
+    {
+        if (!SiIsType(buf + pos)) break;
+        DWORD sz = (DWORD)buf[pos + 4] | ((DWORD)buf[pos + 5] << 8) | ((DWORD)buf[pos + 6] << 16) | ((DWORD)buf[pos + 7] << 24);
+        DWORD flg = (DWORD)buf[pos + 12] | ((DWORD)buf[pos + 13] << 8) | ((DWORD)buf[pos + 14] << 16) | ((DWORD)buf[pos + 15] << 24);
+        SiCount((const char*)(buf + pos), sz, flg);
+        ++g_siRecords;
+        pos += 16 + (long)sz;
+    }
+    HeapFree(GetProcessHeap(), 0, buf);
+
+    const char* fn = full;
+    for (const char* p = full; *p; ++p) if (*p == '\\') fn = p + 1;
+
+    DEEP_SCAN_LOG("СЕЙВ-ИНСПЕКТОР \"%s\": %u КБ, записей %d | CELL %d (изменённых %d), NPCC %d, CREC %d, SCPT %d, GLOB %d, QUES %d, FMAP %u КБ",
+        fn, (unsigned)(fsz / 1024), (int)g_siRecords,
+        (int)SiGet("CELL"), (int)g_siCellsChanged, (int)SiGet("NPCC"), (int)SiGet("CREC"),
+        (int)SiGet("SCPT"), (int)SiGet("GLOB"), (int)SiGet("QUES"), SiBytes("FMAP") / 1024);
+    InterlockedIncrement(&g_saveInspectorRuns);
+    InterlockedExchange(&g_lastInspectOk, 1);
+}
+
+
 static DWORD GetSaveFileSize(const char* name)
 {
     if (name == NULL || name[0] == 0) return 0;
@@ -276,6 +434,43 @@ static bool __fastcall Detour_SaveGame(void* self, void* edxUnused, const char* 
 
     if (name[0] != 0) SafeCopyStr((DWORD)(DWORD_PTR)name, g_lastSaveName, sizeof(g_lastSaveName));
     g_lastSaveSize = sz;
+
+    if (g_saveInspectorEnabled)
+    {
+        char inspPath[420];
+        inspPath[0] = 0;
+        if (name[0] != 0)
+        {
+            // Движок отдаёт quiksave/autosave БЕЗ расширения — дополняем ".ess".
+            char nameEss[160];
+            strncpy(nameEss, name, sizeof(nameEss) - 1);
+            nameEss[sizeof(nameEss) - 1] = 0;
+            size_t nl = strlen(nameEss);
+            if (nl < 4 || _stricmp(nameEss + nl - 4, ".ess") != 0)
+            {
+                if (nl + 4 < sizeof(nameEss)) strcat(nameEss, ".ess");
+            }
+            BuildSavePath(nameEss, inspPath, sizeof(inspPath));
+        }
+        else GetNewestSavePath(inspPath, sizeof(inspPath));
+        if (inspPath[0] != 0)
+        {
+            // Отложенный разбор: quiksave/autosave движок дописывает АСИНХРОННО
+            // (файл в момент возврата из SaveGame ещё 0 байт) — разбор делает фоновый сэмплер.
+            LONG qh = g_saveInspectorHead;
+            LONG qt = g_saveInspectorTail;
+            if (qh - qt >= K_SAVE_INSP_QUEUE)
+            {
+                InterlockedIncrement(&g_saveInspectorDropped);
+            }
+            else
+            {
+                strncpy(g_saveInspectorQueue[qh % K_SAVE_INSP_QUEUE], inspPath, 419);
+                g_saveInspectorQueue[qh % K_SAVE_INSP_QUEUE][419] = 0;
+                InterlockedExchange(&g_saveInspectorHead, qh + 1);
+            }
+        }
+    }
 
     if (InterlockedIncrement(&g_savesLogged) <= kSaveLogLimit)
     {
@@ -382,6 +577,16 @@ static DWORD WINAPI SaveLoadSamplerThread(LPVOID)
                 g_memBeforeLoadWsKb, g_memBeforeLoadPrivateKb, notReturned);
         }
 
+        for (;;)
+        {
+            LONG qt = g_saveInspectorTail;
+            if (qt >= g_saveInspectorHead) break;
+            InterlockedExchange(&g_lastInspectOk, 0);
+            InspectSaveFile(g_saveInspectorQueue[qt % K_SAVE_INSP_QUEUE]);
+            if (!g_lastInspectOk) break;
+            InterlockedExchange(&g_saveInspectorTail, qt + 1);
+        }
+
         InterlockedIncrement(&g_slSamplerCount);
         g_lastSampleWsKb = wsKb;
     }
@@ -471,6 +676,9 @@ void InitSaveLoadMonitor()
     g_hygieneEnabled = (GetPrivateProfileIntA("DeepScanner", "HeapHygiene", 0, ".\\Angel.ini") != 0) ? 1 : 0;
     if (g_hygieneEnabled) DEEP_SCAN_LOG("  -> Гигиена куч после Load: ВКЛЮЧЕНА.");
 
+    g_saveInspectorEnabled = (GetPrivateProfileIntA("DeepScanner", "SaveInspector", 0, ".\\Angel.ini") != 0) ? 1 : 0;
+    if (g_saveInspectorEnabled) DEEP_SCAN_LOG("  -> Сейв-инспектор: ВКЛЮЧЁН (разбор .ess после каждого сохранения).");
+
     // Сброс счётчиков.
     InterlockedExchange(&g_saves, 0);
     InterlockedExchange(&g_loads, 0);
@@ -491,6 +699,10 @@ void InitSaveLoadMonitor()
     g_lastSampleWsKb = 0;
     InterlockedExchange(&g_hygieneRuns, 0);
     InterlockedExchange(&g_hygieneFreedKb, 0);
+    InterlockedExchange(&g_saveInspectorRuns, 0);
+    InterlockedExchange(&g_saveInspectorHead, 0);
+    InterlockedExchange(&g_saveInspectorTail, 0);
+    InterlockedExchange(&g_saveInspectorDropped, 0);
 
     if (!SlInstallHook("SaveGame", SaveRva(), SaveSig(), 16, (LPVOID)&Detour_SaveGame, (LPVOID*)&pOriginal_SaveGame))
     {
@@ -546,6 +758,23 @@ void ShutdownSaveLoadMonitor()
         pOriginal_LoadGame = NULL;
     }
 
+    for (int drainAttempt = 0; drainAttempt < 6; ++drainAttempt)
+    {
+        for (;;)
+        {
+            LONG qt = g_saveInspectorTail;
+            if (qt >= g_saveInspectorHead) break;
+            InterlockedExchange(&g_lastInspectOk, 0);
+            InspectSaveFile(g_saveInspectorQueue[qt % K_SAVE_INSP_QUEUE]);
+            if (!g_lastInspectOk) break;
+            InterlockedExchange(&g_saveInspectorTail, qt + 1);
+        }
+        if (g_saveInspectorTail >= g_saveInspectorHead) break;
+        Sleep(500);
+    }
+    if (g_saveInspectorTail < g_saveInspectorHead)
+        DEEP_SCAN_LOG("  Сейв-инспектор: не разобрано %d сейвов (файлы так и не освободились).", (int)(g_saveInspectorHead - g_saveInspectorTail));
+
     DEEP_SCAN_LOG("ИТОГИ СЕССИИ:");
     DEEP_SCAN_LOG("  Сохранений: %d (неудачных %d), суммарно %d мс; последнее: \"%s\" (%u байт)",
         (int)g_saves, (int)g_badSaves, (int)g_saveMs,
@@ -556,6 +785,8 @@ void ShutdownSaveLoadMonitor()
     DEEP_SCAN_LOG("  Отметок Load за сессию: %d, сэмплов: %d", (int)g_loadMarks, (int)g_slSamplerCount);
     if (g_hygieneEnabled)
         DEEP_SCAN_LOG("  Гигиена куч: чисток %d, возвращено ОС %d КБ (Private).", (int)g_hygieneRuns, (int)g_hygieneFreedKb);
+    if (g_saveInspectorEnabled)
+        DEEP_SCAN_LOG("  Сейв-инспектор: разборов %d, пропущено (очередь полна) %d.", (int)g_saveInspectorRuns, (int)g_saveInspectorDropped);
     DEEP_SCAN_LOG("МОНИТОР СОХРАНЕНИЙ/ЗАГРУЗОК ОТКЛЮЧЕН.");
 }
 
