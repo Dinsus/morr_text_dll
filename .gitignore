@@ -7,3 +7,5 @@ _build
 *.user
 /_build_test/
 /_reference/
+__pycache__/
+*.pyc

@@ -33,7 +33,7 @@ fallback на ключ `Default`. Фикс сообщений уровня (leve
 
 ## 3. Эталон — GFM FIX 5.7
 
-`D:\Games\MFR\game\text_dll-master-neural-revision\backup\1c-text-dll\GFM_5-7_text.dll\Text.dll`
+`C:\Users\Landishi\Desktop\0.5 text.dll refactoring\2.1 text_dll-master-neural-revision\backup\1c-text-dll\GFM_5-7_text.dll\Text.dll`
 (174080 б, 09/23/2010, SHA256 `E8503809BAD3D088B367CFFE85B13965565C4655F457919DB18CDEFE76EDBAD8`).
 Это **модифицированная** text.dll (оригинальные 1С — по 49152 б), упакованная в GFM FIX 5.7
 (General Fixes Mod v5.7 Akella-1С Edition, для M+T+B). Фикс окна уровня в ReadMe GFM НЕ описан
@@ -132,7 +132,7 @@ fallback на ключ `Default`. Фикс сообщений уровня (leve
 
 ## 8. Промт для новой сессии
 
-> Продолжи проект Text.dll 2025 (репозиторий `D:\Games\MFR\game\text_dll-master-neural-revision`).
+> Продолжи проект Text.dll 2025 (репозиторий `C:\Users\Landishi\Desktop\0.5 text.dll refactoring\2.1 text_dll-master-neural-revision`).
 > Задача: устранить обрезку значения характеристики «Привлекательность» в окне повышения уровня
 > (план — в `LevelUpWindowFix.md` этого репо). Первый шаг — фаза A.1: декомпилировать функции окна уровня
 > (1.2 sub_5C9880, 1.3 sub_5D08D0, 1.6 sub_5D90A0) и найти константы ширины/координат поля значения

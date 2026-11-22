@@ -10,10 +10,10 @@
 
 ```
 Продолжи проект «HealthEngine2 — паритет версий» (файл HealthEngine2.md в корне репозитория
-D:\Games\MFR\game\text_dll-master-neural-revision). ПЕРВЫМ ДЕЛОМ прочитай этот файл целиком —
+C:\Users\Landishi\Desktop\0.5 text.dll refactoring\2.1 text_dll-master-neural-revision). ПЕРВЫМ ДЕЛОМ прочитай этот файл целиком —
 там полный план по фазам с отметками (⬜ не начато / 🔄 в работе / ✅ готово), журнал
 выполнения, список инструментов и инвентаризация фич. Продолжи с первой незакрытой подфазы.
-Правила: рабочий репозиторий — D:\Games\MFR\game\text_dll-master-neural-revision
+Правила: рабочий репозиторий — C:\Users\Landishi\Desktop\0.5 text.dll refactoring\2.1 text_dll-master-neural-revision
 (эталон text_dll-master-v_3.01.3 НЕ трогать); исходники .cpp/.h в cp1251 (CRLF) — править только
 через pwsh Encoding 1251; .md/.ini — UTF-8 без BOM; любой патч exe — только с проверкой байтов
 (VerifyBytes); после КАЖДОГО закрытого шага — отметка в HealthEngine2.md и короткий отчёт.
@@ -57,7 +57,7 @@ D:\Games\MFR\game живёт в виртуальной ФС MO2 (физичес�
 
 ## 2. Правила (наследуются из HealthEngine.md)
 
-- Рабочий репозиторий: `D:\Games\MFR\game\text_dll-master-neural-revision`; эталон
+- Рабочий репозиторий: `C:\Users\Landishi\Desktop\0.5 text.dll refactoring\2.1 text_dll-master-neural-revision`; эталон
   `D:\Games\MFR\game\text_dll-master-v_3.01.3` НЕ трогать.
 - Исходники `.cpp/.h` — cp1251 (CRLF), править ТОЛЬКО через pwsh `[System.IO.File]::ReadAllText/WriteAllText`
   с `[System.Text.Encoding]::GetEncoding(1251)` (edit-инструмент падает с invalid UTF-8); после правки
@@ -86,8 +86,8 @@ D:\Games\MFR\game живёт в виртуальной ФС MO2 (физичес�
 - **dumpbin:** 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx86\x86\dumpbin.exe' /exports /imports text.dll — проверка ординалов 1–5 и импортов релизной DLL.
 - **Тесты:** скрипты .ps1 в %TEMP% ПИСАТЬ С BOM (UTF8Encoding(True) — иначе PS 5.1 читает как ANSI, кириллица в регексах мусорится); дымовой прогон Start-Process → 25-90 сек → HasExited/MainWindowTitle → логи; DLL копировать в установку ВНУТРИ скрипта (Copy-Item), логи чистить явными путями (НЕ -Include без wildcard); Morrowind не запускается второй копией — тесты строго последовательно; игра при WM_CLOSE виснет сама (автосреда, DirectInput) — итоги проверять стенд-хостом.
 - **Python:** py = C:\Program Files\Python314\python.exe (3.14.4); «python» в PATH не работает (App execution alias); в py установлены pefile + capstone (нужны sig_search.py).
-- **IDA MCP** (uvx ida-mcp, headless): базы трёх exe — 1.2.0722 (instance b448d6b087c9), 1.3.1029 (f1bfa5c63322), 1.6.1820 (ac32657f9f39); для разбора НАШЕЙ text.dll копировать её в D:\Games\MFR\game\tmp-re\text_*.dll и открывать заново (IDA кэширует .i64 — старая база показывает старый код!); API: db.strings, db.xrefs.to_item(ea), db.functions.get_at(ea), db.pseudocode.decompile(ea) / db.pseudocode.get_text, поиск байтов — ida_bytes.get_bytes(seg)+bytes.find (idaapi.find_binary в IDA 9.4 ОТСУТСТВУЕТ); tinfo — idaapi.get_tinfo.
-- **Дампы крашей:** WER %LOCALAPPDATA%\CrashDumps\; разбор — py D:\Games\MFR\game\tools\parse_md.py <dmp> (общее) и скрипты в %TEMP%: mdwalk.py (модули + EBP-цепочки ВСЕХ потоков), mdthread.py (стек конкретного потока), exc.py (код исключения).
+- **IDA MCP** (uvx ida-mcp, headless): базы трёх exe — 1.2.0722 (instance b448d6b087c9), 1.3.1029 (f1bfa5c63322), 1.6.1820 (ac32657f9f39); для разбора НАШЕЙ text.dll копировать её в C:\Users\Landishi\Desktop\0.5 text.dll refactoring\2.1 text_dll-master-neural-revision\tmp-re\text_*.dll и открывать заново (IDA кэширует .i64 — старая база показывает старый код!); API: db.strings, db.xrefs.to_item(ea), db.functions.get_at(ea), db.pseudocode.decompile(ea) / db.pseudocode.get_text, поиск байтов — ida_bytes.get_bytes(seg)+bytes.find (idaapi.find_binary в IDA 9.4 ОТСУТСТВУЕТ); tinfo — idaapi.get_tinfo.
+- **Дампы крашей:** WER %LOCALAPPDATA%\CrashDumps\; разбор — py C:\Users\Landishi\Desktop\0.5 text.dll refactoring\2.1 text_dll-master-neural-revision\tools\parse_md.py <dmp> (общее) и скрипты в %TEMP%: mdwalk.py (модули + EBP-цепочки ВСЕХ потоков), mdthread.py (стек конкретного потока), exc.py (код исключения).
 - **Стенды:** D:\Games\MFR\game\he-crash-stand\ — he_load_host.exe (LoadLibrary→Sleep→FreeLibrary; argv[2]=="exit" → ExitProcess), he_crash_host.exe (краш после LoadLibrary — проверка CrashDumpSystem), he_audio_host.exe (DirectSound: dsound.dll грузится ДО text.dll); text.dll из _build_test.
 - **Верификация адресов:** tools\verify_layout.py [exe] (5 профилей: original/m/mt/mb/mtb + HealthEngine-сигнатуры NIF/DDS/interp/grid).
 - **Ищейка сигнатур:** tools\sig_search.py — py tools/sig_search.py <exe> "8B 44 24 08 ?? ?? 8B" [--all --limit N --disasm]; дамп: py tools/sig_search.py <exe> --dump-va 0x573EBE --len 24 --mask-addresses (маскирует dword-адреса образа — сигнатура из одной версии ищется в другой); сверено с IDA: байт-в-байт.

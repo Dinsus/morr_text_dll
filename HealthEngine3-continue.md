@@ -186,7 +186,7 @@ G.7 — Fullrest Repack + TR (MFR) — ВСЕ ЗАКРЫТЫ, см. §1/§2. Р�
   (иначе .i64/.id0 висит и мешает удалению папок). БД: 1.2.0722, 1.3.1029, 1.6.1820 (d71d0bdadd28).
 - **Сборка**: cmake НЕ в PATH — полный путь
   `C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe`;
-  `cmake --build D:\Games\MFR\game\text_dll-master-neural-revision\_build --config Release --parallel`;
+  `cmake --build C:\Users\Landishi\Desktop\0.5 text.dll refactoring\2.1 text_dll-master-neural-revision\_build --config Release --parallel`;
   при изменении CMakeLists.txt — регенерировать конфиг (`cmake -S <repo> -B <repo>\_build -G "Visual Studio 17 2022" -A Win32`).
   Exit code 1 у pwsh при успешной сборке — штатный MSBuild/LTCG-шум. Результат _build\Release\text.dll.
 - **Логи стендов**: text_DLL\text_DLL_logs\log_*.txt — cp1251; конвертировать в

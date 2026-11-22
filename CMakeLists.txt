@@ -14,6 +14,7 @@ endif()
 # --- ЭТАП 1: Определение Проекта и Среды ---
 project(morr_text_dll)
 cmake_minimum_required(VERSION 2.8)
+cmake_policy(SET CMP0069 NEW)  # IPO/LTCG: соблюдать INTERPROCEDURAL_OPTIMIZATION (иначе CMake молча игнорирует /GL)
 
 # --- ЭТАП 2: Настройка Конфигураций Сборки ---
 # Определяем наши кастомные конфигурации:
@@ -172,7 +173,7 @@ target_link_libraries(text
 )
 
 set_target_properties(text PROPERTIES
-    INTERPROCEDURAL_OPTIMIZATION TRUE
+    INTERPROCEDURAL_OPTIMIZATION FALSE # паритет с боевой сборкой: все релизы (3.02.1 CA2A5BDD и ранее) собирались БЕЗ /GL;/LTCG
     MSVC_RUNTIME_LIBRARY "MultiThreaded"
 )
 

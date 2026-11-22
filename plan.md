@@ -18,7 +18,7 @@
 
 ## Исходное состояние (что уже есть)
 
-- Репозиторий: `D:\Games\MFR\game\text_dll-master-neural-revision`, база `d0ad985`.
+- Репозиторий: `C:\Users\Landishi\Desktop\0.5 text.dll refactoring\2.1 text_dll-master-neural-revision`, база `d0ad985`.
 - **Фаза 1 надёжности завершена** (коммиты `5c1dcd3`, `0de7bb6`):
   - `CodeVerifier` — сверка байтов exe по сигнатурам;
   - `FatalErrorReporter` — отложенный MessageBox, лог `00_text_dll_error.log`;

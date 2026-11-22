@@ -8,10 +8,10 @@
 ```
 Проект «HealthEngine» — доводка системы мониторинга здоровья движка (папка
 src\3EngineHealthMonitorSystem) в text.dll для руссификации Морровинда от 1С.
-ПЕРВЫМ ДЕЛОМ прочитай D:\Games\MFR\game\text_dll-master-neural-revision\HealthEngine.md —
+ПЕРВЫМ ДЕЛОМ прочитай C:\Users\Landishi\Desktop\0.5 text.dll refactoring\2.1 text_dll-master-neural-revision\HealthEngine.md —
 там полный план по фазам/подфазам с отметками (⬜ не начато / 🔄 в работе / ✅ готово),
 журнал выполнения и список инструментов. Продолжи работу с первой незакрытой подфазы.
-Правила: рабочий репозиторий — D:\Games\MFR\game\text_dll-master-neural-revision
+Правила: рабочий репозиторий — C:\Users\Landishi\Desktop\0.5 text.dll refactoring\2.1 text_dll-master-neural-revision
 (эталон text_dll-master-v_3.01.3 НЕ трогать); исходники .cpp/.h в cp1251 (CRLF),
 документы/CMakeLists — UTF-8; любой патч exe — только с проверкой байтов (VerifyBytes);
 после КАЖДОГО закрытого шага ставь отметку в HealthEngine.md и пиши короткий отчёт.
@@ -148,7 +148,7 @@ MorrowindEngineNotCriticalWarnings=0, enableScanner=0)
 
 ### 4.6. Референсные исходники (вне git, папка `_reference\`)
 
-Сторонние исходники лежат в `D:\Games\MFR\game\text_dll-master-neural-revision\_reference\`
+Сторонние исходники лежат в `C:\Users\Landishi\Desktop\0.5 text.dll refactoring\2.1 text_dll-master-neural-revision\_reference\`
 (папка в .gitignore: в git исходники НЕ тащим, они огромные). ФАКТИЧЕСКОЕ содержимое (17.11.2026):
 
 - `Gamebryo\` (4.2 ГБ, 25001 файл):

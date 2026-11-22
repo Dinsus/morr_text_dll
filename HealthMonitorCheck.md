@@ -77,7 +77,7 @@ HealthEngine3 строго по плану ниже: для каждого мо�
   - Переключение: `mcp__ida__execute_python(instance_id=...)`.
 
 - **Исходники** (cp1251!):
-  - мониторы: `D:\Games\MFR\game\text_dll-master-neural-revision\src\3EngineHealthMonitorSystem\Modules_organs\`;
+  - мониторы: `C:\Users\Landishi\Desktop\0.5 text.dll refactoring\2.1 text_dll-master-neural-revision\src\3EngineHealthMonitorSystem\Modules_organs\`;
   - аналитика: `...\Modules_analysis_and_diagnostics\`;
   - ядро (init-цепочка): `...\core\CoreScanner.cpp` (строки 118–245).
 
