@@ -52,6 +52,7 @@ static bool g_scBadDeletes = false; // правило 1: bad deletes (DELE при iMod==0)
 static bool g_scOrphan = false;     // правило 2: orphan contents
 static bool g_scDebris = false;     // правило 3: debris (нужен EsmReader)
 static bool g_scOverLists = false;  // правило 4: overriding leveled lists (нужен EsmReader)
+static bool g_scRematch = false;    // правило 5: rematch BAD REFs (v1.1, нужен EsmReader)
 static bool g_scLog = false;        // подробный лог в savecleaner.log
 static bool g_scDryRun = false;    // 1 = только диагностика, файл Ќ≈ трогать (отладка правил)
 
@@ -195,10 +196,11 @@ static void ScCleanSaveFile(const char* fullPath)
     rules.orphan = g_scOrphan;
     rules.debris = g_scDebris;
     rules.overLists = g_scOverLists;
+    rules.rematch = g_scRematch;
 
-    // Ѕаза мастеров (дл€ Debris/OverLists) Ч грузим один раз за сессию.
+    // Ѕаза мастеров (дл€ Debris/OverLists/Rematch) Ч грузим один раз за сессию.
     EsmDb* db = NULL;
-    if (rules.debris || rules.overLists)
+    if (rules.debris || rules.overLists || rules.rematch)
     {
         if (!g_scEsmTried)
         {
@@ -209,11 +211,14 @@ static void ScCleanSaveFile(const char* fullPath)
             EsmDbInit(&g_scEsmDb, dataDir);
             char errBuf[200] = { 0 };
             int loaded = 0;
-            if (EsmDbLoadFromSave(&g_scEsmDb, ef.mastNames, ef.mastCount, errBuf, sizeof(errBuf), &loaded))
-                ScLog("  -> мастера: прочитано %d из %d (дл€ правил Debris/OverLists).", loaded, ef.mastCount);
+            if (EsmDbLoadFromSave(&g_scEsmDb, ef.mastNames, ef.mastCount, errBuf, sizeof(errBuf), &loaded, rules.rematch, &ef))
+                ScLog("  -> мастера: прочитано %d из %d (дл€ правил Debris/OverLists/Rematch).", loaded, ef.mastCount);
             else
                 ScLog("  -> мастера Ќ≈ загружены: %s", errBuf[0] ? errBuf : "ошибка");
             if (loaded > 0) g_scEsmOk = true;
+            if (rules.rematch && !g_scEsmDb.rematchValid)
+                ScLog("  -> ¬Ќ»ћјЌ»≈: база Rematch не собрана (%s) Ч сейв не будет тронут правилом Rematch.",
+                      errBuf[0] ? errBuf : "ошибка скана мастеров");
         }
         if (g_scEsmOk) db = &g_scEsmDb;
     }
@@ -226,7 +231,10 @@ static void ScCleanSaveFile(const char* fullPath)
         ScLog("  -> —“ќѕ: правила отказали (например, нет данных мастеров), файл Ќ≈ тронут.");
         return;
     }
-    if (plan.delRecordCount == 0 && plan.cutCount == 0)
+    if (rules.rematch)
+        ScLog("  -> Rematch: repaired=%d deleted=%d doubled=%d detached=%d",
+              plan.cntRepaired, plan.cntNoMaster, plan.cntDoubled, plan.cntDetached);
+    if (plan.delRecordCount == 0 && plan.cutCount == 0 && plan.patchCount == 0)
     {
         ScLog("  -> проблем не найдено, файл уже чист.");
         HeapFree(GetProcessHeap(), 0, ef.recs);
@@ -234,8 +242,8 @@ static void ScCleanSaveFile(const char* fullPath)
         return;
     }
 
-    ScLog("  -> найдено проблем: %d записей целиком + %d вырезов в €чейках (%u байт).",
-          (int)plan.delRecordCount, (int)plan.cutCount, (unsigned)plan.totalBytes);
+    ScLog("  -> найдено проблем: %d записей целиком + %d вырезов в €чейках + %d байтовых патчей (%u байт).",
+          (int)plan.delRecordCount, (int)plan.cutCount, plan.patchCount, (unsigned)plan.totalBytes);
 
     if (g_scDryRun)
     {
@@ -430,6 +438,7 @@ void InitSaveCleaner()
     g_scOrphan = (GetPrivateProfileIntA("SaveCleaner", "Orphan", 0, ".\\Angel.ini") != 0);
     g_scDebris = (GetPrivateProfileIntA("SaveCleaner", "Debris", 0, ".\\Angel.ini") != 0);
     g_scOverLists = (GetPrivateProfileIntA("SaveCleaner", "OverLists", 0, ".\\Angel.ini") != 0);
+    g_scRematch = (GetPrivateProfileIntA("SaveCleaner", "Rematch", 0, ".\\Angel.ini") != 0);
     g_scLog = (GetPrivateProfileIntA("SaveCleaner", "Log", 1, ".\\Angel.ini") != 0);
     g_scDryRun = (GetPrivateProfileIntA("SaveCleaner", "DryRun", 0, ".\\Angel.ini") != 0);
 
@@ -438,9 +447,10 @@ void InitSaveCleaner()
         g_scLog = false;
         return; // модуль выключен полностью Ч и лог тоже молчит
     }
-    ScLog("=== SaveCleaner: инициализаци€ (v1.0) ===");
-    ScLog("  √ейты: Backup=%d BadDeletes=%d Orphan=%d Debris=%d OverLists=%d",
-        g_scBackup ? 1 : 0, g_scBadDeletes ? 1 : 0, g_scOrphan ? 1 : 0, g_scDebris ? 1 : 0, g_scOverLists ? 1 : 0);
+    ScLog("=== SaveCleaner: инициализаци€ (v1.1) ===");
+    ScLog("  √ейты: Backup=%d BadDeletes=%d Orphan=%d Debris=%d OverLists=%d Rematch=%d",
+        g_scBackup ? 1 : 0, g_scBadDeletes ? 1 : 0, g_scOrphan ? 1 : 0, g_scDebris ? 1 : 0,
+        g_scOverLists ? 1 : 0, g_scRematch ? 1 : 0);
 
     if (g_scInitialized)
     {

@@ -67,6 +67,7 @@ static EsmEntry* EsmInsert(EsmDb* db, unsigned int hash, const char* id, char ty
 
 void EsmDbInit(EsmDb* db, const char* dataFilesDir)
 {
+    EsmRemFree(&db->rematch); // v1.1: идемпотентный re-init (освобождаем старую базу)
     memset(db, 0, sizeof(EsmDb));
     lstrcpynA(db->dataFilesDir, dataFilesDir, ESM_FILE_PATH_LEN);
     for (int i = 0; i < ESM_BUCKETS; i++) db->buckets[i] = -1;
@@ -79,6 +80,7 @@ void EsmDbInit(EsmDb* db, const char* dataFilesDir)
 
 void EsmDbFree(EsmDb* db)
 {
+    EsmRemFree(&db->rematch); // v1.1: освобождаем базу Rematch (~13 ћЅ heap)
     memset(db, 0, sizeof(EsmDb));
 }
 
@@ -101,7 +103,7 @@ static int EsmTypeIndexFromTag(unsigned int tag)
     return -1;
 }
 
-bool EsmScanMaster(EsmDb* db, const char* fileName, int masterIndex)
+bool EsmScanMaster(EsmDb* db, const char* fileName, int masterIndex, EsmRemDb* rd)
 {
     char full[ESM_FILE_PATH_LEN];
     bool hasPath = (strchr(fileName, '\\') != NULL || strchr(fileName, '/') != NULL || strchr(fileName, ':') != NULL);
@@ -136,6 +138,8 @@ bool EsmScanMaster(EsmDb* db, const char* fileName, int masterIndex)
     if (hedSize > 1024) { CloseHandle(h); return false; }
     SetFilePointer(h, hedSize, NULL, FILE_CURRENT);
 
+    if (rd) EsmRemFileBegin(rd, masterIndex); // v1.1: rematch Ч общий проход
+
     BYTE rec8[8];
     char id[ESM_ID_LEN];
     char idLower[ESM_ID_LEN];
@@ -152,11 +156,28 @@ bool EsmScanMaster(EsmDb* db, const char* fileName, int masterIndex)
         unsigned int size = *(unsigned int*)(rec8 + 4);
         if (tag == 0x5453414D || tag == 0x41544144) // 'MAST' / 'DATA' Ч 8-б заголовки
         {
-            SetFilePointer(h, size, NULL, FILE_CURRENT);
+            if (rd && tag == 0x5453414D) // v1.1: rematch Ч читаем MAST-им€ файла
+            {
+                char mastName[ESM_FILE_PATH_LEN];
+                DWORD n = (size < ESM_FILE_PATH_LEN - 1) ? size : ESM_FILE_PATH_LEN - 1;
+                if (!ReadFile(h, mastName, n, &got, NULL) || got != n) { ok = false; break; }
+                mastName[n] = 0;
+                if (size > n) SetFilePointer(h, size - n, NULL, FILE_CURRENT);
+                if (!EsmRemFileMast(rd, mastName)) { ok = false; break; }
+            }
+            else
+            {
+                SetFilePointer(h, size, NULL, FILE_CURRENT);
+            }
             continue;
         }
         // остальные записи: дочитываем unknown+flags (ещЄ 8 б заголовка)
         if (!ReadFile(h, rec8, 8, &got, NULL) || got != 8) { ok = false; break; }
+        if (rd && tag == 0x4C4C4543) // v1.1: rematch Ч 'CELL' LE (16-б заголовок)
+        {
+            if (!EsmRemFileCell(rd, h, size, fileName, masterIndex)) { ok = false; break; }
+            continue;
+        }
         int typeIdx = EsmTypeIndexFromTag(tag);
         if (typeIdx >= 0)
         {
@@ -199,6 +220,10 @@ bool EsmScanMaster(EsmDb* db, const char* fileName, int masterIndex)
             SetFilePointer(h, size, NULL, FILE_CURRENT);
         }
     }
+    if (rd && ok)
+    {
+        if (!EsmRemFileEnd(rd, fileName)) ok = false; // v1.1: masterMap (misordered > false)
+    }
     CloseHandle(h);
     return ok;
 }
@@ -206,25 +231,68 @@ bool EsmScanMaster(EsmDb* db, const char* fileName, int masterIndex)
 // ================= «агрузка мастеров из сейва =================
 
 // mastNames: массив указателей на имена мастеров (cstring), mastCount Ч количество.
-// Guard как у Mash: >10 мастеров Ч отказ (пишем в errBuf, возвращаем false).
-bool EsmDbLoadFromSave(EsmDb* db, const void* mastNames, int mastCount, char* errBuf, int errSize, int* outMasterCount)
+// Guard: > ESM_MAX_MASTERS (64) Ч отказ (пишем в errBuf, возвращаем false).
+// v1.1: предел подн€т с 10 до 64 Ч боевой набор MFR имеет 14 мастеров (MCP+MGE XE+MWSE+TR),
+// инфраструктура рассчитана на 64 (mastNames[64], saveMast[64], masterMap[64]).
+// buildRematch (v1.1): при 1 Ч EsmRemInit + скан rematch ¬ “ќћ ∆≈ проходе
+// EsmScanMaster (файлы не читаютс€ дважды). »тог Ч db->rematchValid; при 0
+// причина ошибки в errBuf (из EsmRemErrorText).
+bool EsmDbLoadFromSave(EsmDb* db, const void* mastNames, int mastCount, char* errBuf, int errSize, int* outMasterCount, bool buildRematch, const EssFile* ef)
 {
     if (outMasterCount) *outMasterCount = 0;
     if (errBuf && errSize > 0) errBuf[0] = 0;
-    if (mastCount > 10)
+    if (mastCount > ESM_MAX_MASTERS)
     {
         if (errBuf)
             _snprintf_s(errBuf, errSize, _TRUNCATE, "File master list is out of date (%d masters). Please edit masters before attempting repair.", mastCount);
         return false;
     }
     const char* const* names = (const char* const*)mastNames;
+    EsmRemDb* rd = NULL;
+    if (buildRematch)
+    {
+        // ”казатели saveMast живут только на врем€ этого вызова (буфер сейва) Ч
+        // инвариант EsmRematch.h: разыменование только внутри скана.
+        EsmRemInit(&db->rematch, names, mastCount);
+        db->rematchValid = 0;
+        rd = &db->rematch;
+        if (ef)
+        {
+            // v1.1b: индексируем “ќЋ№ ќ клетки сейва. ѕолна€ база (все клетки
+            // всех мастеров) на боевом наборе MFR (14 мастеров, ~450 ћЅ esm)
+            // переполн€ла слоты 2^20 и вешала игру на F5. ѕри ошибке разметки
+            // rd->valid=0 Ч сканы пропускаютс€, rematchValid останетс€ 0,
+            // правило Rematch откажет, конвейер сохранит файл как есть.
+            EsmRemMarkSaveCells(rd, ef);
+        }
+    }
     int loaded = 0;
     for (int i = 0; i < mastCount; i++)
     {
-        if (!names[i] || !names[i][0]) continue;
-        if (!EsmIsMasterFileName(names[i])) continue;
-        if (EsmScanMaster(db, names[i], i + 1))
+        if (!names[i] || !names[i][0])
+        {
+            if (rd) EsmRemSetErr(rd, "EsmRemScanMaster: пустое им€ мастера в MAST сейва (индекс %d).", i);
+            continue;
+        }
+        if (!EsmIsMasterFileName(names[i]))
+        {
+            if (rd) EsmRemSetErr(rd, "EsmRemScanMaster: не-мастер '%s' в MAST сейва.", names[i]);
+            continue;
+        }
+        if (EsmScanMaster(db, names[i], i + 1, rd))
             loaded++;
+        else if (rd && rd->valid)
+        {
+            // ‘айл не открылс€/битый, но rematch-хуки не выставили valid=0 Ч
+            // валим базу €вно (RepairCollect при Rematch=1 откажет).
+            EsmRemSetErr(rd, "EsmRemScanMaster: не удалось прочитать '%s'.", names[i]);
+        }
+    }
+    if (rd)
+    {
+        db->rematchValid = rd->valid;
+        if (!rd->valid && errBuf && errSize > 0)
+            _snprintf_s(errBuf, errSize, _TRUNCATE, "%s", EsmRemErrorText());
     }
     if (outMasterCount) *outMasterCount = loaded;
     db->masterLoaded = loaded;
