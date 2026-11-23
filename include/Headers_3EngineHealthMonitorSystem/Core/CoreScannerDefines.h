@@ -26,6 +26,7 @@ struct ScannerConfig {
     bool objectCollisionMonitor;    // Монитор коллизий предметов (координаты, сетка, ошибки)
     bool cellLoadMonitor;           // Монитор загрузки клеток (имя, тип, время, размер, невыгруженные)
     bool saveLoadMonitor;           // Монитор сохранений/загрузок (имя, тип, время, размер, отметки Load)
+    bool mgeFootprintMonitor;       // v1.1e: пассивный след MGE (без хуков; ключ MgeFootprintMonitor)
     bool modConflictAnalyzer;
     bool correlationEngine;
     
