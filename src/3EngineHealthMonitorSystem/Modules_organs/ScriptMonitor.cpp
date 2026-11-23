@@ -604,7 +604,8 @@ static int __fastcall Detour_ScriptTick(void* self, void* edxUnused)
     // раскладки. Мы на ГЛАВНОМ потоке (тик), движковому UI это безопасно.
     if (MemoryMonitor_ConsumeWatchdogPending())
     {
-        game_popup_print("Оперативная память забилась, необходимо перезагрузить игру", 0, 1);
+        game_popup_print(TEXT_RUEN("Оперативная память забилась, необходимо перезагрузить игру",
+                                   "Out of memory: please restart the game"), 0, 1);
     }
 
     const ScriptVersionLayout* L = CurrentLayout();
@@ -665,7 +666,7 @@ static int __fastcall Detour_ScriptTick(void* self, void* edxUnused)
             {
                 prevMax = g_maxSurvived;
             }
-            DEEP_SCAN_LOG("Загрузка игры (восстановлено из сейва за сессию: %d): активных скриптов было %d, стало %d; пережило загрузку %d.",
+            DEEP_SCAN_LOG(TEXT_RUEN("Загрузка игры (восстановлено из сейва за сессию: %d): активных скриптов было %d, стало %d; пережило загрузку %d.", "Game load (restored from save this session: %d): active scripts were %d, now %d; survived the load %d."),
                 (int)restored, g_lastTickCount, nowCount, survivedCount);
         }
         // Обновляем снапшот последнего тика
@@ -686,11 +687,11 @@ static int __fastcall Detour_ScriptTick(void* self, void* edxUnused)
             if (hangs <= kScriptHangLogLimit)
             {
                 const char* cmd = (L != NULL) ? GetCommandName(L, g_lastOpcode) : NULL;
-                DEEP_SCAN_LOG("!!! ПОДОЗРЕНИЕ НА ЗАВИСАНИЕ СКРИПТА: тик скрипт-машины занял %u мс (> %u)! Активных скриптов: %d.",
+                DEEP_SCAN_LOG(TEXT_RUEN("!!! ПОДОЗРЕНИЕ НА ЗАВИСАНИЕ СКРИПТА: тик скрипт-машины занял %u мс (> %u)! Активных скриптов: %d.", "!!! POSSIBLE SCRIPT HANG: script machine tick took %u ms (> %u)! Active scripts: %d."),
                     ms, (unsigned)kScriptMaxMs, active);
-                DEEP_SCAN_LOG("   Последний стартовавший скрипт: \"%s\"", g_lastScriptName);
-                DEEP_SCAN_LOG("   Последняя команда VM: %s (опкод %u)",
-                    (cmd != NULL) ? cmd : "(вне таблиц имён)", (unsigned)g_lastOpcode);
+                DEEP_SCAN_LOG(TEXT_RUEN("   Последний стартовавший скрипт: \"%s\"", "   Last started script: \"%s\""), g_lastScriptName);
+                DEEP_SCAN_LOG(TEXT_RUEN("   Последняя команда VM: %s (опкод %u)", "   Last VM command: %s (opcode %u)"),
+                    (cmd != NULL) ? cmd : TEXT_RUEN("(вне таблиц имён)", "(outside name tables)"), (unsigned)g_lastOpcode);
             }
         }
         else if (ms >= kScriptSlowMs)
@@ -699,15 +700,15 @@ static int __fastcall Detour_ScriptTick(void* self, void* edxUnused)
             if (slow <= kScriptSlowLogLimit)
             {
                 const char* cmd = (L != NULL) ? GetCommandName(L, g_lastOpcode) : NULL;
-                DEEP_SCAN_LOG("Медленный тик скрипт-машины: %u мс (> %u). Активных скриптов: %d. Последний скрипт: \"%s\". Последняя команда: %s (опкод %u).",
+                DEEP_SCAN_LOG(TEXT_RUEN("Медленный тик скрипт-машины: %u мс (> %u). Активных скриптов: %d. Последний скрипт: \"%s\". Последняя команда: %s (опкод %u).", "Slow script machine tick: %u ms (> %u). Active scripts: %d. Last script: \"%s\". Last command: %s (opcode %u)."),
                     ms, (unsigned)kScriptSlowMs, active, g_lastScriptName,
-                    (cmd != NULL) ? cmd : "(вне таблиц имён)", (unsigned)g_lastOpcode);
+                    (cmd != NULL) ? cmd : TEXT_RUEN("(вне таблиц имён)", "(outside name tables)"), (unsigned)g_lastOpcode);
             }
         }
         else if (tickNo <= kScriptLogLimit)
         {
             InterlockedIncrement(&g_scriptLogged);
-            DEEP_SCAN_LOG("Тик скрипт-машины выполнен за %u мс (тик %d, активных скриптов %d).",
+            DEEP_SCAN_LOG(TEXT_RUEN("Тик скрипт-машины выполнен за %u мс (тик %d, активных скриптов %d).", "Script machine tick completed in %u ms (tick %d, active scripts %d)."),
                 ms, (int)tickNo, active);
         }
     }
@@ -746,7 +747,7 @@ static char __fastcall Detour_ScriptInit(void* self, void* edxUnused, const void
             LONG logged = InterlockedIncrement(&g_initLogged);
             if (logged <= kScriptInitLogLimit)
             {
-                DEEP_SCAN_LOG("Старт скрипта: \"%s\" (запусков всего: %d)", name, (int)g_scriptStarts);
+                DEEP_SCAN_LOG(TEXT_RUEN("Старт скрипта: \"%s\" (запусков всего: %d)", "Script start: \"%s\" (total starts: %d)"), name, (int)g_scriptStarts);
             }
         }
     }
@@ -783,7 +784,7 @@ static char __fastcall Detour_ScriptRestore(void* self, void* edxUnused, int buf
             LONG logged = InterlockedIncrement(&g_restoreLogged);
             if (logged <= kScriptRestoreLogLimit)
             {
-                DEEP_SCAN_LOG("Восстановлен из сейва: \"%s\" (всего восстановлено: %d)", name, (int)g_scriptRestored);
+                DEEP_SCAN_LOG(TEXT_RUEN("Восстановлен из сейва: \"%s\" (всего восстановлено: %d)", "Restored from save: \"%s\" (total restored: %d)"), name, (int)g_scriptRestored);
             }
         }
     }
@@ -821,7 +822,7 @@ static char __cdecl Detour_ScriptError(int a1, int a2, int a3, int a4, int a5, i
     LONG logged = InterlockedIncrement(&g_errLogged);
     if (logged <= kScriptErrLogLimit)
     {
-        DEEP_SCAN_LOG("ОШИБКА СКРИПТА \"%s\": %s", (name[0] != '\0') ? name : "(имя недоступно)", (fmt[0] != '\0') ? fmt : "(текст недоступен)");
+        DEEP_SCAN_LOG(TEXT_RUEN("ОШИБКА СКРИПТА \"%s\": %s", "SCRIPT ERROR \"%s\": %s"), (name[0] != '\0') ? name : TEXT_RUEN("(имя недоступно)", "(name unavailable)"), (fmt[0] != '\0') ? fmt : TEXT_RUEN("(текст недоступен)", "(text unavailable)"));
     }
 
     char result = 0;
@@ -839,17 +840,17 @@ static char __cdecl Detour_ScriptError(int a1, int a2, int a3, int a4, int a5, i
 /////////////////////////////////////////////////////////////////////////////
 void InitScriptMonitor()
 {
-    DEEP_SCAN_LOG("Инициализация Монитора Скриптов...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Инициализация Монитора Скриптов...", "Initializing Script Monitor..."));
     if (g_scriptMonitorInitialized)
     {
-        DEEP_SCAN_LOG("  -> Уже инициализирован, пропускаю.");
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> Уже инициализирован, пропускаю.", "  -> Already initialized, skipping."));
         return;
     }
 
     const ScriptVersionLayout* L = CurrentLayout();
     if (L == NULL)
     {
-        DEEP_SCAN_LOG("  -> В этой версии движка (mw_version=%d) надёжные точки хуков скрипт-машины не валидированы: монитор отключён.", (int)mw_version);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> В этой версии движка (mw_version=%d) надёжные точки хуков скрипт-машины не валидированы: монитор отключён.", "  -> In this engine version (mw_version=%d) reliable script-machine hook points are not validated: monitor disabled."), (int)mw_version);
         return;
     }
 
@@ -860,11 +861,11 @@ void InitScriptMonitor()
     {
         DWORD rva = 0; const unsigned char* sig = NULL; size_t sigLen = 0;
         ScriptTickRvaAndSig(&rva, &sig, &sigLen);
-        defs[0].rva = rva; defs[0].sig = sig; defs[0].sigLen = sigLen; defs[0].label = "тик";
+        defs[0].rva = rva; defs[0].sig = sig; defs[0].sigLen = sigLen; defs[0].label = TEXT_RUEN("тик", "tick");
     }
-    defs[1].rva = L->initRva; defs[1].sig = kScriptInitSig; defs[1].sigLen = sizeof(kScriptInitSig); defs[1].label = "инициализатор";
-    defs[2].rva = L->errRva;  defs[2].sig = kScriptErrSig;  defs[2].sigLen = sizeof(kScriptErrSig);  defs[2].label = "ошибки";
-    defs[3].rva = L->restoreRva; defs[3].sig = kScriptRestoreSig; defs[3].sigLen = sizeof(kScriptRestoreSig); defs[3].label = "восстановление";
+    defs[1].rva = L->initRva; defs[1].sig = kScriptInitSig; defs[1].sigLen = sizeof(kScriptInitSig); defs[1].label = TEXT_RUEN("инициализатор", "initializer");
+    defs[2].rva = L->errRva;  defs[2].sig = kScriptErrSig;  defs[2].sigLen = sizeof(kScriptErrSig);  defs[2].label = TEXT_RUEN("ошибки", "errors");
+    defs[3].rva = L->restoreRva; defs[3].sig = kScriptRestoreSig; defs[3].sigLen = sizeof(kScriptRestoreSig); defs[3].label = TEXT_RUEN("восстановление", "restore");
 
     for (int i = 0; i < 4; ++i)
     {
@@ -872,11 +873,11 @@ void InitScriptMonitor()
         unsigned char* fn = (unsigned char*)base + defs[i].rva;
         if (!VerifyEngineBytes(fn, defs[i].sig, defs[i].sigLen))
         {
-            DEEP_SCAN_LOG("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ (%s): адрес 0x%p (RVA 0x%X) не совпал с сигнатурой! Хук НЕ установлен.", defs[i].label, (void*)fn, defs[i].rva);
+            DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ (%s): адрес 0x%p (RVA 0x%X) не совпал с сигнатурой! Хук НЕ установлен.", "  -> BYTE VERIFICATION ERROR (%s): address 0x%p (RVA 0x%X) did not match the signature! Hook NOT installed."), defs[i].label, (void*)fn, defs[i].rva);
             return;
         }
     }
-    DEEP_SCAN_LOG("  -> Верификация байтов пройдена для 4 точек (тик 0x%X, init 0x%X, ошибки 0x%X, восстановление 0x%X).",
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> Верификация байтов пройдена для 4 точек (тик 0x%X, init 0x%X, ошибки 0x%X, восстановление 0x%X).", "  -> Byte verification passed for 4 points (tick 0x%X, init 0x%X, errors 0x%X, restore 0x%X)."),
         defs[0].rva, defs[1].rva, defs[2].rva, defs[3].rva);
 
     if (QueryPerformanceFrequency(&g_qpcFreq) && g_qpcFreq.QuadPart != 0)
@@ -890,7 +891,7 @@ void InitScriptMonitor()
     MH_STATUS s4 = MH_CreateHook((LPVOID)((unsigned char*)base + defs[3].rva), (LPVOID)&Detour_ScriptRestore, (LPVOID*)&pOriginal_ScriptRestore);
     if (s1 != MH_OK || s2 != MH_OK || s3 != MH_OK || s4 != MH_OK)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА MH_CreateHook: тик=%d init=%d ошибки=%d восстановление=%d", (int)s1, (int)s2, (int)s3, (int)s4);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА MH_CreateHook: тик=%d init=%d ошибки=%d восстановление=%d", "  -> ERROR MH_CreateHook: tick=%d init=%d errors=%d restore=%d"), (int)s1, (int)s2, (int)s3, (int)s4);
         return;
     }
     MH_STATUS e1 = MH_EnableHook((LPVOID)((unsigned char*)base + defs[0].rva));
@@ -899,7 +900,7 @@ void InitScriptMonitor()
     MH_STATUS e4 = MH_EnableHook((LPVOID)((unsigned char*)base + defs[3].rva));
     if (e1 != MH_OK || e2 != MH_OK || e3 != MH_OK || e4 != MH_OK)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА MH_EnableHook: тик=%d init=%d ошибки=%d восстановление=%d", (int)e1, (int)e2, (int)e3, (int)e4);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА MH_EnableHook: тик=%d init=%d ошибки=%d восстановление=%d", "  -> ERROR MH_EnableHook: tick=%d init=%d errors=%d restore=%d"), (int)e1, (int)e2, (int)e3, (int)e4);
         return;
     }
 
@@ -928,7 +929,7 @@ void InitScriptMonitor()
     InterlockedExchange(&g_startRegCount, 0);
 
     g_scriptMonitorInitialized = true;
-    DEEP_SCAN_LOG("  -> Монитор Скриптов активен: 4 хука (тик+старт+ошибки+восстановление), пороги %u/%u мс.",
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> Монитор Скриптов активен: 4 хука (тик+старт+ошибки+восстановление), пороги %u/%u мс.", "  -> Script Monitor active: 4 hooks (tick+start+errors+restore), thresholds %u/%u ms."),
         (unsigned)kScriptSlowMs, (unsigned)kScriptMaxMs);
 }
 
@@ -937,7 +938,7 @@ void InitScriptMonitor()
 /////////////////////////////////////////////////////////////////////////////
 void ShutdownScriptMonitor()
 {
-    DEEP_SCAN_LOG("Отключение Монитора Скриптов...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Отключение Монитора Скриптов...", "Shutting down Script Monitor..."));
     if (g_scriptMonitorInitialized)
     {
         const ScriptVersionLayout* L = CurrentLayout();
@@ -964,12 +965,12 @@ void ShutdownScriptMonitor()
         g_scriptMonitorInitialized = false;
     }
 
-    DEEP_SCAN_LOG("ИТОГИ СКРИПТОВОЙ СЕССИИ:");
-    DEEP_SCAN_LOG("  тиков = %d, медленных (>%u мс) = %d, подозрений на зависание = %d",
+    DEEP_SCAN_LOG(TEXT_RUEN("ИТОГИ СКРИПТОВОЙ СЕССИИ:", "SCRIPT SESSION SUMMARY:"));
+    DEEP_SCAN_LOG(TEXT_RUEN("  тиков = %d, медленных (>%u мс) = %d, подозрений на зависание = %d", "  ticks = %d, slow (>%u ms) = %d, possible hangs = %d"),
         (int)g_scriptCalls, (unsigned)kScriptSlowMs, (int)g_scriptSlow, (int)g_scriptHangs);
-    DEEP_SCAN_LOG("  стартов скриптов = %d, ошибок скриптов = %d, загрузок игры (серий восстановления) = %d, восстановлено из сейва = %d, макс. активных в тике = %d",
+    DEEP_SCAN_LOG(TEXT_RUEN("  стартов скриптов = %d, ошибок скриптов = %d, загрузок игры (серий восстановления) = %d, восстановлено из сейва = %d, макс. активных в тике = %d", "  script starts = %d, script errors = %d, game loads (restore series) = %d, restored from save = %d, max active per tick = %d"),
         (int)g_scriptStarts, (int)g_scriptErrors, (int)g_scriptLoads, (int)g_scriptRestored, (int)g_maxActive);
-    DEEP_SCAN_LOG("  макс. скриптов, переживших загрузку = %d", (int)g_maxSurvived);
+    DEEP_SCAN_LOG(TEXT_RUEN("  макс. скриптов, переживших загрузку = %d", "  max scripts surviving a load = %d"), (int)g_maxSurvived);
 
     // ТОП-10 скриптов по числу запусков
     StartReg top[K_MAX_START_NAMES];
@@ -986,8 +987,8 @@ void ShutdownScriptMonitor()
     int show = (n < 10) ? n : 10;
     for (int i = 0; i < show; ++i)
     {
-        DEEP_SCAN_LOG("  ТОП запусков [%d]: \"%s\" - %d раз", i + 1, top[i].name, (int)top[i].starts);
+        DEEP_SCAN_LOG(TEXT_RUEN("  ТОП запусков [%d]: \"%s\" - %d раз", "  START TOP [%d]: \"%s\" - %d times"), i + 1, top[i].name, (int)top[i].starts);
     }
-    DEEP_SCAN_LOG("Монитор Скриптов отключен.");
+    DEEP_SCAN_LOG(TEXT_RUEN("Монитор Скриптов отключен.", "Script Monitor shut down."));
 }
 ///////////////////////////////////////////////////////////////////////////

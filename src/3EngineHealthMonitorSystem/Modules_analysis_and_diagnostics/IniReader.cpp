@@ -13,7 +13,7 @@ std::vector<std::string> ReadMorrowindIni()
     std::vector<std::string> loadOrder;
     // Увеличили буфер для пути файла, чтобы избежать усечения при длинных путях или специфичных именах плагинов
     char fileNameBuffer[4096];
-    DEEP_SCAN_LOG("IniReader: Попытка прочитать порядок загрузки из Morrowind.ini...");
+    DEEP_SCAN_LOG(TEXT_RUEN("IniReader: Попытка прочитать порядок загрузки из Morrowind.ini...", "IniReader: Attempting to read load order from Morrowind.ini..."));
     // Считываем все ключи "GameFileX"
     for (int i = 0; i < 512; ++i) // Ограничимся 512 плагинами
     {
@@ -23,7 +23,7 @@ std::vector<std::string> ReadMorrowindIni()
         if (result > 0)
         {
             loadOrder.push_back(fileNameBuffer);
-            DEEP_SCAN_LOG("IniReader:  -> Найден плагин [%d]: %s", i, fileNameBuffer);
+            DEEP_SCAN_LOG(TEXT_RUEN("IniReader:  -> Найден плагин [%d]: %s", "IniReader:  -> Found plugin [%d]: %s"), i, fileNameBuffer);
             SecureZeroMemory(fileNameBuffer, sizeof(fileNameBuffer));
         }
         else
@@ -32,9 +32,9 @@ std::vector<std::string> ReadMorrowindIni()
         }
     }
     if (!loadOrder.empty()) {
-        DEEP_SCAN_LOG("IniReader: Порядок загрузки успешно прочитан. Всего плагинов: %zu", loadOrder.size());
+        DEEP_SCAN_LOG(TEXT_RUEN("IniReader: Порядок загрузки успешно прочитан. Всего плагинов: %zu", "IniReader: Load order read successfully. Total plugins: %zu"), loadOrder.size());
     } else {
-        DEEP_SCAN_LOG("IniReader: ПРЕДУПРЕЖДЕНИЕ: Не удалось прочитать порядок загрузки.");
+        DEEP_SCAN_LOG(TEXT_RUEN("IniReader: ПРЕДУПРЕЖДЕНИЕ: Не удалось прочитать порядок загрузки.", "IniReader: WARNING: Failed to read load order."));
     }
     return loadOrder;
 }

@@ -189,7 +189,8 @@ static void __fastcall Detour_ObjCellSwitch(void* self, void* edxUnused)
                 LONG bad = InterlockedIncrement(&g_objBadPos);
                 if (bad <= kOutsideLogLimit)
                 {
-                    DEEP_SCAN_LOG("  -> ОШИБКА: предмет с битой позицией (NaN/Inf): поз=(%.1f, %.1f, %.1f), событие %d",
+                    DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: предмет с битой позицией (NaN/Inf): поз=(%.1f, %.1f, %.1f), событие %d",
+                        "  -> ERROR: item with broken position (NaN/Inf): pos=(%.1f, %.1f, %.1f), event %d"),
                         x, y, z, (int)switchNo);
                 }
             }
@@ -218,7 +219,8 @@ static void __fastcall Detour_ObjCellSwitch(void* self, void* edxUnused)
                     LONG out = InterlockedIncrement(&g_objOutsideGrid);
                     if (out <= kOutsideLogLimit)
                     {
-                        DEEP_SCAN_LOG("  -> ОШИБКА: предмет ВНЕ коллизионной сетки! поз=(%.1f, %.1f, %.1f), клетка (%d, %d), ячейка сетки (%d, %d), событие %d",
+                        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: предмет ВНЕ коллизионной сетки! поз=(%.1f, %.1f, %.1f), клетка (%d, %d), ячейка сетки (%d, %d), событие %d",
+                            "  -> ERROR: item OUTSIDE the collision grid! pos=(%.1f, %.1f, %.1f), cell (%d, %d), grid cell (%d, %d), event %d"),
                             x, y, z, cx, cy, gx, gy, (int)switchNo);
                     }
                 }
@@ -227,7 +229,8 @@ static void __fastcall Detour_ObjCellSwitch(void* self, void* edxUnused)
                     NoteCellSwitch(cx, cy);
                     if (switchNo <= kCellSwitchLogLimit)
                     {
-                        DEEP_SCAN_LOG("Предмет сменил ячейку сетки: поз=(%.1f, %.1f, %.1f), клетка (%d, %d), ячейка (%d, %d) [событие %d]",
+                        DEEP_SCAN_LOG(TEXT_RUEN("Предмет сменил ячейку сетки: поз=(%.1f, %.1f, %.1f), клетка (%d, %d), ячейка (%d, %d) [событие %d]",
+                            "Item changed grid cell: pos=(%.1f, %.1f, %.1f), cell (%d, %d), grid cell (%d, %d) [event %d]"),
                             x, y, z, cx, cy, gx, gy, (int)switchNo);
                     }
                 }
@@ -270,8 +273,8 @@ static char __cdecl Detour_SphereQuery(int a1, float x, float y, __int16 a4, cha
     }
     if (qNo <= kSphereLogLimit)
     {
-        DEEP_SCAN_LOG("Запрос коллизии точки (%.1f, %.1f), радиус %.1f -> %s [запрос %d]",
-            x, y, r8, result ? "ЕСТЬ ПРЕДМЕТ" : "пусто", (int)qNo);
+        DEEP_SCAN_LOG(TEXT_RUEN("Запрос коллизии точки (%.1f, %.1f), радиус %.1f -> %s [запрос %d]", "Point collision query (%.1f, %.1f), radius %.1f -> %s [query %d]"),
+            x, y, r8, result ? TEXT_RUEN("ЕСТЬ ПРЕДМЕТ", "ITEM PRESENT") : TEXT_RUEN("пусто", "empty"), (int)qNo);
     }
 
     g_inSphereDetour = false;
@@ -283,10 +286,10 @@ static char __cdecl Detour_SphereQuery(int a1, float x, float y, __int16 a4, cha
 /////////////////////////////////////////////////////////////////////////////
 void InitObjectCollisionMonitor()
 {
-    DEEP_SCAN_LOG("Инициализация Монитора Коллизий Предметов...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Инициализация Монитора Коллизий Предметов...", "Initializing Item Collision Monitor..."));
     if (g_objColInitialized)
     {
-        DEEP_SCAN_LOG("  -> Уже инициализирован, пропускаю.");
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> Уже инициализирован, пропускаю.", "  -> Already initialized, skipping."));
         return;
     }
 
@@ -296,39 +299,39 @@ void InitObjectCollisionMonitor()
     DWORD rvaA = ObjCellSwitchRva();
     if (rvaA == 0)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: неизвестная версия движка (mw_version=%d).", (int)mw_version);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: неизвестная версия движка (mw_version=%d).", "  -> ERROR: unknown engine version (mw_version=%d)."), (int)mw_version);
         return;
     }
     unsigned char* fnA = (unsigned char*)base + rvaA;
     if (!VerifyEngineBytes(fnA, kObjCellSwitchSig, sizeof(kObjCellSwitchSig)))
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ (хук A, RVA 0x%X): сигнатура не совпала! Хук НЕ установлен.", rvaA);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ (хук A, RVA 0x%X): сигнатура не совпала! Хук НЕ установлен.", "  -> BYTE VERIFICATION ERROR (hook A, RVA 0x%X): signature did not match! Hook NOT installed."), rvaA);
         return;
     }
-    DEEP_SCAN_LOG("  -> Верификация хука A пройдена (RVA 0x%X).", rvaA);
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> Верификация хука A пройдена (RVA 0x%X).", "  -> Hook A verification passed (RVA 0x%X)."), rvaA);
 
     // Хук B: сферический запрос.
     DWORD rvaB = SphereQueryRva();
     unsigned char* fnB = (unsigned char*)base + rvaB;
     if (!VerifyEngineBytes(fnB, kSphereQuerySig, sizeof(kSphereQuerySig)))
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ (хук B, RVA 0x%X): сигнатура не совпала! Хук НЕ установлен.", rvaB);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ (хук B, RVA 0x%X): сигнатура не совпала! Хук НЕ установлен.", "  -> BYTE VERIFICATION ERROR (hook B, RVA 0x%X): signature did not match! Hook NOT installed."), rvaB);
         return;
     }
-    DEEP_SCAN_LOG("  -> Верификация хука B пройдена (RVA 0x%X).", rvaB);
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> Верификация хука B пройдена (RVA 0x%X).", "  -> Hook B verification passed (RVA 0x%X)."), rvaB);
 
     MH_STATUS sA = MH_CreateHook((LPVOID)fnA, (LPVOID)&Detour_ObjCellSwitch, (LPVOID*)&pOriginal_ObjCellSwitch);
     MH_STATUS sB = MH_CreateHook((LPVOID)fnB, (LPVOID)&Detour_SphereQuery, (LPVOID*)&pOriginal_SphereQuery);
     if (sA != MH_OK || sB != MH_OK)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: MH_CreateHook = %d / %d", (int)sA, (int)sB);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MH_CreateHook = %d / %d", "  -> ERROR: MH_CreateHook = %d / %d"), (int)sA, (int)sB);
         return;
     }
     sA = MH_EnableHook((LPVOID)fnA);
     sB = MH_EnableHook((LPVOID)fnB);
     if (sA != MH_OK || sB != MH_OK)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: MH_EnableHook = %d / %d", (int)sA, (int)sB);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MH_EnableHook = %d / %d", "  -> ERROR: MH_EnableHook = %d / %d"), (int)sA, (int)sB);
         return;
     }
 
@@ -340,7 +343,7 @@ void InitObjectCollisionMonitor()
     InterlockedExchange(&g_badQueries, 0);
     InterlockedExchange(&g_cellSwitchTopCount, 0);
     g_objColInitialized = true;
-    DEEP_SCAN_LOG("  -> Оба хука установлены. Монитор Коллизий Предметов активен.");
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> Оба хука установлены. Монитор Коллизий Предметов активен.", "  -> Both hooks installed. Item Collision Monitor active."));
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -348,7 +351,7 @@ void InitObjectCollisionMonitor()
 /////////////////////////////////////////////////////////////////////////////
 void ShutdownObjectCollisionMonitor()
 {
-    DEEP_SCAN_LOG("Отключение Монитора Коллизий Предметов...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Отключение Монитора Коллизий Предметов...", "Shutting down Item Collision Monitor..."));
     if (g_objColInitialized)
     {
         HMODULE base = GetModuleHandleA(NULL);
@@ -370,7 +373,8 @@ void ShutdownObjectCollisionMonitor()
         pOriginal_SphereQuery = NULL;
         g_objColInitialized = false;
     }
-    DEEP_SCAN_LOG("ИТОГИ КОЛЛИЗИЙ ПРЕДМЕТОВ: смен ячейки = %d, вне сетки = %d, битых позиций = %d | запросов коллизии = %d (попаданий %d, битых %d)",
+    DEEP_SCAN_LOG(TEXT_RUEN("ИТОГИ КОЛЛИЗИЙ ПРЕДМЕТОВ: смен ячейки = %d, вне сетки = %d, битых позиций = %d | запросов коллизии = %d (попаданий %d, битых %d)",
+        "ITEM COLLISION SUMMARY: grid cell changes = %d, outside grid = %d, broken positions = %d | collision queries = %d (hits %d, broken %d)"),
         (int)g_cellSwitches, (int)g_objOutsideGrid, (int)g_objBadPos,
         (int)g_sphereQueries, (int)g_sphereHits, (int)g_badQueries);
 
@@ -389,12 +393,12 @@ void ShutdownObjectCollisionMonitor()
         }
     }
     LONG topN = (n > 10) ? 10 : n;
-    DEEP_SCAN_LOG("  Клетки с обработкой сетки (ТОП-%d из %d):", (int)topN, (int)n);
+    DEEP_SCAN_LOG(TEXT_RUEN("  Клетки с обработкой сетки (ТОП-%d из %d):", "  Cells with grid processing (TOP-%d of %d):"), (int)topN, (int)n);
     for (LONG i = 0; i < topN; ++i)
     {
-        DEEP_SCAN_LOG("    Клетка (%d, %d): %d смен ячейки",
+        DEEP_SCAN_LOG(TEXT_RUEN("    Клетка (%d, %d): %d смен ячейки", "    Cell (%d, %d): %d grid cell changes"),
             g_cellSwitchTop[order[i]].cx, g_cellSwitchTop[order[i]].cy, (int)g_cellSwitchTop[order[i]].count);
     }
-    DEEP_SCAN_LOG("Монитор Коллизий Предметов отключен.");
+    DEEP_SCAN_LOG(TEXT_RUEN("Монитор Коллизий Предметов отключен.", "Item Collision Monitor shut down."));
 }
 ///////////////////////////////////////////////////////////////////////////

@@ -126,7 +126,7 @@ int SnapshotEventsSince(long sinceIndex, LogEvent* out, int maxOut)
 /////////////////////////////////////////////////////////////////////////////
 void InitEventStream()
 {
-    DirectLogToFile("EventStream: Инициализация ринг-буфера (Фаза 1.5)...");
+    DirectLogToFile(TEXT_RUEN("EventStream: Инициализация ринг-буфера (Фаза 1.5)...", "EventStream: Initializing ring buffer (Phase 1.5)..."));
     InitializeCriticalSection(&g_eventStreamLock);
     g_writePos = 0;
     g_readPos  = 0;
@@ -158,7 +158,7 @@ void InitEventStream()
     }
 
     g_eventStreamInitialized = true;
-    DirectLogToFile("EventStream: 'Хранитель Летописи' готов к приёму данных.");
+    DirectLogToFile(TEXT_RUEN("EventStream: 'Хранитель Летописи' готов к приёму данных.", "EventStream: 'Chronicle Keeper' ready to receive data."));
 }
 /////////////////////////////////////////////////////////////////////////////
 // AddEventToStream
@@ -199,7 +199,7 @@ void ShutdownEventStream()
     if (!g_eventStreamInitialized) {
         return;
     }
-    DirectLogToFile("EventStream: Отключение 'Хранителя Летописи'...");
+    DirectLogToFile(TEXT_RUEN("EventStream: Отключение 'Хранителя Летописи'...", "EventStream: Shutting down 'Chronicle Keeper'..."));
     g_consumerStop = true;
     if (g_wakeEvent != NULL) {
         SetEvent(g_wakeEvent);
@@ -219,6 +219,6 @@ void ShutdownEventStream()
     }
     g_eventStreamInitialized = false;
     DeleteCriticalSection(&g_eventStreamLock);
-    DirectLogToFile("EventStream: 'Хранитель Летописи' отключен, буфер выписан в eventstream_*.log.");
+    DirectLogToFile(TEXT_RUEN("EventStream: 'Хранитель Летописи' отключен, буфер выписан в eventstream_*.log.", "EventStream: 'Chronicle Keeper' shut down, buffer written to eventstream_*.log."));
 }
 /////////////////////////////////////////////////////////////////////////////

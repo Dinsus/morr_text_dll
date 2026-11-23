@@ -22,7 +22,7 @@ static DWORD g_lastWindowTick = 0;
 /////////////////////////////////////////////////////////////////////////////
 static DWORD WINAPI TemporalAnalyzerThread(LPVOID lpParam)
 {
-    DEEP_SCAN_LOG("TemporalAnalyzer: Фоновый поток 'Аналитика Ритма' запущен.");
+    DEEP_SCAN_LOG(TEXT_RUEN("TemporalAnalyzer: Фоновый поток 'Аналитика Ритма' запущен.", "TemporalAnalyzer: 'Rhythm Analyst' background thread started."));
     g_lastCount = GetEventCount();
     g_lastPulseTick = GetTickCount();
     g_lastWindowTick = GetTickCount();
@@ -42,7 +42,7 @@ static DWORD WINAPI TemporalAnalyzerThread(LPVOID lpParam)
             // 2. Шторм: резкий всплеск потока событий.
             if (delta >= kStormThreshold)
             {
-                DEEP_SCAN_LOG("ВНИМАНИЕ: ШТОРМ СОБЫТИЙ: %d событий за последние %d секунд!", delta, kWindowSec);
+                DEEP_SCAN_LOG(TEXT_RUEN("ВНИМАНИЕ: ШТОРМ СОБЫТИЙ: %d событий за последние %d секунд!", "WARNING: EVENT STORM: %d events in the last %d seconds!"), delta, kWindowSec);
             }
             // 3. Тренд: сравнение с предыдущими окнами.
             long histSum = 0;
@@ -60,7 +60,7 @@ static DWORD WINAPI TemporalAnalyzerThread(LPVOID lpParam)
                 long avg = histSum / histN;
                 if (avg > 0 && delta >= avg * 2)
                 {
-                    DEEP_SCAN_LOG("ТРЕНД: частота событий выросла: %d за %d сек (среднее за историю: %d) - рост в %d раза!",
+                    DEEP_SCAN_LOG(TEXT_RUEN("ТРЕНД: частота событий выросла: %d за %d сек (среднее за историю: %d) - рост в %d раза!", "TREND: event rate increased: %d in %d s (history average: %d) - %dx increase!"),
                         delta, kWindowSec, avg, delta / avg);
                 }
             }
@@ -69,12 +69,12 @@ static DWORD WINAPI TemporalAnalyzerThread(LPVOID lpParam)
         if (now - g_lastPulseTick >= (DWORD)(kPulseEverySec * 1000))
         {
             long total = GetEventCount();
-            DEEP_SCAN_LOG("ПУЛЬС: событий за последнее окно: %d, всего в летописи: %d.",
+            DEEP_SCAN_LOG(TEXT_RUEN("ПУЛЬС: событий за последнее окно: %d, всего в летописи: %d.", "PULSE: events in the last window: %d, total in the event log: %d."),
                 g_windowCounts[(g_windowIdx + kHistoryWindows - 1) % kHistoryWindows], total);
             g_lastPulseTick = now;
         }
     }
-    DEEP_SCAN_LOG("TemporalAnalyzer: Фоновый поток 'Аналитика Ритма' завершает работу.");
+    DEEP_SCAN_LOG(TEXT_RUEN("TemporalAnalyzer: Фоновый поток 'Аналитика Ритма' завершает работу.", "TemporalAnalyzer: 'Rhythm Analyst' background thread is shutting down."));
     return 0;
 }
 /////////////////////////////////////////////////////////////////////////////
@@ -82,7 +82,7 @@ static DWORD WINAPI TemporalAnalyzerThread(LPVOID lpParam)
 /////////////////////////////////////////////////////////////////////////////
 void InitTemporalAnalyzer()
 {
-    DEEP_SCAN_LOG("Инициализация 'Аналитика Ритма' (Temporal Analyzer)...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Инициализация 'Аналитика Ритма' (Temporal Analyzer)...", "Initializing 'Rhythm Analyst' (Temporal Analyzer)..."));
     g_bStopTemporal = false;
     for (int i = 0; i < kHistoryWindows; i++) {
         g_windowCounts[i] = 0;
@@ -91,11 +91,11 @@ void InitTemporalAnalyzer()
     g_hTemporalThread = CreateThread(NULL, 0, TemporalAnalyzerThread, NULL, 0, NULL);
     if (g_hTemporalThread == NULL)
     {
-        DEEP_SCAN_LOG("ОШИБКА: Не удалось создать фоновый поток для 'Аналитика Ритма'!");
+        DEEP_SCAN_LOG(TEXT_RUEN("ОШИБКА: Не удалось создать фоновый поток для 'Аналитика Ритма'!", "ERROR: Failed to create background thread for 'Rhythm Analyst'!"));
     }
     else
     {
-        DEEP_SCAN_LOG("'Аналитик Ритма' активирован и следит за пульсом системы.");
+        DEEP_SCAN_LOG(TEXT_RUEN("'Аналитик Ритма' активирован и следит за пульсом системы.", "'Rhythm Analyst' activated and monitoring the system pulse."));
     }
 }
 /////////////////////////////////////////////////////////////////////////////
@@ -103,7 +103,7 @@ void InitTemporalAnalyzer()
 /////////////////////////////////////////////////////////////////////////////
 void ShutdownTemporalAnalyzer()
 {
-    DEEP_SCAN_LOG("Отключение 'Аналитика Ритма' (Temporal Analyzer)...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Отключение 'Аналитика Ритма' (Temporal Analyzer)...", "Shutting down 'Rhythm Analyst' (Temporal Analyzer)..."));
     g_bStopTemporal = true;
     if (g_hTemporalThread != NULL)
     {
@@ -111,6 +111,6 @@ void ShutdownTemporalAnalyzer()
         CloseHandle(g_hTemporalThread);
         g_hTemporalThread = NULL;
     }
-    DEEP_SCAN_LOG("'Аналитик Ритма' отключен.");
+    DEEP_SCAN_LOG(TEXT_RUEN("'Аналитик Ритма' отключен.", "'Rhythm Analyst' shut down."));
 }
 /////////////////////////////////////////////////////////////////////////////

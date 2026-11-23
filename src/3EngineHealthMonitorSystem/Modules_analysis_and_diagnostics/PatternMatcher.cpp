@@ -33,11 +33,12 @@ static const double kCorrelWindowSec = 5.0;          // окно корреляции "файл ->
 static void ExtractNotFoundPath(const char* msg, char* out, size_t outSize)
 {
     out[0] = 0;
-    const char* p = strstr(msg, "Искали: \"");
+    const char* needle = TEXT_RUEN("Искали: \"", "Looked for: \"");
+    const char* p = strstr(msg, needle);
     if (p == NULL) {
         return;
     }
-    p += 9;
+    p += strlen(needle);
     const char* q = strchr(p, '"');
     size_t len = (q != NULL) ? (size_t)(q - p) : strlen(p);
     if (len >= outSize) {
@@ -66,7 +67,7 @@ static void ProcessEvent(const LogEvent& e)
         return;
     }
     // --- Правило 1: "файл не найден" (FileSystemMonitor) ---
-    if (strstr(m, "FileSystemMonitor") != NULL && strstr(e.message, "ФАЙЛ НЕ НАЙДЕН") != NULL) {
+    if (strstr(m, "FileSystemMonitor") != NULL && strstr(e.message, TEXT_RUEN("ФАЙЛ НЕ НАЙДЕН", "FILE NOT FOUND")) != NULL) {
         char path[EVENT_TEXT_MAX];
         ExtractNotFoundPath(e.message, path, sizeof(path));
         if (path[0] != 0) {
@@ -77,11 +78,11 @@ static void ProcessEvent(const LogEvent& e)
         }
     }
     // --- Правило 2: шторм открытий (счётчик в окне) ---
-    if (strstr(m, "FileSystemMonitor") != NULL && strstr(e.message, "Перехвачен вызов CreateFile") != NULL) {
+    if (strstr(m, "FileSystemMonitor") != NULL && strstr(e.message, TEXT_RUEN("Перехвачен вызов CreateFile", "Intercepted CreateFile call")) != NULL) {
         g_windowCreateFile++;
     }
     // --- Правило 3: повторы ошибок ---
-    if (strstr(e.message, "ОШИБКА") != NULL || strstr(e.message, "НЕУДАЧА") != NULL) {
+    if (strstr(e.message, TEXT_RUEN("ОШИБКА", "ERROR")) != NULL || strstr(e.message, TEXT_RUEN("НЕУДАЧА", "FAILURE")) != NULL) {
         char key[EVENT_NAME_MAX + EVENT_TEXT_MAX + 4];
         sprintf_s(key, sizeof(key), "%s|%.80s", m, e.message);
         g_errorRepeat[key]++;
@@ -90,16 +91,16 @@ static void ProcessEvent(const LogEvent& e)
     if (strstr(m, "ScriptMonitor") != NULL && strstr(e.message, "Ошибка") != NULL) {
         for (size_t i = 0; i < g_recentNotFound.size(); i++) {
             if (e.timestamp - g_recentNotFoundTime[i] <= kCorrelWindowSec) {
-                DEEP_SCAN_LOG("ПРЕДПОЛОЖЕНИЕ: Ошибка скрипта связана с отсутствующим файлом \"%s\" (не найден %0.1f сек назад).",
+                DEEP_SCAN_LOG(TEXT_RUEN("ПРЕДПОЛОЖЕНИЕ: Ошибка скрипта связана с отсутствующим файлом \"%s\" (не найден %0.1f сек назад).", "HYPOTHESIS: Script error is related to missing file \"%s\" (not found %0.1f s ago)."),
                     g_recentNotFound[i].c_str(), e.timestamp - g_recentNotFoundTime[i]);
             }
         }
     }
     // --- Правило 5: "повреждённая текстура -> ошибка графики" ---
-    if (strstr(m, "GraphicsMonitor") != NULL && strstr(e.message, "ОШИБКА") != NULL) {
+    if (strstr(m, "GraphicsMonitor") != NULL && strstr(e.message, TEXT_RUEN("ОШИБКА", "ERROR")) != NULL) {
         // Текстуры пока заглушка, но правило готово: если в ближайшие секунды
         // было событие TextureMonitor - связываем.
-        DEEP_SCAN_LOG("Ошибка графики зафиксирована: %.120s", e.message);
+        DEEP_SCAN_LOG(TEXT_RUEN("Ошибка графики зафиксирована: %.120s", "Graphics error detected: %.120s"), e.message);
     }
 }
 /////////////////////////////////////////////////////////////////////////////
@@ -109,7 +110,7 @@ static void PrintReport()
 {
     // Топ отсутствующих файлов (топ-5).
     if (!g_notFoundFiles.empty()) {
-        DEEP_SCAN_LOG("ОТЧЁТ: файлы, которые игра искала и не нашла (всего уникальных: %d):", (int)g_notFoundFiles.size());
+        DEEP_SCAN_LOG(TEXT_RUEN("ОТЧЁТ: файлы, которые игра искала и не нашла (всего уникальных: %d):", "REPORT: files the game looked for but did not find (total unique: %d):"), (int)g_notFoundFiles.size());
         std::vector<std::pair<std::string, int> > top;
         for (std::map<std::string, int>::const_iterator it = g_notFoundFiles.begin(); it != g_notFoundFiles.end(); ++it) {
             top.push_back(*it);
@@ -124,7 +125,7 @@ static void PrintReport()
         }
         int shown = (top.size() > 5) ? 5 : (int)top.size();
         for (int i = 0; i < shown; i++) {
-            DEEP_SCAN_LOG("  [%d] %s — %d раз(а)", i + 1, top[i].first.c_str(), top[i].second);
+            DEEP_SCAN_LOG(TEXT_RUEN("  [%d] %s — %d раз(а)", "  [%d] %s — %d time(s)"), i + 1, top[i].first.c_str(), top[i].second);
         }
     }
     // Повторы ошибок.
@@ -132,10 +133,10 @@ static void PrintReport()
     for (std::map<std::string, int>::const_iterator it = g_errorRepeat.begin(); it != g_errorRepeat.end(); ++it) {
         if (it->second >= kRepeatThreshold) {
             if (!anyRepeat) {
-                DEEP_SCAN_LOG("ОТЧЁТ: повторяющиеся ошибки:");
+                DEEP_SCAN_LOG(TEXT_RUEN("ОТЧЁТ: повторяющиеся ошибки:", "REPORT: recurring errors:"));
                 anyRepeat = true;
             }
-            DEEP_SCAN_LOG("  %d раз(а): %.140s", it->second, it->first.c_str());
+            DEEP_SCAN_LOG(TEXT_RUEN("  %d раз(а): %.140s", "  %d time(s): %.140s"), it->second, it->first.c_str());
         }
     }
 }
@@ -144,7 +145,7 @@ static void PrintReport()
 /////////////////////////////////////////////////////////////////////////////
 static DWORD WINAPI PatternMatcherThread(LPVOID lpParam)
 {
-    DEEP_SCAN_LOG("PatternMatcher: Фоновый поток 'Детектива' запущен.");
+    DEEP_SCAN_LOG(TEXT_RUEN("PatternMatcher: Фоновый поток 'Детектива' запущен.", "PatternMatcher: 'Detective' background thread started."));
     g_lastReportTick = GetTickCount();
     g_lastWindowTick = GetTickCount();
     // Шторм-детектор вооружается через 30 сек: всплеск открытий при
@@ -176,7 +177,7 @@ static DWORD WINAPI PatternMatcherThread(LPVOID lpParam)
         DWORD now = GetTickCount();
         if (g_stormArmedAt != 0 && now >= g_stormArmedAt && now - g_lastWindowTick >= (DWORD)(kStormWindowSec * 1000)) {
             if (g_windowCreateFile >= kStormThreshold) {
-                DEEP_SCAN_LOG("ВНИМАНИЕ: ШТОРМ ОТКРЫТИЙ ФАЙЛОВ: %d вызовов CreateFile за %d сек!", g_windowCreateFile, kStormWindowSec);
+                DEEP_SCAN_LOG(TEXT_RUEN("ВНИМАНИЕ: ШТОРМ ОТКРЫТИЙ ФАЙЛОВ: %d вызовов CreateFile за %d сек!", "WARNING: FILE OPEN STORM: %d CreateFile calls in %d s!"), g_windowCreateFile, kStormWindowSec);
             }
             g_windowCreateFile = 0;
             g_lastWindowTick = now;
@@ -195,7 +196,7 @@ static DWORD WINAPI PatternMatcherThread(LPVOID lpParam)
     }
     // Финальный отчёт перед завершением.
     PrintReport();
-    DEEP_SCAN_LOG("PatternMatcher: Фоновый поток 'Детектива' завершает работу.");
+    DEEP_SCAN_LOG(TEXT_RUEN("PatternMatcher: Фоновый поток 'Детектива' завершает работу.", "PatternMatcher: 'Detective' background thread is shutting down."));
     return 0;
 }
 /////////////////////////////////////////////////////////////////////////////
@@ -203,16 +204,16 @@ static DWORD WINAPI PatternMatcherThread(LPVOID lpParam)
 /////////////////////////////////////////////////////////////////////////////
 void InitPatternMatcher()
 {
-    DEEP_SCAN_LOG("Инициализация 'Детектива' (Pattern Matcher)...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Инициализация 'Детектива' (Pattern Matcher)...", "Initializing 'Detective' (Pattern Matcher)..."));
     g_bStopPatternMatcher = false;
     g_hPatternMatcherThread = CreateThread(NULL, 0, PatternMatcherThread, NULL, 0, NULL);
     if (g_hPatternMatcherThread == NULL)
     {
-        DEEP_SCAN_LOG("ОШИБКА: Не удалось создать фоновый поток для 'Детектива'!");
+        DEEP_SCAN_LOG(TEXT_RUEN("ОШИБКА: Не удалось создать фоновый поток для 'Детектива'!", "ERROR: Failed to create background thread for 'Detective'!"));
     }
     else
     {
-        DEEP_SCAN_LOG("'Детектив' активирован и приступил к анализу.");
+        DEEP_SCAN_LOG(TEXT_RUEN("'Детектив' активирован и приступил к анализу.", "'Detective' activated and started analyzing."));
     }
 }
 /////////////////////////////////////////////////////////////////////////////
@@ -220,7 +221,7 @@ void InitPatternMatcher()
 /////////////////////////////////////////////////////////////////////////////
 void ShutdownPatternMatcher()
 {
-    DEEP_SCAN_LOG("Отключение 'Детектива' (Pattern Matcher)...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Отключение 'Детектива' (Pattern Matcher)...", "Shutting down 'Detective' (Pattern Matcher)..."));
     g_bStopPatternMatcher = true;
     if (g_hPatternMatcherThread != NULL)
     {
@@ -228,6 +229,6 @@ void ShutdownPatternMatcher()
         CloseHandle(g_hPatternMatcherThread);
         g_hPatternMatcherThread = NULL;
     }
-    DEEP_SCAN_LOG("'Детектив' отключен.");
+    DEEP_SCAN_LOG(TEXT_RUEN("'Детектив' отключен.", "'Detective' shut down."));
 }
 /////////////////////////////////////////////////////////////////////////////

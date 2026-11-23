@@ -67,7 +67,7 @@ void InitCoreScanner()
     // не был установлен — InitCrashDumpSystem никто не вызывал).
     InitCrashDumpSystem();
 
-    DEEP_SCAN_LOG("Инициализация Ядра Сканера...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Инициализация Ядра Сканера...", "Initializing Scanner Core..."));
     
     // --- Шаг 1: Читаем конфигурацию из angel.ini ---
     // Фаза 6.2: главный флаг читается под ДВУМЯ именами — новый "Enable" и старый "enableScanner" (совместимость с прежними angel.ini).
@@ -77,7 +77,7 @@ void InitCoreScanner()
     // Если главный выключатель выключен - немедленно выходим
     if (!g_scannerConfig.enableScanner)
     {
-        DEEP_SCAN_LOG("Главный выключатель DeepScanner отключен в angel.ini. Инициализация прервана.");
+        DEEP_SCAN_LOG(TEXT_RUEN("Главный выключатель DeepScanner отключен в angel.ini. Инициализация прервана.", "DeepScanner master switch is disabled in angel.ini. Initialization aborted."));
         return;
     }
     
@@ -118,7 +118,8 @@ void InitCoreScanner()
         g_scannerConfig.saveLoadMonitor || g_scannerConfig.mgeFootprintMonitor ||
         g_scannerConfig.modConflictAnalyzer || g_scannerConfig.correlationEngine;
     
-    DEEP_SCAN_LOG("Конфигурация загружена: enableScanner=%d, FileSystemMonitor=%d, GraphicsMonitor=%d, MemoryMonitor=%d, ModelMonitor=%d, ScriptMonitor=%d, PhysicsMonitor=%d, AudioMonitor=%d, TextureMonitor=%d, ObjectCollisionMonitor=%d, CellLoadMonitor=%d, SaveLoadMonitor=%d, MgeFootprintMonitor=%d, ModConflictAnalyzer=%d, CorrelationEngine=%d",
+    DEEP_SCAN_LOG(TEXT_RUEN("Конфигурация загружена: enableScanner=%d, FileSystemMonitor=%d, GraphicsMonitor=%d, MemoryMonitor=%d, ModelMonitor=%d, ScriptMonitor=%d, PhysicsMonitor=%d, AudioMonitor=%d, TextureMonitor=%d, ObjectCollisionMonitor=%d, CellLoadMonitor=%d, SaveLoadMonitor=%d, MgeFootprintMonitor=%d, ModConflictAnalyzer=%d, CorrelationEngine=%d",
+        "Configuration loaded: enableScanner=%d, FileSystemMonitor=%d, GraphicsMonitor=%d, MemoryMonitor=%d, ModelMonitor=%d, ScriptMonitor=%d, PhysicsMonitor=%d, AudioMonitor=%d, TextureMonitor=%d, ObjectCollisionMonitor=%d, CellLoadMonitor=%d, SaveLoadMonitor=%d, MgeFootprintMonitor=%d, ModConflictAnalyzer=%d, CorrelationEngine=%d"),
         g_scannerConfig.enableScanner, g_scannerConfig.fileSystemMonitor, g_scannerConfig.graphicsMonitor, g_scannerConfig.memoryMonitor, g_scannerConfig.modelMonitor, g_scannerConfig.scriptMonitor, g_scannerConfig.physicsMonitor, g_scannerConfig.audioMonitor, g_scannerConfig.textureMonitor, g_scannerConfig.objectCollisionMonitor, g_scannerConfig.cellLoadMonitor, g_scannerConfig.saveLoadMonitor, g_scannerConfig.mgeFootprintMonitor, g_scannerConfig.modConflictAnalyzer, g_scannerConfig.correlationEngine);
     // --- Шаг 2: Инициализируем "Хранителя" EventStream (только при активном модуле, v1.1e) ---
     if (anyModuleActive)
@@ -128,11 +129,11 @@ void InitCoreScanner()
     // --- Шаг 3: Инициализируем наш хирургический набор MinHook ---
     if (MH_Initialize() != MH_OK)
     {
-        DEEP_SCAN_LOG("КРИТИЧЕСКАЯ ОШИБКА: Не удалось инициализировать MinHook!");
+        DEEP_SCAN_LOG(TEXT_RUEN("КРИТИЧЕСКАЯ ОШИБКА: Не удалось инициализировать MinHook!", "CRITICAL ERROR: Failed to initialize MinHook!"));
         ShutdownEventStream(); // Важно: очищаем EventStream если MinHook не инициализировался
         return; // Прерываем всю дальнейшую инициализацию
     }
-    DEEP_SCAN_LOG("Библиотека MinHook успешно инициализирована.");
+    DEEP_SCAN_LOG(TEXT_RUEN("Библиотека MinHook успешно инициализирована.", "MinHook library initialized successfully."));
     g_minHookInitialized = true; // Единственная точка инициализации MinHook (Фаза 1.2)
     // --- Шаг 4: Запускаем дочерние модули в соответствии с конфигурацией ---
     if (g_scannerConfig.fileSystemMonitor)
@@ -197,7 +198,7 @@ void InitCoreScanner()
     // ошибкой, а MH_Uninitialize в Shutdown убивал trampoline-буферы уже
     // стоящих хуков — краш на старте (дамп 14:10:42).
     InstallSilentExitTrap();
-    DEEP_SCAN_LOG("Ядро Сканера успешно инициализировано.");
+    DEEP_SCAN_LOG(TEXT_RUEN("Ядро Сканера успешно инициализировано.", "Scanner Core initialized successfully."));
 }
 /////////////////////////////////////////////////////////////////////////////
 // ShutdownCoreScanner
@@ -206,12 +207,12 @@ void InitCoreScanner()
 /////////////////////////////////////////////////////////////////////////////
 void ShutdownCoreScanner()
 {
-    DEEP_SCAN_LOG("Начало процедуры отключения Ядра Сканера...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Начало процедуры отключения Ядра Сканера...", "Starting Scanner Core shutdown..."));
     
     // Проверяем, был ли сканер вообще включен
     if (!g_scannerConfig.enableScanner)
     {
-        DEEP_SCAN_LOG("DeepScanner был отключен, очистка не требуется.");
+        DEEP_SCAN_LOG(TEXT_RUEN("DeepScanner был отключен, очистка не требуется.", "DeepScanner was disabled, no cleanup required."));
         return;
     }
     // --- Шаг 1: Отключаем дочерние модули ---
@@ -275,14 +276,14 @@ void ShutdownCoreScanner()
     // Это снимет все наши хуки и вернёт движок в исходное состояние.
     if (MH_Uninitialize() != MH_OK)
     {
-        DEEP_SCAN_LOG("ОШИБКА: Не удалось корректно деинициализировать MinHook!");
+        DEEP_SCAN_LOG(TEXT_RUEN("ОШИБКА: Не удалось корректно деинициализировать MinHook!", "ERROR: Failed to deinitialize MinHook properly!"));
     }
     else
     {
-        DEEP_SCAN_LOG("Библиотека MinHook успешно деинициализирована.");
+        DEEP_SCAN_LOG(TEXT_RUEN("Библиотека MinHook успешно деинициализирована.", "MinHook library deinitialized successfully."));
     }
     g_minHookInitialized = false;
     ShutdownEventStream();
-    DEEP_SCAN_LOG("Отключение Ядра Сканера завершено.");
+    DEEP_SCAN_LOG(TEXT_RUEN("Отключение Ядра Сканера завершено.", "Scanner Core shutdown complete."));
 }
 /////////////////////////////////////////////////////////////////////////////

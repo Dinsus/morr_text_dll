@@ -48,10 +48,10 @@ std::vector<std::string> ParseEspFile(const std::string& modName)
     std::ifstream modFile(filePath, std::ios::binary);
     if (!modFile.is_open())
     {
-        DEEP_SCAN_LOG("EspParser: ОШИБКА: Не удалось открыть файл мода: %s", filePath.c_str());
+        DEEP_SCAN_LOG(TEXT_RUEN("EspParser: ОШИБКА: Не удалось открыть файл мода: %s", "EspParser: ERROR: Failed to open mod file: %s"), filePath.c_str());
         return foundObjectIds; // Возвращаем пустой список
     }
-    DEEP_SCAN_LOG("EspParser: --- Начало анализа мода: %s ---", modName.c_str());
+    DEEP_SCAN_LOG(TEXT_RUEN("EspParser: --- Начало анализа мода: %s ---", "EspParser: --- Starting analysis of mod: %s ---"), modName.c_str());
     // Читаем заголовок TES3 для валидации.
     // ВАЖНО (Фаза 3.5): внутри записи TES3 лежит ПОДзапись HEDR (8 байт
     // заголовка + 300 байт данных), поэтому просто читаем RecordHeader,
@@ -61,11 +61,11 @@ std::vector<std::string> ParseEspFile(const std::string& modName)
     modFile.read(reinterpret_cast<char*>(&tes3), sizeof(RecordHeader));
     if (modFile.gcount() != sizeof(RecordHeader) || std::string(tes3.type, 4) != "TES3")
     {
-        DEEP_SCAN_LOG("EspParser: ОШИБКА: Неверный формат файла: %s", modName.c_str());
+        DEEP_SCAN_LOG(TEXT_RUEN("EspParser: ОШИБКА: Неверный формат файла: %s", "EspParser: ERROR: Invalid file format: %s"), modName.c_str());
         return foundObjectIds;
     }
     if (tes3.size > 64 * 1024 * 1024) {
-        DEEP_SCAN_LOG("EspParser: ОШИБКА: подозрительный размер TES3-заголовка (%u) в %s", tes3.size, modName.c_str());
+        DEEP_SCAN_LOG(TEXT_RUEN("EspParser: ОШИБКА: подозрительный размер TES3-заголовка (%u) в %s", "EspParser: ERROR: suspicious TES3 header size (%u) in %s"), tes3.size, modName.c_str());
         return foundObjectIds;
     }
     modFile.seekg(sizeof(RecordHeader) + tes3.size, std::ios::beg);
@@ -112,11 +112,11 @@ std::vector<std::string> ParseEspFile(const std::string& modName)
         }
     }
     if (recordIndex >= kMaxRecordsPerMod) {
-        DEEP_SCAN_LOG("EspParser: ПРЕДУПРЕЖДЕНИЕ: достигнут лимит %u записей для мода %s - анализ остановлен.", (unsigned)kMaxRecordsPerMod, modName.c_str());
+        DEEP_SCAN_LOG(TEXT_RUEN("EspParser: ПРЕДУПРЕЖДЕНИЕ: достигнут лимит %u записей для мода %s - анализ остановлен.", "EspParser: WARNING: reached the limit of %u records for mod %s - analysis stopped."), (unsigned)kMaxRecordsPerMod, modName.c_str());
     }
     // --- Фаза 3.5: статистика типов в лог ---
     {
-        std::string statLine = "EspParser: Статистика типов записей мода " + modName + ": ";
+        std::string statLine = TEXT_RUEN("EspParser: Статистика типов записей мода ", "EspParser: Record type statistics for mod ") + modName + ": ";
         bool first = true;
         for (std::map<std::string, size_t>::const_iterator it = typeStats.begin(); it != typeStats.end(); ++it) {
             char part[64];
@@ -126,7 +126,7 @@ std::vector<std::string> ParseEspFile(const std::string& modName)
         }
         DEEP_SCAN_LOG("%s", statLine.c_str());
     }
-    DEEP_SCAN_LOG("EspParser: --- Анализ мода %s завершён. Найдено %zu объектов. ---", modName.c_str(), foundObjectIds.size());
+    DEEP_SCAN_LOG(TEXT_RUEN("EspParser: --- Анализ мода %s завершён. Найдено %zu объектов. ---", "EspParser: --- Analysis of mod %s complete. Found %zu objects. ---"), modName.c_str(), foundObjectIds.size());
     return foundObjectIds;
 }
 /////////////////////////////////////////////////////////////////////////////

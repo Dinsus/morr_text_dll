@@ -22,11 +22,12 @@
 static void ExtractNotFoundPath(const char* msg, char* out, size_t outSize)
 {
     out[0] = 0;
-    const char* p = strstr(msg, "Искали: \"");
+    const char* needle = TEXT_RUEN("Искали: \"", "Looked for: \"");
+    const char* p = strstr(msg, needle);
     if (p == NULL) {
         return;
     }
-    p += 9;
+    p += strlen(needle);
     const char* q = strchr(p, '"');
     size_t len = (q != NULL) ? (size_t)(q - p) : strlen(p);
     if (len >= outSize) {
@@ -40,7 +41,7 @@ static void ExtractNotFoundPath(const char* msg, char* out, size_t outSize)
 /////////////////////////////////////////////////////////////////////////////
 void GenerateConflictReport(const std::map<std::string, std::vector<std::string>>& conflictMap)
 {
-    DEEP_SCAN_LOG("ConflictReporter: Генерация отчёта о конфликтах...");
+    DEEP_SCAN_LOG(TEXT_RUEN("ConflictReporter: Генерация отчёта о конфликтах...", "ConflictReporter: Generating conflict report..."));
     // --- 1. Путь к файлу отчёта: text_DLL\reports\conflicts_<ts>.txt ---
     char basePath[MAX_PATH];
     if (GetModuleFileNameA(NULL, basePath, MAX_PATH) == 0) {
@@ -57,16 +58,16 @@ void GenerateConflictReport(const std::map<std::string, std::vector<std::string>
         reportDir, st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
     FILE* rep = NULL;
     if (fopen_s(&rep, reportPath, "w") != 0) {
-        DEEP_SCAN_LOG("ConflictReporter: ОШИБКА: не удалось создать файл отчёта: %s", reportPath);
+        DEEP_SCAN_LOG(TEXT_RUEN("ConflictReporter: ОШИБКА: не удалось создать файл отчёта: %s", "ConflictReporter: ERROR: failed to create report file: %s"), reportPath);
         rep = NULL;
     }
     // --- 2. Шапка ---
     if (rep != NULL) {
-        fprintf(rep, "=== HealthEngine: Отчёт о конфликтах и аномалиях ===\n");
-        fprintf(rep, "Сформирован: %04d-%02d-%02d %02d:%02d:%02d\n", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
+        fprintf(rep, TEXT_RUEN("=== HealthEngine: Отчёт о конфликтах и аномалиях ===\n", "=== HealthEngine: Conflicts and anomalies report ===\n"));
+        fprintf(rep, TEXT_RUEN("Сформирован: %04d-%02d-%02d %02d:%02d:%02d\n", "Generated: %04d-%02d-%02d %02d:%02d:%02d\n"), st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
         // --- 3. Порядок загрузки модов ---
         int modCount = GetActiveModCount();
-        fprintf(rep, "\n--- Порядок загрузки модов: %d ---\n", modCount);
+        fprintf(rep, TEXT_RUEN("\n--- Порядок загрузки модов: %d ---\n", "\n--- Mod load order: %d ---\n"), modCount);
         for (int i = 0; i < modCount; i++) {
             char modName[260];
             if (GetActiveModName(i, modName, sizeof(modName))) {
@@ -75,7 +76,7 @@ void GenerateConflictReport(const std::map<std::string, std::vector<std::string>
         }
         // --- 4. Таблица конфликтов ---
         int conflictCount = 0;
-        fprintf(rep, "\n--- Конфликты (объект изменён более чем одним модом) ---\n");
+        fprintf(rep, TEXT_RUEN("\n--- Конфликты (объект изменён более чем одним модом) ---\n", "\n--- Conflicts (object modified by more than one mod) ---\n"));
         for (std::map<std::string, std::vector<std::string>>::const_iterator pair = conflictMap.begin(); pair != conflictMap.end(); ++pair) {
             if (pair->second.size() > 1) {
                 conflictCount++;
@@ -86,12 +87,12 @@ void GenerateConflictReport(const std::map<std::string, std::vector<std::string>
                         modList += ", ";
                     }
                 }
-                fprintf(rep, "  [%d] Объект \"%s\" изменён в модах: %s\n", conflictCount, pair->first.c_str(), modList.c_str());
-                fprintf(rep, "      -> ПОБЕДИТЕЛЬ (загружен последним): %s\n", pair->second.back().c_str());
+                fprintf(rep, TEXT_RUEN("  [%d] Объект \"%s\" изменён в модах: %s\n", "  [%d] Object \"%s\" modified by mods: %s\n"), conflictCount, pair->first.c_str(), modList.c_str());
+                fprintf(rep, TEXT_RUEN("      -> ПОБЕДИТЕЛЬ (загружен последним): %s\n", "      -> WINNER (loaded last): %s\n"), pair->second.back().c_str());
             }
         }
         if (conflictCount == 0) {
-            fprintf(rep, "  Конфликтов не обнаружено.\n");
+            fprintf(rep, TEXT_RUEN("  Конфликтов не обнаружено.\n", "  No conflicts detected.\n"));
         }
         // --- 5. Сводка из летописи: файлы не найдены ---
         std::map<std::string, int> notFound;
@@ -105,14 +106,14 @@ void GenerateConflictReport(const std::map<std::string, std::vector<std::string>
             }
             for (int i = 0; i < n; i++) {
                 LogEvent& e = snap[i];
-                if (strstr(e.message, "ФАЙЛ НЕ НАЙДЕН") != NULL) {
+                if (strstr(e.message, TEXT_RUEN("ФАЙЛ НЕ НАЙДЕН", "FILE NOT FOUND")) != NULL) {
                     char path[EVENT_TEXT_MAX];
                     ExtractNotFoundPath(e.message, path, sizeof(path));
                     if (path[0] != 0) {
                         notFound[path]++;
                     }
                 }
-                if (strstr(e.message, "ОШИБКА") != NULL || strstr(e.message, "НЕУДАЧА") != NULL) {
+                if (strstr(e.message, TEXT_RUEN("ОШИБКА", "ERROR")) != NULL || strstr(e.message, TEXT_RUEN("НЕУДАЧА", "FAILURE")) != NULL) {
                     char key[EVENT_NAME_MAX + EVENT_TEXT_MAX + 4];
                     sprintf_s(key, sizeof(key), "%s|%.80s", e.sourceModule, e.message);
                     errors[key]++;
@@ -123,28 +124,28 @@ void GenerateConflictReport(const std::map<std::string, std::vector<std::string>
                 break;
             }
         }
-        fprintf(rep, "\n--- Файлы, которые игра искала и не нашла (из летописи) ---\n");
+        fprintf(rep, TEXT_RUEN("\n--- Файлы, которые игра искала и не нашла (из летописи) ---\n", "\n--- Files the game looked for but did not find (from the event log) ---\n"));
         if (notFound.empty()) {
-            fprintf(rep, "  Нет.\n");
+            fprintf(rep, TEXT_RUEN("  Нет.\n", "  None.\n"));
         } else {
             for (std::map<std::string, int>::const_iterator it = notFound.begin(); it != notFound.end(); ++it) {
-                fprintf(rep, "  %s — %d раз(а)\n", it->first.c_str(), it->second);
+                fprintf(rep, TEXT_RUEN("  %s — %d раз(а)\n", "  %s — %d time(s)\n"), it->first.c_str(), it->second);
             }
         }
-        fprintf(rep, "\n--- Повторяющиеся ошибки (из летописи) ---\n");
+        fprintf(rep, TEXT_RUEN("\n--- Повторяющиеся ошибки (из летописи) ---\n", "\n--- Recurring errors (from the event log) ---\n"));
         bool anyErr = false;
         for (std::map<std::string, int>::const_iterator it = errors.begin(); it != errors.end(); ++it) {
             if (it->second >= 3) {
-                fprintf(rep, "  %d раз(а): %s\n", it->second, it->first.c_str());
+                fprintf(rep, TEXT_RUEN("  %d раз(а): %s\n", "  %d time(s): %s\n"), it->second, it->first.c_str());
                 anyErr = true;
             }
         }
         if (!anyErr) {
-            fprintf(rep, "  Нет.\n");
+            fprintf(rep, TEXT_RUEN("  Нет.\n", "  None.\n"));
         }
-        fprintf(rep, "\n=== Конец отчёта ===\n");
+        fprintf(rep, TEXT_RUEN("\n=== Конец отчёта ===\n", "\n=== End of report ===\n"));
         fclose(rep);
-        DEEP_SCAN_LOG("ConflictReporter: Файл отчёта создан: %s", reportPath);
+        DEEP_SCAN_LOG(TEXT_RUEN("ConflictReporter: Файл отчёта создан: %s", "ConflictReporter: Report file created: %s"), reportPath);
     }
     // --- 6. Главные выводы в лог ---
     int conflictCount = 0;
@@ -154,9 +155,9 @@ void GenerateConflictReport(const std::map<std::string, std::vector<std::string>
         }
     }
     if (conflictCount > 0) {
-        DEEP_SCAN_LOG("ConflictReporter: Отчёт завершён. Всего найдено конфликтов: %d", conflictCount);
+        DEEP_SCAN_LOG(TEXT_RUEN("ConflictReporter: Отчёт завершён. Всего найдено конфликтов: %d", "ConflictReporter: Report complete. Total conflicts found: %d"), conflictCount);
     } else {
-        DEEP_SCAN_LOG("ConflictReporter: Отчёт завершён. Конфликтов не обнаружено.");
+        DEEP_SCAN_LOG(TEXT_RUEN("ConflictReporter: Отчёт завершён. Конфликтов не обнаружено.", "ConflictReporter: Report complete. No conflicts detected."));
     }
 }
 /////////////////////////////////////////////////////////////////////////////

@@ -26,6 +26,7 @@ static LogEvent g_correlSnap[1024];
 static DWORD g_lastCorrelReportTick = 0;
 static const int kCorrelReportEverySec = 60;
 static const char* kCorrelEventMarks[] = { "ОШИБКА", "НЕУДАЧА", "ФАЙЛ НЕ НАЙДЕН" };
+static const char* kCorrelEventMarksEn[] = { "ERROR", "FAILURE", "FILE NOT FOUND" };
 /////////////////////////////////////////////////////////////////////////////
 // Возвращает true, если имя мода упоминается в тексте события.
 /////////////////////////////////////////////////////////////////////////////
@@ -67,7 +68,7 @@ static bool ModMentionedInEvent(const char* modName, const LogEvent& e)
 /////////////////////////////////////////////////////////////////////////////
 static DWORD WINAPI CorrelatorThread(LPVOID lpParam)
 {
-    DEEP_SCAN_LOG("CorrelationEngine: Фоновый поток 'Пророка' запущен.");
+    DEEP_SCAN_LOG(TEXT_RUEN("CorrelationEngine: Фоновый поток 'Пророка' запущен.", "CorrelationEngine: 'Prophet' background thread started."));
     g_lastCorrelReportTick = GetTickCount();
     g_correlCursor = GetEventCount();  // историю не разбираем, начинаем с хвоста
     while (!g_bStopCorrel)
@@ -96,7 +97,7 @@ static DWORD WINAPI CorrelatorThread(LPVOID lpParam)
                 // Событие должно быть "негативным".
                 bool negative = false;
                 for (int k = 0; k < 3; k++) {
-                    if (strstr(e.message, kCorrelEventMarks[k]) != NULL) {
+                    if (strstr(e.message, TEXT_RUEN(kCorrelEventMarks[k], kCorrelEventMarksEn[k])) != NULL) {
                         negative = true;
                         break;
                     }
@@ -115,7 +116,7 @@ static DWORD WINAPI CorrelatorThread(LPVOID lpParam)
                         sprintf_s(key, sizeof(key), "%s", modName);
                         int cnt = ++g_modEventLinks[key];
                         if (cnt <= 3) {
-                            DEEP_SCAN_LOG("СВЯЗКА: Мод \"%s\" -> событие [%s]: %.180s",
+                            DEEP_SCAN_LOG(TEXT_RUEN("СВЯЗКА: Мод \"%s\" -> событие [%s]: %.180s", "LINK: Mod \"%s\" -> event [%s]: %.180s"),
                                 modName, e.sourceModule, e.message);
                         }
                     }
@@ -130,21 +131,21 @@ static DWORD WINAPI CorrelatorThread(LPVOID lpParam)
         // 4. Периодическая сводка.
         DWORD now = GetTickCount();
         if (now - g_lastCorrelReportTick >= (DWORD)(kCorrelReportEverySec * 1000) && !g_modEventLinks.empty()) {
-            DEEP_SCAN_LOG("СВОДКА СВЯЗОК: модов с событиями: %d", (int)g_modEventLinks.size());
+            DEEP_SCAN_LOG(TEXT_RUEN("СВОДКА СВЯЗОК: модов с событиями: %d", "LINK SUMMARY: mods with events: %d"), (int)g_modEventLinks.size());
             for (std::map<std::string, int>::const_iterator it = g_modEventLinks.begin(); it != g_modEventLinks.end(); ++it) {
-                DEEP_SCAN_LOG("  %s -> %d событие(ий)", it->first.c_str(), it->second);
+                DEEP_SCAN_LOG(TEXT_RUEN("  %s -> %d событие(ий)", "  %s -> %d event(s)"), it->first.c_str(), it->second);
             }
             g_lastCorrelReportTick = now;
         }
     }
     // Финальная сводка.
     if (!g_modEventLinks.empty()) {
-        DEEP_SCAN_LOG("ИТОГОВАЯ СВОДКА СВЯЗОК СЕССИИ:");
+        DEEP_SCAN_LOG(TEXT_RUEN("ИТОГОВАЯ СВОДКА СВЯЗОК СЕССИИ:", "FINAL SESSION LINK SUMMARY:"));
         for (std::map<std::string, int>::const_iterator it = g_modEventLinks.begin(); it != g_modEventLinks.end(); ++it) {
-            DEEP_SCAN_LOG("  Мод \"%s\" связан с %d негативным(и) событием(ями).", it->first.c_str(), it->second);
+            DEEP_SCAN_LOG(TEXT_RUEN("  Мод \"%s\" связан с %d негативным(и) событием(ями).", "  Mod \"%s\" is linked to %d negative event(s)."), it->first.c_str(), it->second);
         }
     }
-    DEEP_SCAN_LOG("CorrelationEngine: Фоновый поток 'Пророка' завершает работу.");
+    DEEP_SCAN_LOG(TEXT_RUEN("CorrelationEngine: Фоновый поток 'Пророка' завершает работу.", "CorrelationEngine: 'Prophet' background thread is shutting down."));
     return 0;
 }
 /////////////////////////////////////////////////////////////////////////////
@@ -152,7 +153,7 @@ static DWORD WINAPI CorrelatorThread(LPVOID lpParam)
 /////////////////////////////////////////////////////////////////////////////
 void InitCorrelationEngine()
 {
-    DEEP_SCAN_LOG("Инициализация Интеллектуального Ядра (Система Корреляций)...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Инициализация Интеллектуального Ядра (Система Корреляций)...", "Initializing Intelligent Core (Correlation System)..."));
     // Запускаем "Детектива" (PatternMatcher) - правила и паттерны.
     InitPatternMatcher();
     // Запускаем "Аналитика Ритма" (TemporalAnalyzer) - тренды и штормы.
@@ -163,20 +164,20 @@ void InitCorrelationEngine()
     g_hCorrelThread = CreateThread(NULL, 0, CorrelatorThread, NULL, 0, NULL);
     if (g_hCorrelThread == NULL)
     {
-        DEEP_SCAN_LOG("ОШИБКА: Не удалось создать фоновый поток для 'Пророка'!");
+        DEEP_SCAN_LOG(TEXT_RUEN("ОШИБКА: Не удалось создать фоновый поток для 'Пророка'!", "ERROR: Failed to create background thread for 'Prophet'!"));
     }
     else
     {
-        DEEP_SCAN_LOG("'Пророк' активирован: следит за связями модов и событий.");
+        DEEP_SCAN_LOG(TEXT_RUEN("'Пророк' активирован: следит за связями модов и событий.", "'Prophet' activated: watching mod-event links."));
     }
-    DEEP_SCAN_LOG("Интеллектуальное Ядро: инициализация завершена.");
+    DEEP_SCAN_LOG(TEXT_RUEN("Интеллектуальное Ядро: инициализация завершена.", "Intelligent Core: initialization complete."));
 }
 /////////////////////////////////////////////////////////////////////////////
 // ShutdownCorrelationEngine
 /////////////////////////////////////////////////////////////////////////////
 void ShutdownCorrelationEngine()
 {
-    DEEP_SCAN_LOG("Отключение Интеллектуального Ядра...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Отключение Интеллектуального Ядра...", "Shutting down Intelligent Core..."));
     // 1. Останавливаем "Пророка".
     g_bStopCorrel = true;
     if (g_hCorrelThread != NULL)
@@ -189,6 +190,6 @@ void ShutdownCorrelationEngine()
     ShutdownPatternMatcher();
     ShutdownTemporalAnalyzer();
     ShutdownMemoryLeakAnalyzer();
-    DEEP_SCAN_LOG("Интеллектуальное Ядро отключено.");
+    DEEP_SCAN_LOG(TEXT_RUEN("Интеллектуальное Ядро отключено.", "Intelligent Core shut down."));
 }
 /////////////////////////////////////////////////////////////////////////////

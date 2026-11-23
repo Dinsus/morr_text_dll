@@ -293,23 +293,24 @@ static bool InstallModelHook(const char* what, DWORD rva, const unsigned char* s
     unsigned char* fn = (unsigned char*)base + rva;
     if (!VerifyEngineBytes(fn, sig, sigLen))
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ (%s): адрес 0x%p (RVA 0x%X) не совпал с сигнатурой! Хук НЕ установлен.",
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ (%s): адрес 0x%p (RVA 0x%X) не совпал с сигнатурой! Хук НЕ установлен.",
+            "  -> BYTE VERIFICATION ERROR (%s): address 0x%p (RVA 0x%X) did not match the signature! Hook NOT installed."),
             what, (void*)fn, rva);
         return false;
     }
     MH_STATUS status = MH_CreateHook((LPVOID)fn, detour, (LPVOID*)pOriginal);
     if (status != MH_OK)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: MH_CreateHook (%s) = %d", what, (int)status);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MH_CreateHook (%s) = %d", "  -> ERROR: MH_CreateHook (%s) = %d"), what, (int)status);
         return false;
     }
     status = MH_EnableHook((LPVOID)fn);
     if (status != MH_OK)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: MH_EnableHook (%s) = %d", what, (int)status);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MH_EnableHook (%s) = %d", "  -> ERROR: MH_EnableHook (%s) = %d"), what, (int)status);
         return false;
     }
-    DEEP_SCAN_LOG("  -> Хук установлен: %s (RVA 0x%X).", what, rva);
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> Хук установлен: %s (RVA 0x%X).", "  -> Hook installed: %s (RVA 0x%X)."), what, rva);
     return true;
 }
 
@@ -407,7 +408,7 @@ static int __fastcall Detour_GetModel(void* self, void* edxUnused, char* name)
     if (reqNo <= kModelLogLimit)
     {
         InterlockedIncrement(&g_modelReqLogged);
-        DEEP_SCAN_LOG("Запрос модели #%d: \"%s\"", (int)reqNo, safeName);
+        DEEP_SCAN_LOG(TEXT_RUEN("Запрос модели #%d: \"%s\"", "Model request #%d: \"%s\""), (int)reqNo, safeName);
     }
 
     // G.5: LRU-отметка (имя -> тик) для выселения вечного кэша моделей.
@@ -482,7 +483,7 @@ static const char** __fastcall Detour_CreateModel(void* self, void* edxUnused, c
     if (loadNo <= kModelLogLimit)
     {
         InterlockedIncrement(&g_modelLoadLogged);
-        DEEP_SCAN_LOG("Загрузка модели #%d: \"%s\" -> \"%s\"", (int)loadNo, safeName, fullPath);
+        DEEP_SCAN_LOG(TEXT_RUEN("Загрузка модели #%d: \"%s\" -> \"%s\"", "Loading model #%d: \"%s\" -> \"%s\""), (int)loadNo, safeName, fullPath);
     }
 
     const char** result = NULL;
@@ -516,7 +517,7 @@ static char __fastcall Detour_RemoveModel(void* self, void* edxUnused, const cha
     if (unloadNo <= kModelLogLimit)
     {
         InterlockedIncrement(&g_modelUnloadLogged);
-        DEEP_SCAN_LOG("Выгрузка модели #%d: \"%s\"", (int)unloadNo, safeName);
+        DEEP_SCAN_LOG(TEXT_RUEN("Выгрузка модели #%d: \"%s\"", "Unloading model #%d: \"%s\""), (int)unloadNo, safeName);
     }
 
     char result = 0;
@@ -545,7 +546,7 @@ static int __fastcall Detour_ModelRelease(void* self, void* edxUnused)
     if (relNo <= kModelLogLimit)
     {
         InterlockedIncrement(&g_modelGeomLogged);
-        DEEP_SCAN_LOG("Выгрузка геометрии модели #%d (cell change).", (int)relNo);
+        DEEP_SCAN_LOG(TEXT_RUEN("Выгрузка геометрии модели #%d (cell change).", "Model geometry release #%d (cell change)."), (int)relNo);
     }
 
     int result = 0;
@@ -572,7 +573,7 @@ static char __fastcall Detour_NifValidate(void* self, void* edxUnused)
     if (callNo <= kModelLogLimit)
     {
         InterlockedIncrement(&g_nifLogged);
-        DEEP_SCAN_LOG("Проверка NIF-заголовка: версия %d (вызов %d)", nifVersion, (int)callNo);
+        DEEP_SCAN_LOG(TEXT_RUEN("Проверка NIF-заголовка: версия %d (вызов %d)", "NIF header check: version %d (call %d)"), nifVersion, (int)callNo);
     }
 
     char result = 0;
@@ -586,7 +587,7 @@ static char __fastcall Detour_NifValidate(void* self, void* edxUnused)
         LONG failed = InterlockedIncrement(&g_nifFailed);
         if (failed <= kModelErrLogLimit)
         {
-            DEEP_SCAN_LOG("  -> ОШИБКА: NIF не прошёл валидацию движка (версия %d)!", nifVersion);
+            DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: NIF не прошёл валидацию движка (версия %d)!", "  -> ERROR: NIF failed engine validation (version %d)!"), nifVersion);
         }
     }
 
@@ -599,10 +600,10 @@ static char __fastcall Detour_NifValidate(void* self, void* edxUnused)
 /////////////////////////////////////////////////////////////////////////////
 void InitModelMonitor()
 {
-    DEEP_SCAN_LOG("Инициализация Монитора Моделей...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Инициализация Монитора Моделей...", "Initializing Model Monitor..."));
     if (g_nifMonitorInitialized)
     {
-        DEEP_SCAN_LOG("  -> Уже инициализирован, пропускаю.");
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> Уже инициализирован, пропускаю.", "  -> Already initialized, skipping."));
         return;
     }
 
@@ -617,7 +618,7 @@ void InitModelMonitor()
             g_mdlGameDir[len] = 0;
         }
     }
-    DEEP_SCAN_LOG("  -> Каталог игры для полных путей: \"%s\".", g_mdlGameDir);
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> Каталог игры для полных путей: \"%s\".", "  -> Game directory for full paths: \"%s\"."), g_mdlGameDir);
 
     // G.5: конфиг LRU-выселения (по умолчанию ВЫКЛ).
     g_evictEnabled = GetPrivateProfileIntA("DeepScanner", "ModelCacheEvict", 0, ".\\Angel.ini");
@@ -625,7 +626,7 @@ void InitModelMonitor()
     g_evictMinAge = GetPrivateProfileIntA("DeepScanner", "ModelCacheMinAge", 5000, ".\\Angel.ini");
     if (g_evictEnabled != 0)
     {
-        DEEP_SCAN_LOG("  -> LRU-выселение кэша моделей (G.5): ВКЛЮЧЕНО (max=%d, age=%d).", (int)g_evictMaxPerCell, (int)g_evictMinAge);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> LRU-выселение кэша моделей (G.5): ВКЛЮЧЕНО (max=%d, age=%d).", "  -> LRU eviction of the model cache (G.5): ENABLED (max=%d, age=%d)."), (int)g_evictMaxPerCell, (int)g_evictMinAge);
     }
 
     bool any = false;
@@ -633,9 +634,9 @@ void InitModelMonitor()
     DWORD rva = NifValidateRva();
     if (rva == 0)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук валидатора не установлен.", (int)mw_version);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук валидатора не установлен.", "  -> ERROR: unknown engine version (mw_version=%d), validator hook not installed."), (int)mw_version);
     }
-    else if (InstallModelHook("NIF-валидатор", rva, kNifValidateSig, sizeof(kNifValidateSig),
+    else if (InstallModelHook(TEXT_RUEN("NIF-валидатор", "NIF validator"), rva, kNifValidateSig, sizeof(kNifValidateSig),
                               (void*)&Detour_NifValidate, (void**)&pOriginal_NifValidate))
     {
         any = true;
@@ -645,9 +646,9 @@ void InitModelMonitor()
     const unsigned char* sigA = GetModelSig();
     if (rvaA == 0 || sigA == NULL)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук запросов моделей не установлен.", (int)mw_version);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук запросов моделей не установлен.", "  -> ERROR: unknown engine version (mw_version=%d), model request hook not installed."), (int)mw_version);
     }
-    else if (InstallModelHook("запрос модели по имени", rvaA, sigA, 16,
+    else if (InstallModelHook(TEXT_RUEN("запрос модели по имени", "model request by name"), rvaA, sigA, 16,
                               (void*)&Detour_GetModel, (void**)&pOriginal_GetModel))
     {
         any = true;
@@ -657,9 +658,9 @@ void InitModelMonitor()
     const unsigned char* sigB = CreateModelSig();
     if (rvaB == 0 || sigB == NULL)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук загрузки моделей не установлен.", (int)mw_version);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук загрузки моделей не установлен.", "  -> ERROR: unknown engine version (mw_version=%d), model load hook not installed."), (int)mw_version);
     }
-    else if (InstallModelHook("загрузка модели (.nif)", rvaB, sigB, 16,
+    else if (InstallModelHook(TEXT_RUEN("загрузка модели (.nif)", "model load (.nif)"), rvaB, sigB, 16,
                               (void*)&Detour_CreateModel, (void**)&pOriginal_CreateModel))
     {
         any = true;
@@ -668,9 +669,9 @@ void InitModelMonitor()
     DWORD rvaD = RemoveModelRva();
     if (rvaD == 0)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук выгрузки моделей не установлен.", (int)mw_version);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук выгрузки моделей не установлен.", "  -> ERROR: unknown engine version (mw_version=%d), model unload hook not installed."), (int)mw_version);
     }
-    else if (InstallModelHook("выгрузка модели (remove из хэш-мапы)", rvaD, kRemoveModelSig, sizeof(kRemoveModelSig),
+    else if (InstallModelHook(TEXT_RUEN("выгрузка модели (remove из хэш-мапы)", "model unload (remove from hash map)"), rvaD, kRemoveModelSig, sizeof(kRemoveModelSig),
                               (void*)&Detour_RemoveModel, (void**)&pOriginal_RemoveModel))
     {
         any = true;
@@ -679,9 +680,9 @@ void InitModelMonitor()
     DWORD rvaE = ModelReleaseRva();
     if (rvaE == 0)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук выгрузки геометрии не установлен.", (int)mw_version);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук выгрузки геометрии не установлен.", "  -> ERROR: unknown engine version (mw_version=%d), geometry release hook not installed."), (int)mw_version);
     }
-    else if (InstallModelHook("выгрузка геометрии модели (cell change)", rvaE, kModelReleaseSig, sizeof(kModelReleaseSig),
+    else if (InstallModelHook(TEXT_RUEN("выгрузка геометрии модели (cell change)", "model geometry release (cell change)"), rvaE, kModelReleaseSig, sizeof(kModelReleaseSig),
                               (void*)&Detour_ModelRelease, (void**)&pOriginal_ModelRelease))
     {
         any = true;
@@ -689,7 +690,7 @@ void InitModelMonitor()
 
     if (!any)
     {
-        DEEP_SCAN_LOG("  -> НИ ОДИН хук не установлен, монитор остался неактивен.");
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> НИ ОДИН хук не установлен, монитор остался неактивен.", "  -> NOT A SINGLE hook installed, monitor stayed inactive."));
         return;
     }
 
@@ -714,7 +715,7 @@ void InitModelMonitor()
     InterlockedExchange(&g_lruHeld, 0);
     InterlockedExchange(&g_evictCalls, 0);
     g_nifMonitorInitialized = true;
-    DEEP_SCAN_LOG("  -> Монитор Моделей активен.");
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> Монитор Моделей активен.", "  -> Model Monitor active."));
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -722,7 +723,7 @@ void InitModelMonitor()
 /////////////////////////////////////////////////////////////////////////////
 void ShutdownModelMonitor()
 {
-    DEEP_SCAN_LOG("Отключение Монитора Моделей...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Отключение Монитора Моделей...", "Shutting down Model Monitor..."));
     if (g_nifMonitorInitialized)
     {
         HMODULE base = GetModuleHandleA(NULL);
@@ -769,11 +770,13 @@ void ShutdownModelMonitor()
         g_nifMonitorInitialized = false;
     }
 
-    DEEP_SCAN_LOG("ИТОГИ МОДЕЛЬНОЙ СЕССИИ: NIF-проверок = %d, ошибок валидации = %d; запросов моделей = %d, фактических загрузок = %d, выгрузок из кэша = %d, выгрузок геометрии (cell change) = %d, ЖИВЫХ МОДЕЛЕЙ = %d.",
+    DEEP_SCAN_LOG(TEXT_RUEN("ИТОГИ МОДЕЛЬНОЙ СЕССИИ: NIF-проверок = %d, ошибок валидации = %d; запросов моделей = %d, фактических загрузок = %d, выгрузок из кэша = %d, выгрузок геометрии (cell change) = %d, ЖИВЫХ МОДЕЛЕЙ = %d.",
+        "MODEL SESSION SUMMARY: NIF checks = %d, validation errors = %d; model requests = %d, actual loads = %d, cache unloads = %d, geometry releases (cell change) = %d, ALIVE MODELS = %d."),
         (int)g_nifCalls, (int)g_nifFailed, (int)g_modelRequests, (int)g_modelLoads, (int)g_modelUnloads, (int)g_modelGeomReleases, (int)(g_modelLoads - g_modelUnloads));
 
-    DEEP_SCAN_LOG("LRU-выселение кэша моделей (G.5): %s; вызовов = %d, выселено = %d, не найдено = %d, релизнуто NiNode = %d, пропущено (занято) = %d, записей в таблице = %d.",
-        g_evictEnabled ? "ВКЛЮЧЕНО" : "ВЫКЛЮЧЕНО", (int)g_evictCalls, (int)g_lruEvictions, (int)g_lruSkips, (int)g_lruReleased, (int)g_lruHeld, (int)g_lruEntries);
+    DEEP_SCAN_LOG(TEXT_RUEN("LRU-выселение кэша моделей (G.5): %s; вызовов = %d, выселено = %d, не найдено = %d, релизнуто NiNode = %d, пропущено (занято) = %d, записей в таблице = %d.",
+        "LRU eviction of the model cache (G.5): %s; calls = %d, evicted = %d, not found = %d, NiNodes released = %d, skipped (busy) = %d, table entries = %d."),
+        g_evictEnabled ? TEXT_RUEN("ВКЛЮЧЕНО", "ENABLED") : TEXT_RUEN("ВЫКЛЮЧЕНО", "DISABLED"), (int)g_evictCalls, (int)g_lruEvictions, (int)g_lruSkips, (int)g_lruReleased, (int)g_lruHeld, (int)g_lruEntries);
 
     // ТОП-10 имён моделей (сортировка выбором по убыванию).
     char topNames[10][128];
@@ -803,9 +806,9 @@ void ShutdownModelMonitor()
     for (int t = 0; t < 10; ++t)
     {
         if (topNames[t][0] == 0) break;
-        DEEP_SCAN_LOG("  ТОП[%d] \"%s\" — %d раз", t + 1, topNames[t], (int)topCounts[t]);
+        DEEP_SCAN_LOG(TEXT_RUEN("  ТОП[%d] \"%s\" — %d раз", "  TOP[%d] \"%s\" — %d times"), t + 1, topNames[t], (int)topCounts[t]);
     }
 
-    DEEP_SCAN_LOG("Монитор Моделей отключен.");
+    DEEP_SCAN_LOG(TEXT_RUEN("Монитор Моделей отключен.", "Model Monitor shut down."));
 }
 /////////////////////////////////////////////////////////////////////////////

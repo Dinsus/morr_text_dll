@@ -375,7 +375,7 @@ static char __fastcall Detour_DdsParse(void* self, void* edxUnused, int a2, void
         {
             InterlockedIncrement(&g_ddsLogged);
             int mips = (self != NULL) ? *(int*)((unsigned char*)self + 12) : -1;
-            DEEP_SCAN_LOG("DDS-проверка: OK, ширина %d, высота %d, MIP-уровней %d (вызов %d)",
+            DEEP_SCAN_LOG(TEXT_RUEN("DDS-проверка: OK, ширина %d, высота %d, MIP-уровней %d (вызов %d)", "DDS check: OK, width %d, height %d, MIP levels %d (call %d)"),
                 (a3 != NULL) ? *(int*)a3 : -1,
                 (a4 != NULL) ? *(int*)a4 : -1,
                 mips,
@@ -387,7 +387,7 @@ static char __fastcall Detour_DdsParse(void* self, void* edxUnused, int a2, void
         LONG failed = InterlockedIncrement(&g_ddsFailed);
         if (failed <= kTextureErrLogLimit)
         {
-            DEEP_SCAN_LOG("  -> ОШИБКА: DDS не прошёл валидацию движка (вызов %d)!", (int)callNo);
+            DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: DDS не прошёл валидацию движка (вызов %d)!", "  -> ERROR: DDS failed engine validation (call %d)!"), (int)callNo);
         }
     }
 
@@ -447,9 +447,9 @@ static int __fastcall Detour_LoadTexture(void* self, void* edxUnused, LPCSTR lpT
             BuildTexturePath(fullPath, sizeof(fullPath), nameBefore);
             DWORD attrs = GetFileAttributesA(fullPath);
             if (attrs != INVALID_FILE_ATTRIBUTES)
-                DEEP_SCAN_LOG("Загрузка текстуры #%d: \"%s\" -> \"%s\"", (int)callNo, nameBefore, fullPath);
+                DEEP_SCAN_LOG(TEXT_RUEN("Загрузка текстуры #%d: \"%s\" -> \"%s\"", "Texture load #%d: \"%s\" -> \"%s\""), (int)callNo, nameBefore, fullPath);
             else
-                DEEP_SCAN_LOG("Загрузка текстуры #%d: \"%s\" -> \"%s\" [на диске нет - вероятно из BSA]", (int)callNo, nameBefore, fullPath);
+                DEEP_SCAN_LOG(TEXT_RUEN("Загрузка текстуры #%d: \"%s\" -> \"%s\" [на диске нет - вероятно из BSA]", "Texture load #%d: \"%s\" -> \"%s\" [not on disk - likely from BSA]"), (int)callNo, nameBefore, fullPath);
         }
     }
 
@@ -478,7 +478,7 @@ static int __fastcall Detour_ReleaseTexture(void* self, void* edxUnused)
 
     if (nameCopy[0] != 0 && callNo <= kTextureLogLimit)
     {
-        DEEP_SCAN_LOG("Выгрузка текстуры #%d: \"%s\"", (int)callNo, nameCopy);
+        DEEP_SCAN_LOG(TEXT_RUEN("Выгрузка текстуры #%d: \"%s\"", "Texture unload #%d: \"%s\""), (int)callNo, nameCopy);
     }
 
     g_inReleaseDetour = false;
@@ -514,29 +514,29 @@ static bool InstallMonitorHook(const char* hookName, DWORD rva, const unsigned c
 {
     if (rva == 0)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук «%s» не установлен.", (int)mw_version, hookName);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук «%s» не установлен.", "  -> ERROR: unknown engine version (mw_version=%d), hook \"%s\" not installed."), (int)mw_version, hookName);
         return false;
     }
     HMODULE base = GetModuleHandleA(NULL);
     unsigned char* fn = (unsigned char*)base + rva;
     if (!VerifyEngineBytes(fn, sig, sigLen))
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ: RVA 0x%X не совпал с сигнатурой! Хук «%s» НЕ установлен.", rva, hookName);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ: RVA 0x%X не совпал с сигнатурой! Хук «%s» НЕ установлен.", "  -> BYTE VERIFICATION ERROR: RVA 0x%X did not match the signature! Hook \"%s\" NOT installed."), rva, hookName);
         return false;
     }
     MH_STATUS status = MH_CreateHook((LPVOID)fn, detour, pOriginal);
     if (status != MH_OK)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: MH_CreateHook («%s») = %d", hookName, (int)status);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MH_CreateHook («%s») = %d", "  -> ERROR: MH_CreateHook (\"%s\") = %d"), hookName, (int)status);
         return false;
     }
     status = MH_EnableHook((LPVOID)fn);
     if (status != MH_OK)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: MH_EnableHook («%s») = %d", hookName, (int)status);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MH_EnableHook («%s») = %d", "  -> ERROR: MH_EnableHook (\"%s\") = %d"), hookName, (int)status);
         return false;
     }
-    DEEP_SCAN_LOG("  -> Хук «%s» установлен (RVA 0x%X).", hookName, rva);
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> Хук «%s» установлен (RVA 0x%X).", "  -> Hook \"%s\" installed (RVA 0x%X)."), hookName, rva);
     return true;
 }
 
@@ -545,10 +545,10 @@ static bool InstallMonitorHook(const char* hookName, DWORD rva, const unsigned c
 /////////////////////////////////////////////////////////////////////////////
 void InitTextureMonitor()
 {
-    DEEP_SCAN_LOG("Инициализация Монитора Текстур...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Инициализация Монитора Текстур...", "Initializing Texture Monitor..."));
     if (g_textureMonitorInitialized)
     {
-        DEEP_SCAN_LOG("  -> Уже инициализирован, пропускаю.");
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> Уже инициализирован, пропускаю.", "  -> Already initialized, skipping."));
         return;
     }
 
@@ -566,14 +566,14 @@ void InitTextureMonitor()
         }
     }
     bool any = false;
-    any = InstallMonitorHook("DDS-парсер", DdsParseRva(), kDdsParseSig, sizeof(kDdsParseSig), (LPVOID)&Detour_DdsParse, (LPVOID*)&pOriginal_DdsParse) || any;
-    any = InstallMonitorHook("Загрузчик текстур", LoadTextureRva(), LoadTextureSigForVersion(), 16, (LPVOID)&Detour_LoadTexture, (LPVOID*)&pOriginal_LoadTexture) || any;
-    any = InstallMonitorHook("Освобождение пиксельных данных", ReleaseTextureRva(), kReleaseTextureSig, sizeof(kReleaseTextureSig), (LPVOID)&Detour_ReleaseTexture, (LPVOID*)&pOriginal_ReleaseTexture) || any;
-    any = InstallMonitorHook("Деструктор обёртки текстуры (G.5)", WrapperDtorRva(), WrapDtorSigForVersion(), 7, (LPVOID)&Detour_WrapperDtor, (LPVOID*)&pOriginal_WrapperDtor) || any;
+    any = InstallMonitorHook(TEXT_RUEN("DDS-парсер", "DDS parser"), DdsParseRva(), kDdsParseSig, sizeof(kDdsParseSig), (LPVOID)&Detour_DdsParse, (LPVOID*)&pOriginal_DdsParse) || any;
+    any = InstallMonitorHook(TEXT_RUEN("Загрузчик текстур", "Texture loader"), LoadTextureRva(), LoadTextureSigForVersion(), 16, (LPVOID)&Detour_LoadTexture, (LPVOID*)&pOriginal_LoadTexture) || any;
+    any = InstallMonitorHook(TEXT_RUEN("Освобождение пиксельных данных", "Pixel data release"), ReleaseTextureRva(), kReleaseTextureSig, sizeof(kReleaseTextureSig), (LPVOID)&Detour_ReleaseTexture, (LPVOID*)&pOriginal_ReleaseTexture) || any;
+    any = InstallMonitorHook(TEXT_RUEN("Деструктор обёртки текстуры (G.5)", "Texture wrapper destructor (G.5)"), WrapperDtorRva(), WrapDtorSigForVersion(), 7, (LPVOID)&Detour_WrapperDtor, (LPVOID*)&pOriginal_WrapperDtor) || any;
 
     if (!any)
     {
-        DEEP_SCAN_LOG("  -> Ни один хук не установлен. Монитор Текстур НЕ активен.");
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> Ни один хук не установлен. Монитор Текстур НЕ активен.", "  -> No hook installed. Texture Monitor NOT active."));
         return;
     }
 
@@ -599,7 +599,7 @@ void InitTextureMonitor()
     if (g_reuseEnabled && pOriginal_WrapperDtor == NULL)
     {
         g_reuseEnabled = 0;
-        DEEP_SCAN_LOG("  -> БЕЗОПАСНОСТЬ: dtor-хук не установлен — переиспользование G.5 ОТКЛЮЧЕНО (иначе битые указатели после Load).");
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> БЕЗОПАСНОСТЬ: dtor-хук не установлен — переиспользование G.5 ОТКЛЮЧЕНО (иначе битые указатели после Load).", "  -> SAFETY: dtor hook not installed — G.5 reuse DISABLED (otherwise broken pointers after Load)."));
     }
     for (int i = 0; i < K_MAX_REUSE_TEX; ++i)
     {
@@ -608,7 +608,7 @@ void InitTextureMonitor()
         g_reuseMap[i].wrapper = 0;
     }
     g_textureMonitorInitialized = true;
-    DEEP_SCAN_LOG("  -> Монитор Текстур активен.");
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> Монитор Текстур активен.", "  -> Texture Monitor active."));
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -616,7 +616,7 @@ void InitTextureMonitor()
 /////////////////////////////////////////////////////////////////////////////
 void ShutdownTextureMonitor()
 {
-    DEEP_SCAN_LOG("Отключение Монитора Текстур...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Отключение Монитора Текстур...", "Shutting down Texture Monitor..."));
     if (g_textureMonitorInitialized)
     {
         HMODULE base = GetModuleHandleA(NULL);
@@ -654,13 +654,15 @@ void ShutdownTextureMonitor()
         pOriginal_WrapperDtor = NULL;
         g_textureMonitorInitialized = false;
     }
-    DEEP_SCAN_LOG("ИТОГИ ТЕКСТУРНОЙ СЕССИИ: запросов загрузки = %d, DDS-проверок = %d (OK = %d, ошибок валидации = %d), выгрузок пиксельных данных = %d.",
+    DEEP_SCAN_LOG(TEXT_RUEN("ИТОГИ ТЕКСТУРНОЙ СЕССИИ: запросов загрузки = %d, DDS-проверок = %d (OK = %d, ошибок валидации = %d), выгрузок пиксельных данных = %d.",
+        "TEXTURE SESSION SUMMARY: load requests = %d, DDS checks = %d (OK = %d, validation errors = %d), pixel data releases = %d."),
         (int)g_texLoadRequests, (int)g_ddsCalls, (int)g_ddsOk, (int)g_ddsFailed, (int)g_texReleased);
-    DEEP_SCAN_LOG("  Переиспользование текстур (G.5): %s. Подмен a3 = %d, из них сработало = %d, свежих обёрток = %d, умерших обёрток = %d (вычеркнуто = %d), в таблице = %d.",
-        g_reuseEnabled ? "ВКЛЮЧЕНО" : "ВЫКЛЮЧЕНО (включить: angel.ini [DeepScanner] TextureReuse=1)",
+    DEEP_SCAN_LOG(TEXT_RUEN("  Переиспользование текстур (G.5): %s. Подмен a3 = %d, из них сработало = %d, свежих обёрток = %d, умерших обёрток = %d (вычеркнуто = %d), в таблице = %d.",
+        "  Texture reuse (G.5): %s. a3 substitutions = %d, of which applied = %d, fresh wrappers = %d, dead wrappers = %d (struck out = %d), in table = %d."),
+        g_reuseEnabled ? TEXT_RUEN("ВКЛЮЧЕНО", "ENABLED") : TEXT_RUEN("ВЫКЛЮЧЕНО (включить: angel.ini [DeepScanner] TextureReuse=1)", "DISABLED (enable: angel.ini [DeepScanner] TextureReuse=1)"),
         (int)g_reuseSubstituted, (int)g_reuseReused, (int)g_reuseFresh, (int)g_wrapDtorCalls, (int)g_wrapDtorInvalidated, (int)g_reuseStored);
     LONG loadedNotReleased = (LONG)(g_ddsOk - g_texReleased);
-    DEEP_SCAN_LOG("  Баланс «успешные парсы минус выгрузки» = %+d — потенциально загруженных-но-не-выгруженных текстур.", (int)loadedNotReleased);
+    DEEP_SCAN_LOG(TEXT_RUEN("  Баланс «успешные парсы минус выгрузки» = %+d — потенциально загруженных-но-не-выгруженных текстур.", "  Balance \"successful parses minus releases\" = %+d — potentially loaded-but-not-released textures."), (int)loadedNotReleased);
 
     LONG used = g_texNamesUsed;
     if (used > 0)
@@ -677,11 +679,11 @@ void ShutdownTextureMonitor()
                 if (counts[i] > bestCount) { bestCount = counts[i]; best = i; }
             }
             if (best < 0 || bestCount <= 0) break;
-            DEEP_SCAN_LOG("  ТОП[%d] «%s» — загрузок: %d", (int)(pass + 1), g_texNames[best].name, (int)bestCount);
+            DEEP_SCAN_LOG(TEXT_RUEN("  ТОП[%d] «%s» — загрузок: %d", "  TOP[%d] \"%s\" — loads: %d"), (int)(pass + 1), g_texNames[best].name, (int)bestCount);
             counts[best] = -1;
         }
     }
-    DEEP_SCAN_LOG("Монитор Текстур отключен.");
+    DEEP_SCAN_LOG(TEXT_RUEN("Монитор Текстур отключен.", "Texture Monitor shut down."));
 }
 /////////////////////////////////////////////////////////////////////////////
 

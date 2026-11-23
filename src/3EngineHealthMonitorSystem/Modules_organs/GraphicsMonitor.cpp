@@ -223,7 +223,7 @@ static void InstallReleaseHook(IDirect3DTexture8* pTex)
     {
         g_releaseHooked = true;
         g_firstTexForVtable = pTex;
-        DEEP_SCAN_LOG("  -> Хук на IDirect3DTexture8::Release установлен (учёт освобождения VRAM).");
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> Хук на IDirect3DTexture8::Release установлен (учёт освобождения VRAM).", "  -> Hook on IDirect3DTexture8::Release installed (VRAM release tracking)."));
     }
 }
 /////////////////////////////////////////////////////////////////////////////
@@ -233,7 +233,7 @@ static HRESULT WINAPI Detour_D3dxCreateTexA(void* dev, LPCSTR pSrcFile, void** p
 {
     if (pSrcFile != NULL && InterlockedIncrement(&g_d3dxLogged) <= kResLogLimit)
     {
-        DEEP_SCAN_LOG("D3DX-загрузка текстуры: \"%s\"", pSrcFile);
+        DEEP_SCAN_LOG(TEXT_RUEN("D3DX-загрузка текстуры: \"%s\"", "D3DX texture load: \"%s\""), pSrcFile);
     }
     InterlockedIncrement(&g_d3dxLoads);
     return g_origD3dxA(dev, pSrcFile, ppTexture);
@@ -242,7 +242,7 @@ static HRESULT WINAPI Detour_D3dxCreateTexW(void* dev, LPCWSTR pSrcFile, void** 
 {
     if (InterlockedIncrement(&g_d3dxLogged) <= kResLogLimit)
     {
-        DEEP_SCAN_LOG("D3DX-загрузка текстуры (W-имя): вызов #%d", (int)g_d3dxLoads);
+        DEEP_SCAN_LOG(TEXT_RUEN("D3DX-загрузка текстуры (W-имя): вызов #%d", "D3DX texture load (W name): call #%d"), (int)g_d3dxLoads);
     }
     InterlockedIncrement(&g_d3dxLoads);
     return g_origD3dxW(dev, pSrcFile, ppTexture);
@@ -260,7 +260,7 @@ static HRESULT STDMETHODCALLTYPE Detour_Dev_CreateTexture(IDirect3DDevice8* self
     LONG64 bytes = GfxTexBytes(Width, Height, Levels, Format);
     if (InterlockedIncrement(&g_resLogged) <= kResLogLimit)
     {
-        DEEP_SCAN_LOG("Создание текстуры: %ux%u, уровней=%u, формат=%u (~%I64u б, ret=0x%08X)", Width, Height, Levels, (unsigned)Format, bytes, ret);
+        DEEP_SCAN_LOG(TEXT_RUEN("Создание текстуры: %ux%u, уровней=%u, формат=%u (~%I64u б, ret=0x%08X)", "Creating texture: %ux%u, levels=%u, format=%u (~%I64u bytes, ret=0x%08X)"), Width, Height, Levels, (unsigned)Format, bytes, ret);
     }
     HRESULT hr = pOrigDev_CreateTexture(self, Width, Height, Levels, Usage, Format, Pool, ppTexture);
     if (SUCCEEDED(hr) && ppTexture != NULL && *ppTexture != NULL)
@@ -278,7 +278,7 @@ static HRESULT STDMETHODCALLTYPE Detour_Dev_CreateVertexBuffer(IDirect3DDevice8*
     InterlockedExchangeAdd64(&g_vbBytes, (LONG64)Length);
     if (InterlockedIncrement(&g_resLogged) <= kResLogLimit)
     {
-        DEEP_SCAN_LOG("Создание VertexBuffer: длина=%u, FVF=0x%X (ret=0x%08X)", Length, FVF, ret);
+        DEEP_SCAN_LOG(TEXT_RUEN("Создание VertexBuffer: длина=%u, FVF=0x%X (ret=0x%08X)", "Creating VertexBuffer: length=%u, FVF=0x%X (ret=0x%08X)"), Length, FVF, ret);
     }
     return pOrigDev_CreateVertexBuffer(self, Length, Usage, FVF, Pool, ppVertexBuffer);
 }
@@ -290,7 +290,7 @@ static HRESULT STDMETHODCALLTYPE Detour_Dev_CreateIndexBuffer(IDirect3DDevice8* 
     InterlockedExchangeAdd64(&g_ibBytes, (LONG64)Length);
     if (InterlockedIncrement(&g_resLogged) <= kResLogLimit)
     {
-        DEEP_SCAN_LOG("Создание IndexBuffer: длина=%u (ret=0x%08X)", Length, ret);
+        DEEP_SCAN_LOG(TEXT_RUEN("Создание IndexBuffer: длина=%u (ret=0x%08X)", "Creating IndexBuffer: length=%u (ret=0x%08X)"), Length, ret);
     }
     return pOrigDev_CreateIndexBuffer(self, Length, Usage, Format, Pool, ppIndexBuffer);
 }
@@ -300,7 +300,7 @@ static HRESULT STDMETHODCALLTYPE Detour_Dev_CreateIndexBuffer(IDirect3DDevice8* 
 static HRESULT STDMETHODCALLTYPE Detour_Dev_Reset(IDirect3DDevice8* self, D3DPRESENT_PARAMETERS* pPresentationParameters)
 {
     InterlockedIncrement(&g_deviceResets);
-    DEEP_SCAN_LOG("Устройство сбрасывается (Reset) - восстановление после потери/смены режима.");
+    DEEP_SCAN_LOG(TEXT_RUEN("Устройство сбрасывается (Reset) - восстановление после потери/смены режима.", "Device resetting (Reset) - recovery after loss/mode change."));
     return pOrigDev_Reset(self, pPresentationParameters);
 }
 /////////////////////////////////////////////////////////////////////////////
@@ -314,7 +314,7 @@ static HRESULT STDMETHODCALLTYPE Detour_Dev_Present(IDirect3DDevice8* self, CONS
     LONG frame = InterlockedIncrement(&g_framesPresented);
     if ((frame % 600) == 0)
     {
-        DEEP_SCAN_LOG("Кадр N %d: графический конвейер работает.", (int)frame);
+        DEEP_SCAN_LOG(TEXT_RUEN("Кадр N %d: графический конвейер работает.", "Frame N %d: graphics pipeline running."), (int)frame);
     }
     HRESULT hr = pOrigDev_Present(self, pSourceRect, pDestRect, hDestWindowOverride, pDirtyRegion);
     if (hr == D3DERR_DEVICELOST)
@@ -333,11 +333,11 @@ static HRESULT STDMETHODCALLTYPE Detour_Dev_Present(IDirect3DDevice8* self, CONS
         {
             g_lastStormTick = now;
             InterlockedIncrement(&g_storms);
-            DEEP_SCAN_LOG("!!! ШТОРМ ПОТЕРИ УСТРОЙСТВА: %d потерь за 10 секунд !!!", (int)within);
+            DEEP_SCAN_LOG(TEXT_RUEN("!!! ШТОРМ ПОТЕРИ УСТРОЙСТВА: %d потерь за 10 секунд !!!", "!!! DEVICE LOSS STORM: %d losses in 10 seconds !!!"), (int)within);
         }
         if (InterlockedExchange(&g_devLostLogged, 1) == 0)
         {
-            DEEP_SCAN_LOG("ВНИМАНИЕ: УСТРОЙСТВО ПОТЕРЯНО (Present вернул D3DERR_DEVICELOST).");
+            DEEP_SCAN_LOG(TEXT_RUEN("ВНИМАНИЕ: УСТРОЙСТВО ПОТЕРЯНО (Present вернул D3DERR_DEVICELOST).", "WARNING: DEVICE LOST (Present returned D3DERR_DEVICELOST)."));
         }
     }
     return hr;
@@ -354,30 +354,30 @@ static HRESULT STDMETHODCALLTYPE Detour_D3D8_CreateDevice(
     D3DPRESENT_PARAMETERS* pPresentationParameters,
     IDirect3DDevice8** ppReturnedDeviceInterface)
 {
-    DEEP_SCAN_LOG("Перехвачен вызов CreateDevice: адаптер=%u, тип=%u, окно=0x%p, флаги=0x%X",
+    DEEP_SCAN_LOG(TEXT_RUEN("Перехвачен вызов CreateDevice: адаптер=%u, тип=%u, окно=0x%p, флаги=0x%X", "Intercepted CreateDevice call: adapter=%u, type=%u, window=0x%p, flags=0x%X"),
         Adapter, (unsigned)DeviceType, hFocusWindow, BehaviorFlags);
     HRESULT hr = pOrigD3D8_CreateDevice(self, Adapter, DeviceType, hFocusWindow,
         BehaviorFlags, pPresentationParameters, ppReturnedDeviceInterface);
     if (SUCCEEDED(hr) && ppReturnedDeviceInterface != NULL && *ppReturnedDeviceInterface != NULL)
     {
         InterlockedIncrement(&g_devicesCreated);
-        DEEP_SCAN_LOG("  -> УСПЕХ. Устройство IDirect3DDevice8: 0x%p", *ppReturnedDeviceInterface);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> УСПЕХ. Устройство IDirect3DDevice8: 0x%p", "  -> SUCCESS. IDirect3DDevice8 device: 0x%p"), *ppReturnedDeviceInterface);
         IDirect3DDevice8* pDev = *ppReturnedDeviceInterface;
         if (HookVtableSlot(pDev, V_DEV_RESET, &Detour_Dev_Reset, (void**)&pOrigDev_Reset))
-            DEEP_SCAN_LOG("  -> Хук на IDirect3DDevice8::Reset установлен.");
+            DEEP_SCAN_LOG(TEXT_RUEN("  -> Хук на IDirect3DDevice8::Reset установлен.", "  -> Hook on IDirect3DDevice8::Reset installed."));
         if (HookVtableSlot(pDev, V_DEV_PRESENT, &Detour_Dev_Present, (void**)&pOrigDev_Present))
-            DEEP_SCAN_LOG("  -> Хук на IDirect3DDevice8::Present установлен (счётчик кадров).");
+            DEEP_SCAN_LOG(TEXT_RUEN("  -> Хук на IDirect3DDevice8::Present установлен (счётчик кадров).", "  -> Hook on IDirect3DDevice8::Present installed (frame counter)."));
         if (HookVtableSlot(pDev, V_DEV_CREATETEXTURE, &Detour_Dev_CreateTexture, (void**)&pOrigDev_CreateTexture))
-            DEEP_SCAN_LOG("  -> Хук на IDirect3DDevice8::CreateTexture установлен.");
+            DEEP_SCAN_LOG(TEXT_RUEN("  -> Хук на IDirect3DDevice8::CreateTexture установлен.", "  -> Hook on IDirect3DDevice8::CreateTexture installed."));
         if (HookVtableSlot(pDev, V_DEV_CREATEVB, &Detour_Dev_CreateVertexBuffer, (void**)&pOrigDev_CreateVertexBuffer))
-            DEEP_SCAN_LOG("  -> Хук на IDirect3DDevice8::CreateVertexBuffer установлен.");
+            DEEP_SCAN_LOG(TEXT_RUEN("  -> Хук на IDirect3DDevice8::CreateVertexBuffer установлен.", "  -> Hook on IDirect3DDevice8::CreateVertexBuffer installed."));
         if (HookVtableSlot(pDev, V_DEV_CREATEIB, &Detour_Dev_CreateIndexBuffer, (void**)&pOrigDev_CreateIndexBuffer))
-            DEEP_SCAN_LOG("  -> Хук на IDirect3DDevice8::CreateIndexBuffer установлен.");
+            DEEP_SCAN_LOG(TEXT_RUEN("  -> Хук на IDirect3DDevice8::CreateIndexBuffer установлен.", "  -> Hook on IDirect3DDevice8::CreateIndexBuffer installed."));
         g_pDevice = pDev;
     }
     else
     {
-        DEEP_SCAN_LOG("  -> РЕЗУЛЬТАТ: НЕУДАЧА. HRESULT=0x%08X", (unsigned)hr);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> РЕЗУЛЬТАТ: НЕУДАЧА. HRESULT=0x%08X", "  -> RESULT: FAILURE. HRESULT=0x%08X"), (unsigned)hr);
     }
     return hr;
 }
@@ -386,22 +386,22 @@ static HRESULT STDMETHODCALLTYPE Detour_D3D8_CreateDevice(
 /////////////////////////////////////////////////////////////////////////////
 static IDirect3D8* WINAPI Detour_Direct3DCreate8(UINT SDKVersion)
 {
-    DEEP_SCAN_LOG("Перехвачен вызов Direct3DCreate8. SDK Version: %u", SDKVersion);
+    DEEP_SCAN_LOG(TEXT_RUEN("Перехвачен вызов Direct3DCreate8. SDK Version: %u", "Intercepted Direct3DCreate8 call. SDK Version: %u"), SDKVersion);
     IDirect3D8* pD3D = pOriginal_Direct3DCreate8(SDKVersion);
     if (pD3D == NULL)
     {
-        DEEP_SCAN_LOG("  -> РЕЗУЛЬТАТ: НЕУДАЧА. Не удалось создать объект IDirect3D8.%s", GetLastErrorString());
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> РЕЗУЛЬТАТ: НЕУДАЧА. Не удалось создать объект IDirect3D8.%s", "  -> RESULT: FAILURE. Failed to create IDirect3D8 object.%s"), GetLastErrorString());
     }
     else
     {
-        DEEP_SCAN_LOG("  -> РЕЗУЛЬТАТ: УСПЕХ. Объект IDirect3D8 создан по адресу: 0x%p", pD3D);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> РЕЗУЛЬТАТ: УСПЕХ. Объект IDirect3D8 создан по адресу: 0x%p", "  -> RESULT: SUCCESS. IDirect3D8 object created at address: 0x%p"), pD3D);
         if (HookVtableSlot(pD3D, V_D3D8_CREATEDEVICE, &Detour_D3D8_CreateDevice, (void**)&pOrigD3D8_CreateDevice))
         {
-            DEEP_SCAN_LOG("  -> Хук на IDirect3D8::CreateDevice установлен (vtable слот 15).");
+            DEEP_SCAN_LOG(TEXT_RUEN("  -> Хук на IDirect3D8::CreateDevice установлен (vtable слот 15).", "  -> Hook on IDirect3D8::CreateDevice installed (vtable slot 15)."));
         }
         else
         {
-            DEEP_SCAN_LOG("  -> ПРЕДУПРЕЖДЕНИЕ: не удалось подменить CreateDevice в vtable.");
+            DEEP_SCAN_LOG(TEXT_RUEN("  -> ПРЕДУПРЕЖДЕНИЕ: не удалось подменить CreateDevice в vtable.", "  -> WARNING: failed to replace CreateDevice in vtable."));
         }
         g_pD3D = pD3D;
     }
@@ -412,7 +412,7 @@ static IDirect3D8* WINAPI Detour_Direct3DCreate8(UINT SDKVersion)
 /////////////////////////////////////////////////////////////////////////////
 void InitGraphicsMonitor()
 {
-    DEEP_SCAN_LOG("Инициализация Графического Монитора...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Инициализация Графического Монитора...", "Initializing Graphics Monitor..."));
     // Сброс счётчиков сессии.
     InterlockedExchange(&g_devicesCreated, 0);
     InterlockedExchange(&g_framesPresented, 0);
@@ -448,20 +448,20 @@ void InitGraphicsMonitor()
     LPVOID pTarget = (LPVOID)GetProcAddress(hD3D8, "Direct3DCreate8");
     if (pTarget == NULL)
     {
-        DEEP_SCAN_LOG("ОШИБКА: Не удалось найти адрес функции Direct3DCreate8 в d3d8.dll!");
+        DEEP_SCAN_LOG(TEXT_RUEN("ОШИБКА: Не удалось найти адрес функции Direct3DCreate8 в d3d8.dll!", "ERROR: Failed to find address of Direct3DCreate8 in d3d8.dll!"));
         return;
     }
     if (MH_CreateHook(pTarget, &Detour_Direct3DCreate8, reinterpret_cast<LPVOID*>(&pOriginal_Direct3DCreate8)) != MH_OK)
     {
-        DEEP_SCAN_LOG("ОШИБКА: Не удалось создать хук для Direct3DCreate8!");
+        DEEP_SCAN_LOG(TEXT_RUEN("ОШИБКА: Не удалось создать хук для Direct3DCreate8!", "ERROR: Failed to create hook for Direct3DCreate8!"));
         return;
     }
     if (MH_EnableHook(pTarget) != MH_OK)
     {
-        DEEP_SCAN_LOG("ОШИБКА: Не удалось включить хук для Direct3DCreate8!");
+        DEEP_SCAN_LOG(TEXT_RUEN("ОШИБКА: Не удалось включить хук для Direct3DCreate8!", "ERROR: Failed to enable hook for Direct3DCreate8!"));
         return;
     }
-    DEEP_SCAN_LOG("Графический Монитор активирован. Хук на Direct3DCreate8 установлен.");
+    DEEP_SCAN_LOG(TEXT_RUEN("Графический Монитор активирован. Хук на Direct3DCreate8 установлен.", "Graphics Monitor activated. Hook on Direct3DCreate8 installed."));
     // G.2: D3DX-хуки (имена файлов текстур). Ищем любой загруженный d3dx.
     const char* d3dxNames[] = {
         "d3dx9_43.dll", "d3dx9_42.dll", "d3dx9_41.dll", "d3dx9_40.dll", "d3dx9_39.dll",
@@ -483,13 +483,13 @@ void InitGraphicsMonitor()
             MH_EnableHook(pa);
         if (pw != NULL && MH_CreateHook(pw, &Detour_D3dxCreateTexW, reinterpret_cast<LPVOID*>(&g_origD3dxW)) == MH_OK)
             MH_EnableHook(pw);
-        DEEP_SCAN_LOG("D3DX-хуки загрузки текстур: A=%s, W=%s.",
-            (g_origD3dxA != NULL) ? "установлен" : "нет",
-            (g_origD3dxW != NULL) ? "установлен" : "нет");
+        DEEP_SCAN_LOG(TEXT_RUEN("D3DX-хуки загрузки текстур: A=%s, W=%s.", "D3DX texture load hooks: A=%s, W=%s."),
+            (g_origD3dxA != NULL) ? TEXT_RUEN("установлен", "installed") : TEXT_RUEN("нет", "none"),
+            (g_origD3dxW != NULL) ? TEXT_RUEN("установлен", "installed") : TEXT_RUEN("нет", "none"));
     }
     else
     {
-        DEEP_SCAN_LOG("D3DX-модули не найдены - хуки имён D3DX пропущены.");
+        DEEP_SCAN_LOG(TEXT_RUEN("D3DX-модули не найдены - хуки имён D3DX пропущены.", "D3DX modules not found - D3DX name hooks skipped."));
     }
 }
 /////////////////////////////////////////////////////////////////////////////
@@ -497,7 +497,7 @@ void InitGraphicsMonitor()
 /////////////////////////////////////////////////////////////////////////////
 void ShutdownGraphicsMonitor()
 {
-    DEEP_SCAN_LOG("Отключение Графического Монитора...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Отключение Графического Монитора...", "Shutting down Graphics Monitor..."));
     // G.2: восстановить Release-хук текстур (общий vtable).
     if (g_releaseHooked && g_firstTexForVtable != NULL && g_origTexRelease != NULL)
     {
@@ -517,7 +517,7 @@ void ShutdownGraphicsMonitor()
         }
         __except (EXCEPTION_EXECUTE_HANDLER)
         {
-            DEEP_SCAN_LOG("Предупреждение: текстуры D3D уже уничтожены движком - Release-хук не восстановлен.");
+            DEEP_SCAN_LOG(TEXT_RUEN("Предупреждение: текстуры D3D уже уничтожены движком - Release-хук не восстановлен.", "Warning: D3D textures already destroyed by the engine - Release hook not restored."));
         }
     }
     // Фаза 2.3: восстанавливаем vtable-слоты, если объекты ещё живы.
@@ -541,7 +541,7 @@ void ShutdownGraphicsMonitor()
         }
         __except (EXCEPTION_EXECUTE_HANDLER)
         {
-            DEEP_SCAN_LOG("Предупреждение: объект IDirect3D8 уже уничтожен движком - восстановление слота CreateDevice пропущено.");
+            DEEP_SCAN_LOG(TEXT_RUEN("Предупреждение: объект IDirect3D8 уже уничтожен движком - восстановление слота CreateDevice пропущено.", "Warning: IDirect3D8 object already destroyed by the engine - CreateDevice slot restore skipped."));
         }
     }
     if (g_pDevice != NULL)
@@ -566,7 +566,7 @@ void ShutdownGraphicsMonitor()
         }
         __except (EXCEPTION_EXECUTE_HANDLER)
         {
-            DEEP_SCAN_LOG("Предупреждение: устройство IDirect3DDevice8 уже уничтожено движком - восстановление слотов пропущено.");
+            DEEP_SCAN_LOG(TEXT_RUEN("Предупреждение: устройство IDirect3DDevice8 уже уничтожено движком - восстановление слотов пропущено.", "Warning: IDirect3DDevice8 device already destroyed by the engine - slot restore skipped."));
         }
     }
     HMODULE hD3D8 = GetModuleHandleA("d3d8.dll");
@@ -586,49 +586,49 @@ void ShutdownGraphicsMonitor()
     }
     // Итоговая сводка графической сессии.
     DWORD seconds = (GetTickCount() - g_sessionStartTick) / 1000;
-    DEEP_SCAN_LOG("ИТОГИ ГРАФИЧЕСКОЙ СЕССИИ:");
-    DEEP_SCAN_LOG("  Устройств создано: %d", (int)g_devicesCreated);
-    DEEP_SCAN_LOG("  Кадров показано (Present): %d за ~%u сек (средний FPS: %d)",
+    DEEP_SCAN_LOG(TEXT_RUEN("ИТОГИ ГРАФИЧЕСКОЙ СЕССИИ:", "GRAPHICS SESSION SUMMARY:"));
+    DEEP_SCAN_LOG(TEXT_RUEN("  Устройств создано: %d", "  Devices created: %d"), (int)g_devicesCreated);
+    DEEP_SCAN_LOG(TEXT_RUEN("  Кадров показано (Present): %d за ~%u сек (средний FPS: %d)", "  Frames presented (Present): %d in ~%u sec (average FPS: %d)"),
         (int)g_framesPresented, seconds, (seconds > 0) ? (int)(g_framesPresented / (LONG)seconds) : 0);
-    DEEP_SCAN_LOG("  Потерь устройства: %d, сбросов (Reset): %d, штормов потери: %d",
+    DEEP_SCAN_LOG(TEXT_RUEN("  Потерь устройства: %d, сбросов (Reset): %d, штормов потери: %d", "  Device losses: %d, resets (Reset): %d, loss storms: %d"),
         (int)g_deviceLostEvents, (int)g_deviceResets, (int)g_storms);
-    DEEP_SCAN_LOG("  Ресурсов создано: текстур=%d, VertexBuffer=%d, IndexBuffer=%d",
+    DEEP_SCAN_LOG(TEXT_RUEN("  Ресурсов создано: текстур=%d, VertexBuffer=%d, IndexBuffer=%d", "  Resources created: textures=%d, VertexBuffer=%d, IndexBuffer=%d"),
         (int)g_texturesCreated, (int)g_vbsCreated, (int)g_ibsCreated);
-    DEEP_SCAN_LOG("  VRAM: создано %I64u КБ, освобождено %I64u КБ, ОСТАЛОСЬ %I64u КБ (%d текстур не влезли в трекинг)",
+    DEEP_SCAN_LOG(TEXT_RUEN("  VRAM: создано %I64u КБ, освобождено %I64u КБ, ОСТАЛОСЬ %I64u КБ (%d текстур не влезли в трекинг)", "  VRAM: created %I64u KB, released %I64u KB, LEFT %I64u KB (%d textures did not fit the tracking)"),
         (LONG64)(g_vramCreatedBytes / 1024), (LONG64)(g_vramReleasedBytes / 1024),
         (LONG64)((g_vramCreatedBytes - g_vramReleasedBytes) / 1024), (int)g_trackLost);
-    DEEP_SCAN_LOG("  Память буферов: VB = %I64u КБ, IB = %I64u КБ", (LONG64)(g_vbBytes / 1024), (LONG64)(g_ibBytes / 1024));
-    DEEP_SCAN_LOG("  D3DX-загрузок текстур: %d", (int)g_d3dxLoads);
-    DEEP_SCAN_LOG("  ТОП сайтов создания текстур:");
+    DEEP_SCAN_LOG(TEXT_RUEN("  Память буферов: VB = %I64u КБ, IB = %I64u КБ", "  Buffer memory: VB = %I64u KB, IB = %I64u KB"), (LONG64)(g_vbBytes / 1024), (LONG64)(g_ibBytes / 1024));
+    DEEP_SCAN_LOG(TEXT_RUEN("  D3DX-загрузок текстур: %d", "  D3DX texture loads: %d"), (int)g_d3dxLoads);
+    DEEP_SCAN_LOG(TEXT_RUEN("  ТОП сайтов создания текстур:", "  TOP texture creation sites:"));
     {
         LONG n = g_texSiteCount; if (n > 64) n = 64;
         for (LONG i = 0; i < n; ++i)
         {
             char site[160];
             ResolveSite(g_texSites[i].addr, site, 160);
-            DEEP_SCAN_LOG("    %s — %d раз", site, (int)g_texSites[i].count);
+            DEEP_SCAN_LOG(TEXT_RUEN("    %s — %d раз", "    %s — %d times"), site, (int)g_texSites[i].count);
         }
     }
-    DEEP_SCAN_LOG("  ТОП сайтов создания VertexBuffer:");
+    DEEP_SCAN_LOG(TEXT_RUEN("  ТОП сайтов создания VertexBuffer:", "  TOP VertexBuffer creation sites:"));
     {
         LONG n = g_vbSiteCount; if (n > 16) n = 16;
         for (LONG i = 0; i < n; ++i)
         {
             char site[160];
             ResolveSite(g_vbSites[i].addr, site, 160);
-            DEEP_SCAN_LOG("    %s — %d раз", site, (int)g_vbSites[i].count);
+            DEEP_SCAN_LOG(TEXT_RUEN("    %s — %d раз", "    %s — %d times"), site, (int)g_vbSites[i].count);
         }
     }
-    DEEP_SCAN_LOG("  ТОП сайтов создания IndexBuffer:");
+    DEEP_SCAN_LOG(TEXT_RUEN("  ТОП сайтов создания IndexBuffer:", "  TOP IndexBuffer creation sites:"));
     {
         LONG n = g_ibSiteCount; if (n > 16) n = 16;
         for (LONG i = 0; i < n; ++i)
         {
             char site[160];
             ResolveSite(g_ibSites[i].addr, site, 160);
-            DEEP_SCAN_LOG("    %s — %d раз", site, (int)g_ibSites[i].count);
+            DEEP_SCAN_LOG(TEXT_RUEN("    %s — %d раз", "    %s — %d times"), site, (int)g_ibSites[i].count);
         }
     }
-    DEEP_SCAN_LOG("Графический Монитор отключен.");
+    DEEP_SCAN_LOG(TEXT_RUEN("Графический Монитор отключен.", "Graphics Monitor shut down."));
 }
 /////////////////////////////////////////////////////////////////////////////

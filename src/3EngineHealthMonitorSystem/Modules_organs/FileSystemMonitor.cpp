@@ -297,7 +297,7 @@ static void FsPreLog(const char* path, DWORD access, DWORD disposition, void* re
         FsDecodeAccess(access, accessStr, sizeof(accessStr));
         char full[560];
         BuildFsPath(full, sizeof(full), path);
-        DEEP_SCAN_LOG("Перехвачен вызов CreateFile: \"%s\" -> \"%s\" | доступ=%s, создание=%s | ret=0x%08X",
+        DEEP_SCAN_LOG(TEXT_RUEN("Перехвачен вызов CreateFile: \"%s\" -> \"%s\" | доступ=%s, создание=%s | ret=0x%08X", "Intercepted CreateFile call: \"%s\" -> \"%s\" | access=%s, disposition=%s | ret=0x%08X"),
             path, full, accessStr, FsDispositionName(disposition), (unsigned)(DWORD_PTR)retAddr);
     }
 }
@@ -318,7 +318,7 @@ static void FsPostLog(HANDLE hFile, const char* path, bool logThis, void* retAdd
             if (errorCode == ERROR_FILE_NOT_FOUND || errorCode == ERROR_PATH_NOT_FOUND)
             {
                 InterlockedIncrement(&g_fsNotFound);
-                DEEP_SCAN_LOG("  -> РЕЗУЛЬТАТ: НЕУДАЧА. ФАЙЛ НЕ НАЙДЕН (код %lu). Искали: \"%s\" | ret=0x%08X",
+                DEEP_SCAN_LOG(TEXT_RUEN("  -> РЕЗУЛЬТАТ: НЕУДАЧА. ФАЙЛ НЕ НАЙДЕН (код %lu). Искали: \"%s\" | ret=0x%08X", "  -> RESULT: FAILURE. FILE NOT FOUND (code %lu). Looked for: \"%s\" | ret=0x%08X"),
                     errorCode, path, (unsigned)(DWORD_PTR)retAddr);
             }
             else
@@ -327,7 +327,7 @@ static void FsPostLog(HANDLE hFile, const char* path, bool logThis, void* retAdd
                 FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
                     NULL, errorCode, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
                     errorMsg, sizeof(errorMsg), NULL);
-                DEEP_SCAN_LOG("  -> РЕЗУЛЬТАТ: НЕУДАЧА. Код ошибки: %lu - %s", errorCode, errorMsg);
+                DEEP_SCAN_LOG(TEXT_RUEN("  -> РЕЗУЛЬТАТ: НЕУДАЧА. Код ошибки: %lu - %s", "  -> RESULT: FAILURE. Error code: %lu - %s"), errorCode, errorMsg);
             }
         }
     }
@@ -336,7 +336,7 @@ static void FsPostLog(HANDLE hFile, const char* path, bool logThis, void* retAdd
         // Успех логируем только если вызов попал в лимит детального лога (Фаза 1.4).
         if (logThis)
         {
-            DEEP_SCAN_LOG("  -> РЕЗУЛЬТАТ: УСПЕХ. Хэндл файла: 0x%p", hFile);
+            DEEP_SCAN_LOG(TEXT_RUEN("  -> РЕЗУЛЬТАТ: УСПЕХ. Хэндл файла: 0x%p", "  -> RESULT: SUCCESS. File handle: 0x%p"), hFile);
         }
     }
 }
@@ -499,19 +499,19 @@ static int __cdecl Detour_BsaReader(const char* name, int mode, int bufSize)
                         }
                     }
                 }
-                DEEP_SCAN_LOG("BSA-ридер: \"%s\" -> БСА-АРХИВ: \"%s\" | ret=0x%08X",
+                DEEP_SCAN_LOG(TEXT_RUEN("BSA-ридер: \"%s\" -> БСА-АРХИВ: \"%s\" | ret=0x%08X", "BSA reader: \"%s\" -> BSA ARCHIVE: \"%s\" | ret=0x%08X"),
                     name, arc[0] ? arc : "?", (unsigned)(DWORD_PTR)retAddr);
             }
             else if (verdict == 1)
             {
                 char full[560];
                 BuildFsPath(full, sizeof(full), resolved);
-                DEEP_SCAN_LOG("BSA-ридер: \"%s\" -> ПОЛНАЯ ПАПКА: \"%s\" | ret=0x%08X",
+                DEEP_SCAN_LOG(TEXT_RUEN("BSA-ридер: \"%s\" -> ПОЛНАЯ ПАПКА: \"%s\" | ret=0x%08X", "BSA reader: \"%s\" -> LOOSE FOLDER: \"%s\" | ret=0x%08X"),
                     name, full, (unsigned)(DWORD_PTR)retAddr);
             }
             else
             {
-                DEEP_SCAN_LOG("BSA-ридер: \"%s\" -> НЕ НАЙДЕН | ret=0x%08X",
+                DEEP_SCAN_LOG(TEXT_RUEN("BSA-ридер: \"%s\" -> НЕ НАЙДЕН | ret=0x%08X", "BSA reader: \"%s\" -> NOT FOUND | ret=0x%08X"),
                     name, (unsigned)(DWORD_PTR)retAddr);
             }
         }
@@ -527,7 +527,7 @@ static int __cdecl Detour_BsaReader(const char* name, int mode, int bufSize)
 /////////////////////////////////////////////////////////////////////////////
 void InitFileSystemMonitor()
 {
-    DEEP_SCAN_LOG("Инициализация Файлового Монитора...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Инициализация Файлового Монитора...", "Initializing File System Monitor..."));
     // Фаза 2.1: считаем системные префиксы ОДИН раз (до установки хуков).
     g_winDirLen = GetWindowsDirectoryA(g_winDir, sizeof(g_winDir) - 1);
     g_progFilesLen = GetEnvironmentVariableA("ProgramFiles", g_progFiles, sizeof(g_progFiles) - 1);
@@ -560,7 +560,7 @@ void InitFileSystemMonitor()
             while (len > 0 && g_fsGameDir[len - 1] != '\\') --len;
             g_fsGameDir[len] = 0;
             g_fsGameDirLen = (size_t)len;
-            DEEP_SCAN_LOG("Каталог игры для полных путей: \"%s\"", g_fsGameDir);
+            DEEP_SCAN_LOG(TEXT_RUEN("Каталог игры для полных путей: \"%s\"", "Game directory for full paths: \"%s\""), g_fsGameDir);
         }
     }
     // G.2: обнуляем таблицы статистики перед новой сессией.
@@ -585,12 +585,12 @@ void InitFileSystemMonitor()
     LPVOID pCreateFileW = (LPVOID)GetProcAddress(hKernel32, "CreateFileW");
     if (MH_CreateHook(pCreateFileA, &Detour_CreateFileA, reinterpret_cast<LPVOID*>(&pOriginal_CreateFileA)) != MH_OK)
     {
-        DEEP_SCAN_LOG("ОШИБКА: Не удалось создать хук для CreateFileA!");
+        DEEP_SCAN_LOG(TEXT_RUEN("ОШИБКА: Не удалось создать хук для CreateFileA!", "ERROR: Failed to create hook for CreateFileA!"));
         return;
     }
     if (MH_EnableHook(pCreateFileA) != MH_OK)
     {
-        DEEP_SCAN_LOG("ОШИБКА: Не удалось включить хук для CreateFileA!");
+        DEEP_SCAN_LOG(TEXT_RUEN("ОШИБКА: Не удалось включить хук для CreateFileA!", "ERROR: Failed to enable hook for CreateFileA!"));
         return;
     }
     // Фаза 2.1: CreateFileW.
@@ -598,20 +598,20 @@ void InitFileSystemMonitor()
     {
         if (MH_CreateHook(pCreateFileW, &Detour_CreateFileW, reinterpret_cast<LPVOID*>(&pOriginal_CreateFileW)) != MH_OK)
         {
-            DEEP_SCAN_LOG("ПРЕДУПРЕЖДЕНИЕ: Не удалось создать хук для CreateFileW!");
+            DEEP_SCAN_LOG(TEXT_RUEN("ПРЕДУПРЕЖДЕНИЕ: Не удалось создать хук для CreateFileW!", "WARNING: Failed to create hook for CreateFileW!"));
         }
         else if (MH_EnableHook(pCreateFileW) != MH_OK)
         {
-            DEEP_SCAN_LOG("ПРЕДУПРЕЖДЕНИЕ: Не удалось включить хук для CreateFileW!");
+            DEEP_SCAN_LOG(TEXT_RUEN("ПРЕДУПРЕЖДЕНИЕ: Не удалось включить хук для CreateFileW!", "WARNING: Failed to enable hook for CreateFileW!"));
         }
         else
         {
-            DEEP_SCAN_LOG("Хук на CreateFileW установлен.");
+            DEEP_SCAN_LOG(TEXT_RUEN("Хук на CreateFileW установлен.", "Hook on CreateFileW installed."));
         }
     }
     else
     {
-        DEEP_SCAN_LOG("ПРЕДУПРЕЖДЕНИЕ: CreateFileW не найден в kernel32.dll!");
+        DEEP_SCAN_LOG(TEXT_RUEN("ПРЕДУПРЕЖДЕНИЕ: CreateFileW не найден в kernel32.dll!", "WARNING: CreateFileW not found in kernel32.dll!"));
     }
     // G.4 (шаг 5): хук центрального ридера ресурсов (BSA + loose).
     {
@@ -625,22 +625,22 @@ void InitFileSystemMonitor()
         }
         if (lay == NULL)
         {
-            DEEP_SCAN_LOG("ПРЕДУПРЕЖДЕНИЕ: неизвестная версия движка - хук BSA-ридера пропущен.");
+            DEEP_SCAN_LOG(TEXT_RUEN("ПРЕДУПРЕЖДЕНИЕ: неизвестная версия движка - хук BSA-ридера пропущен.", "WARNING: unknown engine version - BSA reader hook skipped."));
         }
         else
         {
             unsigned char* fn = (unsigned char*)GetModuleHandleA(NULL) + lay->readerRva;
             if (!VerifyEngineBytes(fn, lay->sig, lay->sigLen))
             {
-                DEEP_SCAN_LOG("ПРЕДУПРЕЖДЕНИЕ: сигнатура BSA-ридера не совпала - хук пропущен.");
+                DEEP_SCAN_LOG(TEXT_RUEN("ПРЕДУПРЕЖДЕНИЕ: сигнатура BSA-ридера не совпала - хук пропущен.", "WARNING: BSA reader signature did not match - hook skipped."));
             }
             else if (MH_CreateHook(fn, &Detour_BsaReader, reinterpret_cast<LPVOID*>(&pOriginal_BsaReader)) != MH_OK)
             {
-                DEEP_SCAN_LOG("ОШИБКА: Не удалось создать хук для BSA-ридера!");
+                DEEP_SCAN_LOG(TEXT_RUEN("ОШИБКА: Не удалось создать хук для BSA-ридера!", "ERROR: Failed to create hook for BSA reader!"));
             }
             else if (MH_EnableHook(fn) != MH_OK)
             {
-                DEEP_SCAN_LOG("ОШИБКА: Не удалось включить хук для BSA-ридера!");
+                DEEP_SCAN_LOG(TEXT_RUEN("ОШИБКА: Не удалось включить хук для BSA-ридера!", "ERROR: Failed to enable hook for BSA reader!"));
             }
             else
             {
@@ -677,13 +677,13 @@ void InitFileSystemMonitor()
                         lstrcpynA(arcList + pos, val, sizeof(arcList) - pos - 1);
                         pos += len;
                     }
-                    DEEP_SCAN_LOG("BSA-ридер: архивы из Morrowind.ini [Archives]: %s", arcList[0] ? arcList : "(пусто)");
+                    DEEP_SCAN_LOG(TEXT_RUEN("BSA-ридер: архивы из Morrowind.ini [Archives]: %s", "BSA reader: archives from Morrowind.ini [Archives]: %s"), arcList[0] ? arcList : TEXT_RUEN("(пусто)", "(empty)"));
                 }
-                DEEP_SCAN_LOG("Хук на BSA-ридер установлен.");
+                DEEP_SCAN_LOG(TEXT_RUEN("Хук на BSA-ридер установлен.", "Hook on BSA reader installed."));
             }
         }
     }
-    DEEP_SCAN_LOG("Файловый Монитор активирован. Хук на CreateFileA установлен.");
+    DEEP_SCAN_LOG(TEXT_RUEN("Файловый Монитор активирован. Хук на CreateFileA установлен.", "File System Monitor activated. Hook on CreateFileA installed."));
 }
 /////////////////////////////////////////////////////////////////////////////
 // ShutdownFileSystemMonitor
@@ -692,7 +692,7 @@ void InitFileSystemMonitor()
 /////////////////////////////////////////////////////////////////////////////
 void ShutdownFileSystemMonitor()
 {
-    DEEP_SCAN_LOG("Отключение Файлового Монитора...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Отключение Файлового Монитора...", "Shutting down File System Monitor..."));
     // Отключаем и удаляем хуки, возвращая всё в исходное состояние.
     HMODULE hKernel32 = GetModuleHandleA("kernel32.dll");
     LPVOID pCreateFileA = (LPVOID)GetProcAddress(hKernel32, "CreateFileA");
@@ -712,10 +712,10 @@ void ShutdownFileSystemMonitor()
         g_bsaReaderFn = NULL;
     }
     // Итоговая сводка за сессию (Фаза 1.4/2.1).
-    DEEP_SCAN_LOG("ИТОГИ СЕССИИ: вызовов = %d, ошибок = %d, из них \"файл не найден\" = %d (детально: %d вызовов, %d ошибок)",
+    DEEP_SCAN_LOG(TEXT_RUEN("ИТОГИ СЕССИИ: вызовов = %d, ошибок = %d, из них \"файл не найден\" = %d (детально: %d вызовов, %d ошибок)", "SESSION SUMMARY: calls = %d, errors = %d, of which \"file not found\" = %d (detailed: %d calls, %d errors)"),
         (int)g_fsCalls, (int)g_fsErrors, (int)g_fsNotFound, (int)g_fsLogged, (int)g_fsErrLogged);
     // G.2: топ горячих файлов. Сортируем "выбором максимума", обнуляя напечатанное.
-    DEEP_SCAN_LOG("ТОП горячих файлов (по первым %d вызовам):", (int)kFsStatLimit);
+    DEEP_SCAN_LOG(TEXT_RUEN("ТОП горячих файлов (по первым %d вызовам):", "TOP hot files (by first %d calls):"), (int)kFsStatLimit);
     for (int rank = 1; rank <= 10; rank++)
     {
         FsFileStat* best = NULL;
@@ -726,11 +726,11 @@ void ShutdownFileSystemMonitor()
             if (best == NULL || s->count > best->count) best = s;
         }
         if (best == NULL) break;
-        DEEP_SCAN_LOG("  ТОП[%d] \"%s\" - %d обращений", rank, best->name, (int)best->count);
+        DEEP_SCAN_LOG(TEXT_RUEN("  ТОП[%d] \"%s\" - %d обращений", "  TOP[%d] \"%s\" - %d accesses"), rank, best->name, (int)best->count);
         InterlockedExchange(&best->count, 0);
     }
     // G.2: счётчики по расширениям.
-    DEEP_SCAN_LOG("Счётчики по расширениям:");
+    DEEP_SCAN_LOG(TEXT_RUEN("Счётчики по расширениям:", "Counters by extension:"));
     for (int rank = 1; rank <= 16; rank++)
     {
         FsExtStat* best = NULL;
@@ -741,11 +741,11 @@ void ShutdownFileSystemMonitor()
             if (best == NULL || s->count > best->count) best = s;
         }
         if (best == NULL) break;
-        DEEP_SCAN_LOG("  ТОП[%d] \"%s\" - %d", rank, best->ext, (int)best->count);
+        DEEP_SCAN_LOG(TEXT_RUEN("  ТОП[%d] \"%s\" - %d", "  TOP[%d] \"%s\" - %d"), rank, best->ext, (int)best->count);
         InterlockedExchange(&best->count, 0);
     }
     // G.2: адреса возврата (кто чаще всего ходит к диску).
-    DEEP_SCAN_LOG("ТОП адресов возврата:");
+    DEEP_SCAN_LOG(TEXT_RUEN("ТОП адресов возврата:", "TOP return addresses:"));
     for (int rank = 1; rank <= 12; rank++)
     {
         FsRetStat* best = NULL;
@@ -758,14 +758,14 @@ void ShutdownFileSystemMonitor()
         if (best == NULL) break;
         char resolved[80];
         FsResolveAddress((void*)(DWORD_PTR)best->addr, resolved, sizeof(resolved));
-        DEEP_SCAN_LOG("  ТОП[%d] %s - %d вызовов", rank, resolved, (int)best->count);
+        DEEP_SCAN_LOG(TEXT_RUEN("  ТОП[%d] %s - %d вызовов", "  TOP[%d] %s - %d calls"), rank, resolved, (int)best->count);
         InterlockedExchange(&best->count, 0);
         best->addr = 0;
     }
     // G.4 (шаг 5): итоги BSA-ридера.
-    DEEP_SCAN_LOG("BSA-ридер ИТОГИ (по первым %d вызовам): всего = %d (полная папка = %d, БСА-архив = %d, не найдено = %d; детально = %d)",
+    DEEP_SCAN_LOG(TEXT_RUEN("BSA-ридер ИТОГИ (по первым %d вызовам): всего = %d (полная папка = %d, БСА-архив = %d, не найдено = %d; детально = %d)", "BSA reader SUMMARY (by first %d calls): total = %d (loose folder = %d, BSA archive = %d, not found = %d; detailed = %d)"),
         (int)kBsStatLimit, (int)g_bsaCalls, (int)g_bsaLoose, (int)g_bsaArchived, (int)g_bsaNotFound,
         (int)(g_bsaLogged < kBsLogLimit ? g_bsaLogged : kBsLogLimit));
-    DEEP_SCAN_LOG("Файловый Монитор отключен.");
+    DEEP_SCAN_LOG(TEXT_RUEN("Файловый Монитор отключен.", "File System Monitor shut down."));
 }
 /////////////////////////////////////////////////////////////////////////////

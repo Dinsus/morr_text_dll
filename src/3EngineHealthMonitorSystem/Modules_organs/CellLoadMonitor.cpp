@@ -229,46 +229,47 @@ struct Cell3dSiteInfo
 {
     DWORD rva;
     const char* role;
+    const char* roleEn; // та же роль по-английски (выбирается в рантайме через TEXT_RUEN)
 };
 
 static const Cell3dSiteInfo kSites3dM[] = {
-    { 0x83A1E, "смена активной клетки" },
-    { 0x83BAD, "смена активной клетки" },
-    { 0x8A642, "фоновый стример" },
-    { 0xBE663, "загрузка сейва" },
+    { 0x83A1E, "смена активной клетки", "active cell change" },
+    { 0x83BAD, "смена активной клетки", "active cell change" },
+    { 0x8A642, "фоновый стример", "background streamer" },
+    { 0xBE663, "загрузка сейва", "save load" },
 };
 static const Cell3dSiteInfo kSites3dMT[] = {
-    { 0x84AE6, "смена активной клетки" },
-    { 0x84C81, "смена активной клетки" },
-    { 0x8B732, "фоновый стример" },
-    { 0xC02B3, "загрузка сейва" },
+    { 0x84AE6, "смена активной клетки", "active cell change" },
+    { 0x84C81, "смена активной клетки", "active cell change" },
+    { 0x8B732, "фоновый стример", "background streamer" },
+    { 0xC02B3, "загрузка сейва", "save load" },
 };
 static const Cell3dSiteInfo kSites3dMB[] = {
-    { 0x1C7B3, "обход клеток мира (обновление объектов)" },
-    { 0x1C8F7, "обход клеток мира (обновление объектов)" },
-    { 0x20FC1, "загрузка контента клетки" },
-    { 0x212FD, "загрузка контента клетки" },
-    { 0x83514, "создание/пересоздание мира" },
-    { 0x84827, "перестройка 3x3 вокруг позиции" },
-    { 0x858CD, "клетка по требованию (по координатам)" },
-    { 0x89336, "смена активной клетки" },
-    { 0x894D1, "смена активной клетки" },
-    { 0x89A26, "выгрузка старой клетки" },
-    { 0x8F30E, "событие мира" },
-    { 0x8FED2, "фоновый стример" },
-    { 0x90493, "клетка по требованию (по координатам)" },
-    { 0x9B1A4, "размещение объекта" },
-    { 0xC1178, "загрузка клетки по имени" },
-    { 0xC1874, "создание клетки (по координатам)" },
-    { 0xC4BCD, "загрузка сейва" },
-    { 0xC5214, "пост-загрузка сейва" },
-    { 0xC688A, "переселение объектов между клетками" },
-    { 0xCFBBE, "создание объекта" },
-    { 0xDC8A5, "обработка клетки" },
-    { 0xEBCA4, "активация объекта" },
-    { 0x13B306, "физический запрос (луч/сфера)" },
-    { 0x13B38B, "физический запрос (луч/сфера)" },
-    { 0x1902E5, "бросок предмета (GetDropPlacement)" },
+    { 0x1C7B3, "обход клеток мира (обновление объектов)", "world cell traversal (object update)" },
+    { 0x1C8F7, "обход клеток мира (обновление объектов)", "world cell traversal (object update)" },
+    { 0x20FC1, "загрузка контента клетки", "cell content load" },
+    { 0x212FD, "загрузка контента клетки", "cell content load" },
+    { 0x83514, "создание/пересоздание мира", "world create/recreate" },
+    { 0x84827, "перестройка 3x3 вокруг позиции", "3x3 rebuild around position" },
+    { 0x858CD, "клетка по требованию (по координатам)", "on-demand cell (by coordinates)" },
+    { 0x89336, "смена активной клетки", "active cell change" },
+    { 0x894D1, "смена активной клетки", "active cell change" },
+    { 0x89A26, "выгрузка старой клетки", "old cell unload" },
+    { 0x8F30E, "событие мира", "world event" },
+    { 0x8FED2, "фоновый стример", "background streamer" },
+    { 0x90493, "клетка по требованию (по координатам)", "on-demand cell (by coordinates)" },
+    { 0x9B1A4, "размещение объекта", "object placement" },
+    { 0xC1178, "загрузка клетки по имени", "cell load by name" },
+    { 0xC1874, "создание клетки (по координатам)", "cell create (by coordinates)" },
+    { 0xC4BCD, "загрузка сейва", "save load" },
+    { 0xC5214, "пост-загрузка сейва", "post-save load" },
+    { 0xC688A, "переселение объектов между клетками", "object relocation between cells" },
+    { 0xCFBBE, "создание объекта", "object create" },
+    { 0xDC8A5, "обработка клетки", "cell processing" },
+    { 0xEBCA4, "активация объекта", "object activation" },
+    { 0x13B306, "физический запрос (луч/сфера)", "physics query (ray/sphere)" },
+    { 0x13B38B, "физический запрос (луч/сфера)", "physics query (ray/sphere)" },
+    { 0x1902E5, "бросок предмета (GetDropPlacement)", "item drop (GetDropPlacement)" },
 };
 static const Cell3dSiteInfo* g_sites3d = NULL;
 static size_t g_sites3dCount = 0;
@@ -356,7 +357,7 @@ static void GetCellInfoSafe(DWORD cellPtr, char* nameBuf, size_t nameLen, int* i
     {
         if (cellPtr == 0 || IsBadReadPtr((void*)cellPtr, 0x48))
         {
-            SafeCopyStr(nameBuf, nameLen, "(клетка недоступна)");
+            SafeCopyStr(nameBuf, nameLen, TEXT_RUEN("(клетка недоступна)", "(cell unavailable)"));
             return;
         }
         BYTE byte24 = *(BYTE*)(cellPtr + 24);
@@ -371,13 +372,13 @@ static void GetCellInfoSafe(DWORD cellPtr, char* nameBuf, size_t nameLen, int* i
         DWORD vtbl = *(DWORD*)cellPtr;
         if (vtbl == 0 || IsBadReadPtr((void*)vtbl, 36))
         {
-            SafeCopyStr(nameBuf, nameLen, "(нет vtable)");
+            SafeCopyStr(nameBuf, nameLen, TEXT_RUEN("(нет vtable)", "(no vtable)"));
             return;
         }
         DWORD pfn = *(DWORD*)(vtbl + 32);
         if (pfn == 0 || IsBadReadPtr((void*)pfn, 8))
         {
-            SafeCopyStr(nameBuf, nameLen, "(нет getName)");
+            SafeCopyStr(nameBuf, nameLen, TEXT_RUEN("(нет getName)", "(no getName)"));
             return;
         }
         const char* got = NULL;
@@ -397,7 +398,7 @@ static void GetCellInfoSafe(DWORD cellPtr, char* nameBuf, size_t nameLen, int* i
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
     {
-        SafeCopyStr(nameBuf, nameLen, "(исключение при чтении)");
+        SafeCopyStr(nameBuf, nameLen, TEXT_RUEN("(исключение при чтении)", "(exception while reading)"));
     }
 }
 
@@ -578,7 +579,7 @@ static int __fastcall Detour_CellChange(void* self, void* edxUnused, int newCell
     {
         if (oldCell == 0)
         {
-            SafeCopyStr(oldName, sizeof(oldName), "(нет активной клетки)");
+            SafeCopyStr(oldName, sizeof(oldName), TEXT_RUEN("(нет активной клетки)", "(no active cell)"));
         }
         else
         {
@@ -588,8 +589,8 @@ static int __fastcall Detour_CellChange(void* self, void* edxUnused, int newCell
     }
     else
     {
-        SafeCopyStr(oldName, sizeof(oldName), "(имена не читаем)");
-        SafeCopyStr(newName, sizeof(newName), "(имена не читаем)");
+        SafeCopyStr(oldName, sizeof(oldName), TEXT_RUEN("(имена не читаем)", "(names not read)"));
+        SafeCopyStr(newName, sizeof(newName), TEXT_RUEN("(имена не читаем)", "(names not read)"));
         newInt = 0;
     }
 
@@ -654,12 +655,14 @@ static int __fastcall Detour_CellChange(void* self, void* edxUnused, int newCell
         else        wsprintfA(newLoc, "(%d, %d, Exterior)", cellX, cellY);
         if (refs1 >= 0)
         {
-            DEEP_SCAN_LOG("Смена активной клетки #%d: \"%s\" %s -> \"%s\" %s, %.2f мс, референсов: %d + %d.",
+            DEEP_SCAN_LOG(TEXT_RUEN("Смена активной клетки #%d: \"%s\" %s -> \"%s\" %s, %.2f мс, референсов: %d + %d.",
+                "Active cell change #%d: \"%s\" %s -> \"%s\" %s, %.2f ms, references: %d + %d."),
                 (int)callNo, oldName, oldLoc, newName, newLoc, t1 - t0, (int)refs1, (int)refs2);
         }
         else
         {
-            DEEP_SCAN_LOG("Смена активной клетки #%d: \"%s\" %s -> \"%s\" %s, %.2f мс, референсов: ?.",
+            DEEP_SCAN_LOG(TEXT_RUEN("Смена активной клетки #%d: \"%s\" %s -> \"%s\" %s, %.2f мс, референсов: ?.",
+                "Active cell change #%d: \"%s\" %s -> \"%s\" %s, %.2f ms, references: ?."),
                 (int)callNo, oldName, oldLoc, newName, newLoc, t1 - t0);
         }
     }
@@ -732,7 +735,7 @@ static int __fastcall Detour_Cell3D(void* self, void* edxUnused)
     }
     else
     {
-        SafeCopyStr(name, sizeof(name), "(имена не читаем)");
+        SafeCopyStr(name, sizeof(name), TEXT_RUEN("(имена не читаем)", "(names not read)"));
     }
     if (g_useRegistry)
     {
@@ -893,7 +896,7 @@ int result = 0;
     if (callNo <= kCellChangeLogLimit)
     {
         InterlockedIncrement(&g_cellChangeLogged);
-        DEEP_SCAN_LOG("Смена ВНЕШНЕЙ активной клетки #%d (телепорт/переход по экстерьеру).", (int)callNo);
+        DEEP_SCAN_LOG(TEXT_RUEN("Смена ВНЕШНЕЙ активной клетки #%d (телепорт/переход по экстерьеру).", "EXTERIOR active cell change #%d (teleport/exterior transition)."), (int)callNo);
     }
 
     g_inCellChangeExtDetour = false;
@@ -951,16 +954,16 @@ static void __stdcall Detour_NativeUnloadS8(void* cell)
 // ---------------------------------------------------------------------------
 void InitCellLoadMonitor()
 {
-    DEEP_SCAN_LOG("Инициализация Монитора Загрузки Клеток...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Инициализация Монитора Загрузки Клеток...", "Initializing Cell Load Monitor..."));
     if (g_cellMonitorInitialized || pOriginal_CellChange != NULL || pOriginal_Cell3D != NULL || pOriginal_CellChangeExt != NULL)
     {
-        DEEP_SCAN_LOG("  -> Уже инициализирован, пропускаю.");
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> Уже инициализирован, пропускаю.", "  -> Already initialized, skipping."));
         return;
     }
 
     if (!SetupLayout())
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хуки не установлены.", (int)mw_version);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хуки не установлены.", "  -> ERROR: unknown engine version (mw_version=%d), hooks not installed."), (int)mw_version);
         return;
     }
 
@@ -972,13 +975,13 @@ void InitCellLoadMonitor()
     g_useRegistry = (GetPrivateProfileIntA("DeepScanner", "CellLoadRegistry", 1, ".\\Angel.ini") != 0);
     if (!g_useNames || !g_useRefs || !g_useRegistry)
     {
-        DEEP_SCAN_LOG("  -> Чтения клеток: имена=%d refs=%d реестр=%d.", (int)g_useNames, (int)g_useRefs, (int)g_useRegistry);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> Чтения клеток: имена=%d refs=%d реестр=%d.", "  -> Cell reads: names=%d refs=%d registry=%d."), (int)g_useNames, (int)g_useRefs, (int)g_useRegistry);
     }
 
     HMODULE base = GetModuleHandleA(NULL);
     if (base == NULL)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: GetModuleHandleA(NULL) = NULL, хуки не установлены.");
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: GetModuleHandleA(NULL) = NULL, хуки не установлены.", "  -> ERROR: GetModuleHandleA(NULL) = NULL, hooks not installed."));
         return;
     }
 
@@ -987,7 +990,7 @@ void InitCellLoadMonitor()
     if (g_nativeEvictEnabled && mw_version == MW_BLOODMOON)
     {
         pNativeCellUnload = (NATIVE_UNLOAD_T)((unsigned char*)base + 0x0BAAF0);
-        DEEP_SCAN_LOG("  -> Родная эвакуация клеток ВКЛЮЧЕНА (снос = 0x%p).", (void*)pNativeCellUnload);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> Родная эвакуация клеток ВКЛЮЧЕНА (снос = 0x%p).", "  -> Native cell eviction ENABLED (unload = 0x%p)."), (void*)pNativeCellUnload);
     }
     else
     {
@@ -1001,7 +1004,7 @@ void InitCellLoadMonitor()
         g_nativeEvictBudget = GetPrivateProfileIntA("DeepScanner", "NativeCellEvictBudget", 2, ".\\Angel.ini");
         if (g_nativeEvictBudget < 1) g_nativeEvictBudget = 1;
         if (g_nativeEvictBudget > 8) g_nativeEvictBudget = 8;
-        DEEP_SCAN_LOG("  -> A7: MinAge=%d смен, бюджет=%d клеток/смену.", (int)g_nativeEvictMinAge, (int)g_nativeEvictBudget);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> A7: MinAge=%d смен, бюджет=%d клеток/смену.", "  -> A7: MinAge=%d changes, budget=%d cells/change."), (int)g_nativeEvictMinAge, (int)g_nativeEvictBudget);
     }
     g_nativeEvictDiag = (GetPrivateProfileIntA("DeepScanner", "NativeCellEvictDiag", 0, ".\\Angel.ini") != 0);
     unsigned char* fnChange = (unsigned char*)base + g_layout.changeRva;
@@ -1010,41 +1013,41 @@ void InitCellLoadMonitor()
 
     if (!VerifyEngineBytes(fnChange, g_layout.changeSig, g_layout.changeSigLen))
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ (смена клетки): адрес 0x%p (RVA 0x%X) не совпал с сигнатурой! Хук НЕ установлен.", (void*)fnChange, g_layout.changeRva);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ (смена клетки): адрес 0x%p (RVA 0x%X) не совпал с сигнатурой! Хук НЕ установлен.", "  -> BYTE VERIFICATION ERROR (cell change): address 0x%p (RVA 0x%X) did not match the signature! Hook NOT installed."), (void*)fnChange, g_layout.changeRva);
         return;
     }
-    DEEP_SCAN_LOG("  -> Верификация байтов пройдена (смена клетки, RVA 0x%X).", g_layout.changeRva);
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> Верификация байтов пройдена (смена клетки, RVA 0x%X).", "  -> Byte verification passed (cell change, RVA 0x%X)."), g_layout.changeRva);
 
     if (!VerifyEngineBytes(fn3d, g_layout.cell3dSig, g_layout.cell3dSigLen))
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ (загрузка 3D): адрес 0x%p (RVA 0x%X) не совпал с сигнатурой! Хук НЕ установлен.", (void*)fn3d, g_layout.cell3dRva);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ (загрузка 3D): адрес 0x%p (RVA 0x%X) не совпал с сигнатурой! Хук НЕ установлен.", "  -> BYTE VERIFICATION ERROR (3D load): address 0x%p (RVA 0x%X) did not match the signature! Hook NOT installed."), (void*)fn3d, g_layout.cell3dRva);
         return;
     }
-    DEEP_SCAN_LOG("  -> Верификация байтов пройдена (загрузка 3D, RVA 0x%X).", g_layout.cell3dRva);
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> Верификация байтов пройдена (загрузка 3D, RVA 0x%X).", "  -> Byte verification passed (3D load, RVA 0x%X)."), g_layout.cell3dRva);
 
     if (!VerifyEngineBytes(fnChangeExt, g_layout.changeExtSig, g_layout.changeExtSigLen))
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ (смена ВНЕШНЕЙ клетки): адрес 0x%p (RVA 0x%X) не совпал с сигнатурой! Хук НЕ установлен.", (void*)fnChangeExt, g_layout.changeExtRva);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ (смена ВНЕШНЕЙ клетки): адрес 0x%p (RVA 0x%X) не совпал с сигнатурой! Хук НЕ установлен.", "  -> BYTE VERIFICATION ERROR (EXTERIOR cell change): address 0x%p (RVA 0x%X) did not match the signature! Hook NOT installed."), (void*)fnChangeExt, g_layout.changeExtRva);
         return;
     }
-    DEEP_SCAN_LOG("  -> Верификация байтов пройдена (смена ВНЕШНЕЙ клетки, RVA 0x%X).", g_layout.changeExtRva);
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> Верификация байтов пройдена (смена ВНЕШНЕЙ клетки, RVA 0x%X).", "  -> Byte verification passed (EXTERIOR cell change, RVA 0x%X)."), g_layout.changeExtRva);
 
     MH_STATUS st1 = MH_CreateHook((LPVOID)fnChange, (LPVOID)&Detour_CellChange, (LPVOID*)&pOriginal_CellChange);
     if (st1 != MH_OK)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: MH_CreateHook (смена клетки) = %d", (int)st1);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MH_CreateHook (смена клетки) = %d", "  -> ERROR: MH_CreateHook (cell change) = %d"), (int)st1);
         return;
     }
     MH_STATUS st2 = MH_CreateHook((LPVOID)fn3d, (LPVOID)&Detour_Cell3D, (LPVOID*)&pOriginal_Cell3D);
     if (st2 != MH_OK)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: MH_CreateHook (загрузка 3D) = %d", (int)st2);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MH_CreateHook (загрузка 3D) = %d", "  -> ERROR: MH_CreateHook (3D load) = %d"), (int)st2);
         return;
     }
     MH_STATUS st3 = MH_CreateHook((LPVOID)fnChangeExt, (LPVOID)&Detour_CellChangeExt, (LPVOID*)&pOriginal_CellChangeExt);
     if (st3 != MH_OK)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: MH_CreateHook (смена ВНЕШНЕЙ клетки) = %d", (int)st3);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MH_CreateHook (смена ВНЕШНЕЙ клетки) = %d", "  -> ERROR: MH_CreateHook (EXTERIOR cell change) = %d"), (int)st3);
         return;
     }
     st1 = MH_EnableHook((LPVOID)fnChange);
@@ -1052,7 +1055,7 @@ void InitCellLoadMonitor()
     st3 = MH_EnableHook((LPVOID)fnChangeExt);
     if (st1 != MH_OK || st2 != MH_OK || st3 != MH_OK)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: MH_EnableHook = %d / %d / %d", (int)st1, (int)st2, (int)st3);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MH_EnableHook = %d / %d / %d", "  -> ERROR: MH_EnableHook = %d / %d / %d"), (int)st1, (int)st2, (int)st3);
         return;
     }
 
@@ -1106,20 +1109,20 @@ void InitCellLoadMonitor()
             {
                 MH_EnableHook((LPVOID)fnReg);
                 MH_EnableHook((LPVOID)fnUnload);
-                DEEP_SCAN_LOG("  -> S8-диагностика ВКЛЮЧЕНА (регистратор 0x%X, снос 0x%X).", 0x89EC0, 0xBAAF0);
+                DEEP_SCAN_LOG(TEXT_RUEN("  -> S8-диагностика ВКЛЮЧЕНА (регистратор 0x%X, снос 0x%X).", "  -> S8 diagnostics ENABLED (registrar 0x%X, unload 0x%X)."), 0x89EC0, 0xBAAF0);
             }
             else
             {
-                DEEP_SCAN_LOG("  -> S8-диагностика: ошибка хука = %d/%d.", (int)s8a, (int)s8b);
+                DEEP_SCAN_LOG(TEXT_RUEN("  -> S8-диагностика: ошибка хука = %d/%d.", "  -> S8 diagnostics: hook error = %d/%d."), (int)s8a, (int)s8b);
             }
         }
         else
         {
-            DEEP_SCAN_LOG("  -> S8-диагностика: сигнатуры не совпали, хуки НЕ установлены.");
+            DEEP_SCAN_LOG(TEXT_RUEN("  -> S8-диагностика: сигнатуры не совпали, хуки НЕ установлены.", "  -> S8 diagnostics: signatures did not match, hooks NOT installed."));
         }
     }
 
-    DEEP_SCAN_LOG("  -> 3 хука установлены (смена клетки 0x%X, загрузка 3D 0x%X, смена ВНЕШНЕЙ клетки 0x%X). Монитор Загрузки Клеток активен.", g_layout.changeRva, g_layout.cell3dRva, g_layout.changeExtRva);
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> 3 хука установлены (смена клетки 0x%X, загрузка 3D 0x%X, смена ВНЕШНЕЙ клетки 0x%X). Монитор Загрузки Клеток активен.", "  -> 3 hooks installed (cell change 0x%X, 3D load 0x%X, EXTERIOR cell change 0x%X). Cell Load Monitor active."), g_layout.changeRva, g_layout.cell3dRva, g_layout.changeExtRva);
 }
 
 // ---------------------------------------------------------------------------
@@ -1127,7 +1130,7 @@ void InitCellLoadMonitor()
 // ---------------------------------------------------------------------------
 void ShutdownCellLoadMonitor()
 {
-    DEEP_SCAN_LOG("Отключение Монитора Загрузки Клеток...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Отключение Монитора Загрузки Клеток...", "Shutting down Cell Load Monitor..."));
     if (g_cellMonitorInitialized)
     {
         HMODULE base = GetModuleHandleA(NULL);
@@ -1162,40 +1165,42 @@ void ShutdownCellLoadMonitor()
         g_cellMonitorInitialized = false;
     }
 
-    DEEP_SCAN_LOG("ИТОГИ КЛЕТОЧНОЙ СЕССИИ: смен активной клетки (интерьер) = %d, смен ВНЕШНЕЙ клетки = %d (повторный вход в ту же = %d), вызовов 3D = %d (повторных с готовым кэшем = %d), реальных загрузок 3D = %d, уникальных клеток = %d, переиспользований адреса = %d, сумма референсов = %d. Родная эвакуация (G.5): запусков = %d, выгружено клеток = %d, пропущено (в сетке) = %d, пропущено (молодые) = %d, пропущено (загрузка) = %d.",
+    DEEP_SCAN_LOG(TEXT_RUEN("ИТОГИ КЛЕТОЧНОЙ СЕССИИ: смен активной клетки (интерьер) = %d, смен ВНЕШНЕЙ клетки = %d (повторный вход в ту же = %d), вызовов 3D = %d (повторных с готовым кэшем = %d), реальных загрузок 3D = %d, уникальных клеток = %d, переиспользований адреса = %d, сумма референсов = %d. Родная эвакуация (G.5): запусков = %d, выгружено клеток = %d, пропущено (в сетке) = %d, пропущено (молодые) = %d, пропущено (загрузка) = %d.",
+        "CELL SESSION SUMMARY: active cell changes (interior) = %d, EXTERIOR cell changes = %d (re-entries into same cell = %d), 3D calls = %d (repeats with ready cache = %d), real 3D loads = %d, unique cells = %d, address reuses = %d, total references = %d. Native eviction (G.5): runs = %d, cells evicted = %d, skipped (in grid) = %d, skipped (too young) = %d, skipped (loading) = %d."),
         (int)g_cellChanges, (int)g_extCellChanges, (int)g_cellChangeSame,
         (int)g_cell3dCalls, (int)g_cell3dRepeats, (int)g_cell3dLoads,
         (int)g_cellCount, (int)g_cellPtrReuse, (int)g_cellRefsTotal,
         (int)g_nativeEvictCalls, (int)g_nativeEvictedCells, (int)g_nativeEvictSkipped,
         (int)g_nativeEvictTooYoung, (int)g_nativeEvictSkippedLoad);
-    DEEP_SCAN_LOG("S8-диагностика: регистратор вызовов = %d, родных сносов = %d (из регистратора = %d, из прочих путей = %d).",
+    DEEP_SCAN_LOG(TEXT_RUEN("S8-диагностика: регистратор вызовов = %d, родных сносов = %d (из регистратора = %d, из прочих путей = %d).",
+        "S8 diagnostics: registrar calls = %d, native unloads = %d (from registrar = %d, from other paths = %d)."),
         (int)g_s8RegistrarCalls, (int)g_s8NativeUnloads, (int)g_s8UnloadFromRegistrar, (int)g_s8UnloadFromOther);
 
     // Частота загрузок 3D ПО САЙТАМ. Счётчики детур B наполнял атомарно
     // (прямые логи оттуда ненадёжны — печатаем отсюда, из главного потока).
     if ((int)g_cell3dLoads > 0)
     {
-        DEEP_SCAN_LOG("  Источники загрузок 3D (сайт: загрузок, суммарно мс, в среднем мс):");
+        DEEP_SCAN_LOG(TEXT_RUEN("  Источники загрузок 3D (сайт: загрузок, суммарно мс, в среднем мс):", "  3D load sources (site: loads, total ms, average ms):"));
         for (size_t i = 0; i < g_sites3dCount && i < K_MAX_SITES; ++i)
         {
             LONG loads = g_siteLoads[i];
             LONG msSum = g_siteMs[i];
             if (loads > 0)
             {
-                DEEP_SCAN_LOG("    RVA 0x%X %s: %d, %d мс, ~%d мс/шт",
-                    g_sites3d[i].rva, g_sites3d[i].role, (int)loads, (int)msSum,
+                DEEP_SCAN_LOG(TEXT_RUEN("    RVA 0x%X %s: %d, %d мс, ~%d мс/шт", "    RVA 0x%X %s: %d, %d ms, ~%d ms/item"),
+                    g_sites3d[i].rva, TEXT_RUEN(g_sites3d[i].role, g_sites3d[i].roleEn), (int)loads, (int)msSum,
                     (int)(msSum / loads));
             }
         }
         if (g_siteUnknownLoads > 0)
         {
-            DEEP_SCAN_LOG("    прочие сайты (вне карты): %d, %d мс, ~%d мс/шт",
+            DEEP_SCAN_LOG(TEXT_RUEN("    прочие сайты (вне карты): %d, %d мс, ~%d мс/шт", "    other sites (off the map): %d, %d ms, ~%d ms/item"),
                 (int)g_siteUnknownLoads, (int)g_siteUnknownMs,
                 (int)(g_siteUnknownMs / g_siteUnknownLoads));
         }
         if (g_siteOutsideLoads > 0)
         {
-            DEEP_SCAN_LOG("    вне образа игры (сайт не определён): %d, %d мс, ~%d мс/шт",
+            DEEP_SCAN_LOG(TEXT_RUEN("    вне образа игры (сайт не определён): %d, %d мс, ~%d мс/шт", "    outside the game image (site unknown): %d, %d ms, ~%d ms/item"),
                 (int)g_siteOutsideLoads, (int)g_siteOutsideMs,
                 (int)(g_siteOutsideMs / g_siteOutsideLoads));
         }
@@ -1217,13 +1222,13 @@ void ShutdownCellLoadMonitor()
         }
     }
     LONG topN = (n > 10) ? 10 : n;
-    DEEP_SCAN_LOG("  Клетки по входам (ТОП-%d из %d):", (int)topN, (int)n);
+    DEEP_SCAN_LOG(TEXT_RUEN("  Клетки по входам (ТОП-%d из %d):", "  Cells by visits (TOP-%d of %d):"), (int)topN, (int)n);
     for (LONG i = 0; i < topN; ++i)
     {
         CellRec* r = &g_cells[order[i]];
-        DEEP_SCAN_LOG("    \"%s\" (%d, %d, %s): входов = %d, загрузок 3D = %d, %s",
+        DEEP_SCAN_LOG(TEXT_RUEN("    \"%s\" (%d, %d, %s): входов = %d, загрузок 3D = %d, %s", "    \"%s\" (%d, %d, %s): visits = %d, 3D loads = %d, %s"),
             r->name, r->cx, r->cy, r->interior ? "Interior" : "Exterior",
-            (int)r->visits, (int)r->loads3d, r->alive ? "ЖИВА" : "выгружена");
+            (int)r->visits, (int)r->loads3d, r->alive ? TEXT_RUEN("ЖИВА", "ALIVE") : TEXT_RUEN("выгружена", "unloaded"));
     }
 
     // Список невыгруженных (живых) клеток на момент выхода.
@@ -1232,13 +1237,13 @@ void ShutdownCellLoadMonitor()
     {
         if (g_cells[i].alive) ++aliveCount;
     }
-    DEEP_SCAN_LOG("  НЕВЫГРУЖЕННЫХ КЛЕТОК НА МОМЕНТ ВЫХОДА: %d (первые 20):", (int)aliveCount);
+    DEEP_SCAN_LOG(TEXT_RUEN("  НЕВЫГРУЖЕННЫХ КЛЕТОК НА МОМЕНТ ВЫХОДА: %d (первые 20):", "  CELLS NOT UNLOADED AT EXIT: %d (first 20):"), (int)aliveCount);
     LONG shown = 0;
     for (LONG i = 0; i < n && shown < 20; ++i)
     {
         if (g_cells[i].alive)
         {
-            DEEP_SCAN_LOG("    ЖИВА: \"%s\" (%d, %d, %s), входов = %d, загрузок 3D = %d",
+            DEEP_SCAN_LOG(TEXT_RUEN("    ЖИВА: \"%s\" (%d, %d, %s), входов = %d, загрузок 3D = %d", "    ALIVE: \"%s\" (%d, %d, %s), visits = %d, 3D loads = %d"),
                 g_cells[i].name, g_cells[i].cx, g_cells[i].cy,
                 g_cells[i].interior ? "Interior" : "Exterior",
                 (int)g_cells[i].visits, (int)g_cells[i].loads3d);
@@ -1251,7 +1256,7 @@ void ShutdownCellLoadMonitor()
         DeleteCriticalSection(&g_cellLock);
         g_cellLockReady = false;
     }
-    DEEP_SCAN_LOG("Монитор Загрузки Клеток отключен.");
+    DEEP_SCAN_LOG(TEXT_RUEN("Монитор Загрузки Клеток отключен.", "Cell Load Monitor shut down."));
 }
 /////////////////////////////////////////////////////////////////////////////
 

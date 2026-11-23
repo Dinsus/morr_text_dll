@@ -34,7 +34,7 @@ static volatile bool g_modsLockInited = false;
 /////////////////////////////////////////////////////////////////////////////
 static DWORD WINAPI AnalysisThread(LPVOID lpParam)
 {
-    DEEP_SCAN_LOG("?? Фоновый анализ конфликтов модов - ЗАПУЩЕН");
+    DEEP_SCAN_LOG(TEXT_RUEN("?? Фоновый анализ конфликтов модов - ЗАПУЩЕН", "?? Background mod conflict analysis - STARTED"));
     g_analysisInProgress = true;
     
     // +++ ДОБАВЛЯЕМ: Задержка для полной инициализации игры +++
@@ -42,18 +42,18 @@ static DWORD WINAPI AnalysisThread(LPVOID lpParam)
     
     try {
         // --- Шаг 1: Приказ "Чтецу" ---
-        DEEP_SCAN_LOG("1. Чтение Morrowind.ini...");
+        DEEP_SCAN_LOG(TEXT_RUEN("1. Чтение Morrowind.ini...", "1. Reading Morrowind.ini..."));
         std::vector<std::string> modLoadOrder = ReadMorrowindIni();
         
         if (modLoadOrder.empty()) {
-            DEEP_SCAN_LOG("? Список модов пуст. Анализ конфликтов невозможен.");
+            DEEP_SCAN_LOG(TEXT_RUEN("? Список модов пуст. Анализ конфликтов невозможен.", "? Mod list is empty. Conflict analysis impossible."));
             // Фаза 3.4: отчёт всё равно генерируем (сводка из летописи).
             GenerateConflictReport(g_conflictMap);
             g_analysisInProgress = false;
             return 0;
         }
         
-        DEEP_SCAN_LOG("? Загружен порядок модов: %u модов", modLoadOrder.size());
+        DEEP_SCAN_LOG(TEXT_RUEN("? Загружен порядок модов: %u модов", "? Mod load order loaded: %u mods"), modLoadOrder.size());
 
         // --- Фаза 3.3: публикуем порядок загрузки для CorrelationEngine ---
         if (g_modsLockInited) {
@@ -63,7 +63,7 @@ static DWORD WINAPI AnalysisThread(LPVOID lpParam)
         }
         
         // --- Шаг 2: Приказ "Парсеру" для каждого мода ---
-        DEEP_SCAN_LOG("2. Анализ .esp файлов...");
+        DEEP_SCAN_LOG(TEXT_RUEN("2. Анализ .esp файлов...", "2. Analyzing .esp files..."));
         
         // +++ ИСПРАВЛЯЕМ: Используем глобальную карту напрямую +++
         g_conflictMap.clear(); // Очищаем предыдущие результаты
@@ -73,10 +73,10 @@ static DWORD WINAPI AnalysisThread(LPVOID lpParam)
         
         for (const auto& modName : modLoadOrder) 
         {
-            DEEP_SCAN_LOG("   Анализ мода: %s", modName.c_str());
+            DEEP_SCAN_LOG(TEXT_RUEN("   Анализ мода: %s", "   Analyzing mod: %s"), modName.c_str());
             
             std::vector<std::string> objectIds = ParseEspFile(modName);
-            DEEP_SCAN_LOG("   Найдено записей: %u", objectIds.size());
+            DEEP_SCAN_LOG(TEXT_RUEN("   Найдено записей: %u", "   Records found: %u"), objectIds.size());
             
             for (const auto& objectId : objectIds)
             {
@@ -96,14 +96,14 @@ static DWORD WINAPI AnalysisThread(LPVOID lpParam)
             // +++ ДОБАВЛЯЕМ: Периодическая пауза чтобы не нагружать систему +++
             if (processedMods % 10 == 0) {
                 Sleep(100); // 100мс пауза каждые 10 модов
-                DEEP_SCAN_LOG("   Прогресс: %u/%u модов обработано", processedMods, modLoadOrder.size());
+                DEEP_SCAN_LOG(TEXT_RUEN("   Прогресс: %u/%u модов обработано", "   Progress: %u/%u mods processed"), processedMods, modLoadOrder.size());
             }
         }
         
-        DEEP_SCAN_LOG("? Анализ файлов завершен: %u модов, %u записей", processedMods, totalRecords);
+        DEEP_SCAN_LOG(TEXT_RUEN("? Анализ файлов завершен: %u модов, %u записей", "? File analysis complete: %u mods, %u records"), processedMods, totalRecords);
         
         // --- Шаг 3: Приказ "Аналитику" ---
-        DEEP_SCAN_LOG("3. Генерация отчета о конфликтах...");
+        DEEP_SCAN_LOG(TEXT_RUEN("3. Генерация отчета о конфликтах...", "3. Generating conflict report..."));
         
         // +++ ИСПРАВЛЯЕМ: Передаем ГЛОБАЛЬНУЮ карту в отчет +++
         GenerateConflictReport(g_conflictMap);
@@ -118,13 +118,13 @@ static DWORD WINAPI AnalysisThread(LPVOID lpParam)
             }
         }
         
-        DEEP_SCAN_LOG("? Анализ конфликтов модов УСПЕШНО ЗАВЕРШЕН");
-        DEEP_SCAN_LOG("?? Статистика: %u конфликтующих объектов из %u всего", conflictCount, g_conflictMap.size());
+        DEEP_SCAN_LOG(TEXT_RUEN("? Анализ конфликтов модов УСПЕШНО ЗАВЕРШЕН", "? Mod conflict analysis COMPLETED SUCCESSFULLY"));
+        DEEP_SCAN_LOG(TEXT_RUEN("?? Статистика: %u конфликтующих объектов из %u всего", "?? Statistics: %u conflicting objects out of %u total"), conflictCount, g_conflictMap.size());
         
     } catch (const std::exception& e) {
-        DEEP_SCAN_LOG("? ОШИБКА в потоке анализа: %s", e.what());
+        DEEP_SCAN_LOG(TEXT_RUEN("? ОШИБКА в потоке анализа: %s", "? ERROR in analysis thread: %s"), e.what());
     } catch (...) {
-        DEEP_SCAN_LOG("? НЕИЗВЕСТНАЯ ОШИБКА в потоке анализа!");
+        DEEP_SCAN_LOG(TEXT_RUEN("? НЕИЗВЕСТНАЯ ОШИБКА в потоке анализа!", "? UNKNOWN ERROR in analysis thread!"));
     }
     
     g_analysisInProgress = false;
@@ -138,12 +138,12 @@ static DWORD WINAPI AnalysisThread(LPVOID lpParam)
 void InitModConflictAnalyzer()
 {
     DEEP_SCAN_LOG("================================================");
-    DEEP_SCAN_LOG("?? ИНИЦИАЛИЗАЦИЯ АНАЛИЗАТОРА КОНФЛИКТОВ МОДОВ");
+    DEEP_SCAN_LOG(TEXT_RUEN("?? ИНИЦИАЛИЗАЦИЯ АНАЛИЗАТОРА КОНФЛИКТОВ МОДОВ", "?? MOD CONFLICT ANALYZER INITIALIZATION"));
     DEEP_SCAN_LOG("================================================");
     
     // +++ ПРОВЕРКА: не инициализирован ли уже? +++
     if (g_analyzerInitialized) {
-        DEEP_SCAN_LOG("?? Анализатор уже инициализирован!");
+        DEEP_SCAN_LOG(TEXT_RUEN("?? Анализатор уже инициализирован!", "?? Analyzer is already initialized!"));
         return;
     }
     
@@ -166,7 +166,7 @@ void InitModConflictAnalyzer()
     );
     
     if (g_analysisThread == NULL) {
-        DEEP_SCAN_LOG("? ОШИБКА: Не удалось создать поток анализа!");
+        DEEP_SCAN_LOG(TEXT_RUEN("? ОШИБКА: Не удалось создать поток анализа!", "? ERROR: Failed to create analysis thread!"));
         g_analyzerInitialized = false;
     g_analysisInProgress = false;
     g_analysisCompleted = false;
@@ -182,8 +182,8 @@ void InitModConflictAnalyzer()
         return;
     }
     
-    DEEP_SCAN_LOG("? Фоновый поток анализа запущен (ID: %u)", g_analysisThreadId);
-    DEEP_SCAN_LOG("?? Анализ начнется через 5 секунд после загрузки игры");
+    DEEP_SCAN_LOG(TEXT_RUEN("? Фоновый поток анализа запущен (ID: %u)", "? Background analysis thread started (ID: %u)"), g_analysisThreadId);
+    DEEP_SCAN_LOG(TEXT_RUEN("?? Анализ начнется через 5 секунд после загрузки игры", "?? Analysis will start 5 seconds after the game loads"));
     DEEP_SCAN_LOG("================================================");
 }
 /////////////////////////////////////////////////////////////////////////////
@@ -194,17 +194,17 @@ void InitModConflictAnalyzer()
 void ShutdownModConflictAnalyzer()
 {
     DEEP_SCAN_LOG("================================================");
-    DEEP_SCAN_LOG("?? ОТКЛЮЧЕНИЕ АНАЛИЗАТОРА КОНФЛИКТОВ МОДОВ");
+    DEEP_SCAN_LOG(TEXT_RUEN("?? ОТКЛЮЧЕНИЕ АНАЛИЗАТОРА КОНФЛИКТОВ МОДОВ", "?? SHUTTING DOWN MOD CONFLICT ANALYZER"));
     DEEP_SCAN_LOG("================================================");
     
     // +++ БЕЗОПАСНОЕ ЗАВЕРШЕНИЕ ПОТОКА +++
     if (g_analysisThread != NULL) {
         if (g_analysisInProgress) {
-            DEEP_SCAN_LOG("Ожидание завершения фонового анализа...");
+            DEEP_SCAN_LOG(TEXT_RUEN("Ожидание завершения фонового анализа...", "Waiting for background analysis to finish..."));
             
             // Ждем максимум 3 секунды
             if (WaitForSingleObject(g_analysisThread, 3000) == WAIT_TIMEOUT) {
-                DEEP_SCAN_LOG("?? Таймаут ожидания, принудительное завершение...");
+                DEEP_SCAN_LOG(TEXT_RUEN("?? Таймаут ожидания, принудительное завершение...", "?? Wait timeout, forcing termination..."));
                 TerminateThread(g_analysisThread, 0);
             }
         }
@@ -229,7 +229,7 @@ void ShutdownModConflictAnalyzer()
     // Очищаем карту конфликтов
     g_conflictMap.clear();
     
-    DEEP_SCAN_LOG("? Анализатор конфликтов модов отключен");
+    DEEP_SCAN_LOG(TEXT_RUEN("? Анализатор конфликтов модов отключен", "? Mod conflict analyzer shut down"));
     DEEP_SCAN_LOG("================================================");
 }
 

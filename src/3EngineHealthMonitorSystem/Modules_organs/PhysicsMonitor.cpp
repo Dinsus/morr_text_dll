@@ -50,36 +50,37 @@ struct CallSiteInfo
 {
     DWORD rva;          // RVA call-инструкции (адрес возврата = rva + 5)
     const char* role;   // человекочитаемая роль (cp1251)
+    const char* roleEn; // та же роль по-английски (выбирается в рантайме через TEXT_RUEN)
     const char* sub;    // имя функции-коллера в движке
 };
 
 // Морровинд 1.2.0722 — 6 сайтов (сетка 0x482FA0).
 static const CallSiteInfo kSitesM[] = {
-    { 0x44E770, "мир: проверка игрока",        "sub_44E690" },
-    { 0x51896E, "движение объекта (ячейка)",   "sub_518890" },
-    { 0x52FDA7, "коллизия точки",              "sub_52FD60" },
-    { 0x546BB0, "поиск пути",                  "sub_546AF0" },
-    { 0x552576, "обновление объекта",          "sub_552530" },
-    { 0x55AC4C, "обновление позиции",          "sub_55ABA0" },
+    { 0x44E770, "мир: проверка игрока",        "world: player check",       "sub_44E690" },
+    { 0x51896E, "движение объекта (ячейка)",   "object movement (cell)",    "sub_518890" },
+    { 0x52FDA7, "коллизия точки",              "point collision",           "sub_52FD60" },
+    { 0x546BB0, "поиск пути",                  "pathfinding",               "sub_546AF0" },
+    { 0x552576, "обновление объекта",          "object update",             "sub_552530" },
+    { 0x55AC4C, "обновление позиции",          "position update",           "sub_55ABA0" },
 };
 
 // Трибунал 1.3.1029 — 6 сайтов (сетка 0x483FE0).
 static const CallSiteInfo kSitesMT[] = {
-    { 0x44E9F0, "мир: проверка игрока",        "sub_44E910" },
-    { 0x51E2ED, "движение объекта (ячейка)",   "sub_51E210" },
-    { 0x535897, "коллизия точки",              "sub_535850" },
-    { 0x54C750, "поиск пути",                  "sub_54C690" },
-    { 0x558176, "обновление объекта",          "sub_558130" },
-    { 0x56093C, "обновление позиции",          "sub_560890" },
+    { 0x44E9F0, "мир: проверка игрока",        "world: player check",       "sub_44E910" },
+    { 0x51E2ED, "движение объекта (ячейка)",   "object movement (cell)",    "sub_51E210" },
+    { 0x535897, "коллизия точки",              "point collision",           "sub_535850" },
+    { 0x54C750, "поиск пути",                  "pathfinding",               "sub_54C690" },
+    { 0x558176, "обновление объекта",          "object update",             "sub_558130" },
+    { 0x56093C, "обновление позиции",          "position update",           "sub_560890" },
 };
 
 // Бладмун 1.6.1820 — 5 сайтов (сетка 0x488830; «проверка игрока» отсутствует).
 static const CallSiteInfo kSitesMB[] = {
-    { 0x523E7D, "движение объекта (ячейка)",   "sub_523DA0" },
-    { 0x53BAE7, "коллизия точки",              "sub_53BAA0" },
-    { 0x553240, "поиск пути",                  "sub_553180" },
-    { 0x55EE16, "обновление объекта",          "sub_55EDD0" },
-    { 0x567A8C, "обновление позиции",          "sub_5679E0" },
+    { 0x523E7D, "движение объекта (ячейка)",   "object movement (cell)",    "sub_523DA0" },
+    { 0x53BAE7, "коллизия точки",              "point collision",           "sub_53BAA0" },
+    { 0x553240, "поиск пути",                  "pathfinding",               "sub_553180" },
+    { 0x55EE16, "обновление объекта",          "object update",             "sub_55EDD0" },
+    { 0x567A8C, "обновление позиции",          "position update",           "sub_5679E0" },
 };
 
 static const CallSiteInfo* g_callSites = NULL;
@@ -200,7 +201,7 @@ static int __fastcall Detour_GridCell(void* self, void* edxUnused, float* pos, v
 
         // Кто вызвал сетку: адрес возврата -> call-сайт -> роль.
         DWORD siteRva = 0;
-        const char* role = "неизвестный сайт";
+        const char* role = TEXT_RUEN("неизвестный сайт", "unknown site");
         const char* sub = "?";
         DWORD ret = (DWORD)_ReturnAddress();
         HMODULE base = GetModuleHandleA(NULL);
@@ -212,7 +213,7 @@ static int __fastcall Detour_GridCell(void* self, void* edxUnused, float* pos, v
         int siteIdx = FindCallSite(siteRva);
         if (siteIdx >= 0)
         {
-            role = g_callSites[siteIdx].role;
+            role = TEXT_RUEN(g_callSites[siteIdx].role, g_callSites[siteIdx].roleEn);
             sub = g_callSites[siteIdx].sub;
             InterlockedIncrement(&g_siteOutside[siteIdx]);
         }
@@ -247,7 +248,8 @@ static int __fastcall Detour_GridCell(void* self, void* edxUnused, float* pos, v
         if (outside <= kGridOutsideLogLimit)
         {
             InterlockedIncrement(&g_gridOutsideLogged);
-            DEEP_SCAN_LOG("  -> ВНИМАНИЕ: позиция (%.1f, %.1f, %.1f) ВНЕ сетки! Клетка: %s (%d, %d), якорь сетки (%d, %d), источник: %s (%s, RVA 0x%X), проверка %d",
+            DEEP_SCAN_LOG(TEXT_RUEN("  -> ВНИМАНИЕ: позиция (%.1f, %.1f, %.1f) ВНЕ сетки! Клетка: %s (%d, %d), якорь сетки (%d, %d), источник: %s (%s, RVA 0x%X), проверка %d",
+                "  -> WARNING: position (%.1f, %.1f, %.1f) OUTSIDE the grid! Cell: %s (%d, %d), grid anchor (%d, %d), source: %s (%s, RVA 0x%X), check %d"),
                 x, y, z,
                 interior ? "Interior" : "Exterior", cx, cy,
                 anchorX, anchorY,
@@ -256,7 +258,7 @@ static int __fastcall Detour_GridCell(void* self, void* edxUnused, float* pos, v
     }
     else if (callNo <= kGridLogLimit)
     {
-        DEEP_SCAN_LOG("Проверка коллизионной сетки: OK (проверка %d).", (int)callNo);
+        DEEP_SCAN_LOG(TEXT_RUEN("Проверка коллизионной сетки: OK (проверка %d).", "Collision grid check: OK (check %d)."), (int)callNo);
     }
 
     g_inGridDetour = false;
@@ -268,38 +270,38 @@ static int __fastcall Detour_GridCell(void* self, void* edxUnused, float* pos, v
 /////////////////////////////////////////////////////////////////////////////
 void InitPhysicsMonitor()
 {
-    DEEP_SCAN_LOG("Инициализация Монитора Физики...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Инициализация Монитора Физики...", "Initializing Physics Monitor..."));
     if (g_physicsMonitorInitialized || pOriginal_GridCell != NULL)
     {
-        DEEP_SCAN_LOG("  -> Уже инициализирован, пропускаю.");
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> Уже инициализирован, пропускаю.", "  -> Already initialized, skipping."));
         return;
     }
 
     DWORD rva = GridCellRva();
     if (rva == 0)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук не установлен.", (int)mw_version);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук не установлен.", "  -> ERROR: unknown engine version (mw_version=%d), hook not installed."), (int)mw_version);
         return;
     }
     HMODULE base = GetModuleHandleA(NULL);
     unsigned char* fn = (unsigned char*)base + rva;
     if (!VerifyEngineBytes(fn, kGridCellSig, sizeof(kGridCellSig)))
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ: адрес 0x%p (RVA 0x%X) не совпал с сигнатурой! Хук НЕ установлен.", (void*)fn, rva);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ: адрес 0x%p (RVA 0x%X) не совпал с сигнатурой! Хук НЕ установлен.", "  -> BYTE VERIFICATION ERROR: address 0x%p (RVA 0x%X) did not match the signature! Hook NOT installed."), (void*)fn, rva);
         return;
     }
-    DEEP_SCAN_LOG("  -> Верификация байтов пройдена (RVA 0x%X).", rva);
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> Верификация байтов пройдена (RVA 0x%X).", "  -> Byte verification passed (RVA 0x%X)."), rva);
 
     MH_STATUS status = MH_CreateHook((LPVOID)fn, (LPVOID)&Detour_GridCell, (LPVOID*)&pOriginal_GridCell);
     if (status != MH_OK)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: MH_CreateHook = %d", (int)status);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MH_CreateHook = %d", "  -> ERROR: MH_CreateHook = %d"), (int)status);
         return;
     }
     status = MH_EnableHook((LPVOID)fn);
     if (status != MH_OK)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: MH_EnableHook = %d", (int)status);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MH_EnableHook = %d", "  -> ERROR: MH_EnableHook = %d"), (int)status);
         return;
     }
 
@@ -310,7 +312,7 @@ void InitPhysicsMonitor()
     InterlockedExchange(&g_cellOutCount, 0);
     for (size_t i = 0; i < 8; ++i) InterlockedExchange(&g_siteOutside[i], 0);
     g_physicsMonitorInitialized = true;
-    DEEP_SCAN_LOG("  -> Хук коллизионной сетки установлен. Монитор Физики активен (карта сайтов: %d).", (int)g_callSiteCount);
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> Хук коллизионной сетки установлен. Монитор Физики активен (карта сайтов: %d).", "  -> Collision grid hook installed. Physics Monitor active (site map: %d)."), (int)g_callSiteCount);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -318,7 +320,7 @@ void InitPhysicsMonitor()
 /////////////////////////////////////////////////////////////////////////////
 void ShutdownPhysicsMonitor()
 {
-    DEEP_SCAN_LOG("Отключение Монитора Физики...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Отключение Монитора Физики...", "Shutting down Physics Monitor..."));
     if (g_physicsMonitorInitialized && pOriginal_GridCell != NULL)
     {
         DWORD rva = GridCellRva();
@@ -331,12 +333,13 @@ void ShutdownPhysicsMonitor()
         pOriginal_GridCell = NULL;
         g_physicsMonitorInitialized = false;
     }
-    DEEP_SCAN_LOG("ИТОГИ ФИЗИЧЕСКОЙ СЕССИИ: проверок сетки = %d, позиций вне сетки = %d.",
+    DEEP_SCAN_LOG(TEXT_RUEN("ИТОГИ ФИЗИЧЕСКОЙ СЕССИИ: проверок сетки = %d, позиций вне сетки = %d.",
+        "PHYSICS SESSION SUMMARY: grid checks = %d, positions outside the grid = %d."),
         (int)g_gridChecks, (int)g_gridOutside);
     for (size_t i = 0; i < g_callSiteCount; ++i)
     {
-        DEEP_SCAN_LOG("  Сайт 0x%X (%s, %s): выпадений = %d",
-            g_callSites[i].rva, g_callSites[i].role, g_callSites[i].sub, (int)g_siteOutside[i]);
+        DEEP_SCAN_LOG(TEXT_RUEN("  Сайт 0x%X (%s, %s): выпадений = %d", "  Site 0x%X (%s, %s): falls = %d"),
+            g_callSites[i].rva, TEXT_RUEN(g_callSites[i].role, g_callSites[i].roleEn), g_callSites[i].sub, (int)g_siteOutside[i]);
     }
     // ТОП клеток по числу выпадений (пузырёк по копии индексов).
     LONG n = g_cellOutCount;
@@ -354,12 +357,12 @@ void ShutdownPhysicsMonitor()
         }
     }
     LONG topN = (n > 10) ? 10 : n;
-    DEEP_SCAN_LOG("  Клетки с проваливаниями (ТОП-%d из %d):", (int)topN, (int)n);
+    DEEP_SCAN_LOG(TEXT_RUEN("  Клетки с проваливаниями (ТОП-%d из %d):", "  Cells with falls (TOP-%d of %d):"), (int)topN, (int)n);
     for (LONG i = 0; i < topN; ++i)
     {
-        DEEP_SCAN_LOG("    Клетка (%d, %d): %d выпадений",
+        DEEP_SCAN_LOG(TEXT_RUEN("    Клетка (%d, %d): %d выпадений", "    Cell (%d, %d): %d falls"),
             g_cellOuts[order[i]].cx, g_cellOuts[order[i]].cy, (int)g_cellOuts[order[i]].count);
     }
-    DEEP_SCAN_LOG("Монитор Физики отключен.");
+    DEEP_SCAN_LOG(TEXT_RUEN("Монитор Физики отключен.", "Physics Monitor shut down."));
 }
 ///////////////////////////////////////////////////////////////////////////

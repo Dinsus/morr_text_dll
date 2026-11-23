@@ -273,7 +273,7 @@ static DWORD WINAPI MemorySamplerThread(LPVOID)
         long long delta = (long long)wsKb - (long long)g_lastSampleWsKb;
 
         LONG n = InterlockedIncrement(&g_samplerCount);
-        SafeMemoryLog("СЭМПЛЕР[#%d, +%u с]: WorkingSet=%u КБ, Private=%u КБ, дельта с прошлого сэмпла=%+lld КБ",
+        SafeMemoryLog(TEXT_RUEN("СЭМПЛЕР[#%d, +%u с]: WorkingSet=%u КБ, Private=%u КБ, дельта с прошлого сэмпла=%+lld КБ", "SAMPLER[#%d, +%u s]: WorkingSet=%u KB, Private=%u KB, delta from previous sample=%+lld KB"),
             (int)n, (GetTickCount() - g_samplerStartTick) / 1000, wsKb, privKb, delta);
         g_lastSampleWsKb = wsKb;
 
@@ -294,7 +294,7 @@ static DWORD WINAPI MemorySamplerThread(LPVOID)
                     InterlockedExchange(&g_watchdogArmed, 0);
                     InterlockedIncrement(&g_watchdogWarnings);
                     InterlockedExchange(&g_watchdogPending, 1);
-                    SafeMemoryLog("СТОРОЖ ПАМЯТИ: Private %d МБ превысил порог %d МБ - запрошен внутриигровой попап.",
+                    SafeMemoryLog(TEXT_RUEN("СТОРОЖ ПАМЯТИ: Private %d МБ превысил порог %d МБ - запрошен внутриигровой попап.", "MEMORY WATCHDOG: Private %d MB exceeded the %d MB threshold - in-game popup requested."),
                         (int)privMb, (int)thresholdMb);
                 }
             }
@@ -312,7 +312,7 @@ static bool MemInstallEngineHook(const char* hookName, DWORD rva, const unsigned
 {
     if (rva == 0)
     {
-        SafeMemoryLog("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук «%s» не установлен.", (int)mw_version, hookName);
+        SafeMemoryLog(TEXT_RUEN("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук «%s» не установлен.", "  -> ERROR: unknown engine version (mw_version=%d), hook «%s» not installed."), (int)mw_version, hookName);
         return false;
     }
     HMODULE base = GetModuleHandleA(NULL);
@@ -321,23 +321,23 @@ static bool MemInstallEngineHook(const char* hookName, DWORD rva, const unsigned
     {
         if (fn[i] != sig[i])
         {
-            SafeMemoryLog("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ: RVA 0x%X не совпал с сигнатурой! Хук «%s» НЕ установлен.", rva, hookName);
+            SafeMemoryLog(TEXT_RUEN("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ: RVA 0x%X не совпал с сигнатурой! Хук «%s» НЕ установлен.", "  -> BYTE VERIFICATION ERROR: RVA 0x%X did not match the signature! Hook «%s» NOT installed."), rva, hookName);
             return false;
         }
     }
     MH_STATUS status = MH_CreateHook((LPVOID)fn, detour, pOriginal);
     if (status != MH_OK)
     {
-        SafeMemoryLog("  -> ОШИБКА: MH_CreateHook («%s») = %d", hookName, (int)status);
+        SafeMemoryLog(TEXT_RUEN("  -> ОШИБКА: MH_CreateHook («%s») = %d", "  -> ERROR: MH_CreateHook («%s») = %d"), hookName, (int)status);
         return false;
     }
     status = MH_EnableHook((LPVOID)fn);
     if (status != MH_OK)
     {
-        SafeMemoryLog("  -> ОШИБКА: MH_EnableHook («%s») = %d", hookName, (int)status);
+        SafeMemoryLog(TEXT_RUEN("  -> ОШИБКА: MH_EnableHook («%s») = %d", "  -> ERROR: MH_EnableHook («%s») = %d"), hookName, (int)status);
         return false;
     }
-    SafeMemoryLog("  -> Хук «%s» установлен (RVA 0x%X).", hookName, rva);
+    SafeMemoryLog(TEXT_RUEN("  -> Хук «%s» установлен (RVA 0x%X).", "  -> Hook «%s» installed (RVA 0x%X)."), hookName, rva);
     return true;
 }
 
@@ -490,14 +490,14 @@ void InitMemoryMonitor()
 {
     // ДЕТАЛЬНОЕ ЛОГИРОВАНИЕ ИНИЦИАЛИЗАЦИИ
     SafeMemoryLog("================================================");
-    SafeMemoryLog(" ИНИЦИАЛИЗАЦИЯ МОНИТОРА ПАМЯТИ - НАЧАЛО");
+    SafeMemoryLog(TEXT_RUEN(" ИНИЦИАЛИЗАЦИЯ МОНИТОРА ПАМЯТИ - НАЧАЛО", " MEMORY MONITOR INITIALIZATION - START"));
     SafeMemoryLog("================================================");
     
     // Фаза 2.2: снимок памяти процесса ДО начала мониторинга (рост кучи).
     g_memStart.cb = sizeof(g_memStart);
     if (K32GetProcessMemoryInfo(GetCurrentProcess(), &g_memStart, sizeof(g_memStart)))
     {
-        SafeMemoryLog("Память процесса на старте: %u КБ (пик: %u КБ)",
+        SafeMemoryLog(TEXT_RUEN("Память процесса на старте: %u КБ (пик: %u КБ)", "Process memory at start: %u KB (peak: %u KB)"),
             (unsigned)(g_memStart.WorkingSetSize / 1024), (unsigned)(g_memStart.PeakWorkingSetSize / 1024));
     }
     
@@ -507,19 +507,19 @@ void InitMemoryMonitor()
     if (g_watchdogThresholdMb <= 0)
     {
         g_watchdogThresholdMb = DetectWatchdogDefaultMb();
-        SafeMemoryLog("Сторож памяти: авто-порог %d МБ PrivateBytes (по PE-хидеру exe).", (int)g_watchdogThresholdMb);
+        SafeMemoryLog(TEXT_RUEN("Сторож памяти: авто-порог %d МБ PrivateBytes (по PE-хидеру exe).", "Memory watchdog: auto-threshold %d MB PrivateBytes (from exe PE header)."), (int)g_watchdogThresholdMb);
     }
     else
     {
-        SafeMemoryLog("Сторож памяти: порог %d МБ PrivateBytes (из Angel.ini).", (int)g_watchdogThresholdMb);
+        SafeMemoryLog(TEXT_RUEN("Сторож памяти: порог %d МБ PrivateBytes (из Angel.ini).", "Memory watchdog: threshold %d MB PrivateBytes (from Angel.ini)."), (int)g_watchdogThresholdMb);
     }
 
     // MinHook инициализируется ТОЛЬКО Ядром Сканера (синглтон, Фаза 1.2).
     // Здесь мы лишь проверяем флаг готовности и не трогаем MH_Initialize.
-    SafeMemoryLog("1. MinHook готов (инициализирован Ядром Сканера).");
+    SafeMemoryLog(TEXT_RUEN("1. MinHook готов (инициализирован Ядром Сканера).", "1. MinHook ready (initialized by Scanner Core)."));
     
     if (!g_minHookInitialized) {
-        SafeMemoryLog(" ОШИБКА: MinHook не инициализирован Ядром Сканера! Хуки не установлены.");
+        SafeMemoryLog(TEXT_RUEN(" ОШИБКА: MinHook не инициализирован Ядром Сканера! Хуки не установлены.", " ERROR: MinHook not initialized by Scanner Core! Hooks not installed."));
         return;
     }
     
@@ -555,31 +555,31 @@ void InitMemoryMonitor()
     
     // 1. VirtualAlloc
     status = MH_CreateHook(&VirtualAlloc, &Detour_VirtualAlloc, reinterpret_cast<LPVOID*>(&pOriginal_VirtualAlloc));
-    SafeMemoryLog("2. Создание хука VirtualAlloc: статус = %d", status);
+    SafeMemoryLog(TEXT_RUEN("2. Создание хука VirtualAlloc: статус = %d", "2. Creating VirtualAlloc hook: status = %d"), status);
     
     status = MH_EnableHook(&VirtualAlloc);
-    SafeMemoryLog("3. Включение хука VirtualAlloc: статус = %d", status);
+    SafeMemoryLog(TEXT_RUEN("3. Включение хука VirtualAlloc: статус = %d", "3. Enabling VirtualAlloc hook: status = %d"), status);
     
     // 2. HeapAlloc
     status = MH_CreateHook(&HeapAlloc, &Detour_HeapAlloc, reinterpret_cast<LPVOID*>(&pOriginal_HeapAlloc));
-    SafeMemoryLog("4. Создание хука HeapAlloc: статус = %d", status);
+    SafeMemoryLog(TEXT_RUEN("4. Создание хука HeapAlloc: статус = %d", "4. Creating HeapAlloc hook: status = %d"), status);
     
     status = MH_EnableHook(&HeapAlloc);
-    SafeMemoryLog("5. Включение хука HeapAlloc: статус = %d", status);
+    SafeMemoryLog(TEXT_RUEN("5. Включение хука HeapAlloc: статус = %d", "5. Enabling HeapAlloc hook: status = %d"), status);
     
     // 3. HeapFree (Фаза 2.2)
     status = MH_CreateHook(&HeapFree, &Detour_HeapFree, reinterpret_cast<LPVOID*>(&pOriginal_HeapFree));
-    SafeMemoryLog("6. Создание хука HeapFree: статус = %d", status);
+    SafeMemoryLog(TEXT_RUEN("6. Создание хука HeapFree: статус = %d", "6. Creating HeapFree hook: status = %d"), status);
     
     status = MH_EnableHook(&HeapFree);
-    SafeMemoryLog("7. Включение хука HeapFree: статус = %d", status);
+    SafeMemoryLog(TEXT_RUEN("7. Включение хука HeapFree: статус = %d", "7. Enabling HeapFree hook: status = %d"), status);
     
     // 4. VirtualFree
     status = MH_CreateHook(&VirtualFree, &Detour_VirtualFree, reinterpret_cast<LPVOID*>(&pOriginal_VirtualFree));
-    SafeMemoryLog("8. Создание хука VirtualFree: статус = %d", status);
+    SafeMemoryLog(TEXT_RUEN("8. Создание хука VirtualFree: статус = %d", "8. Creating VirtualFree hook: status = %d"), status);
     
     status = MH_EnableHook(&VirtualFree);
-    SafeMemoryLog("9. Включение хука VirtualFree: статус = %d", status);
+    SafeMemoryLog(TEXT_RUEN("9. Включение хука VirtualFree: статус = %d", "9. Enabling VirtualFree hook: status = %d"), status);
     
     // 5. Точка входа в Load движка ПЕРЕНЕСЕНА в SaveLoadMonitor (G.3, 21.11.2026):
     // отметки «до/после Load» и «НЕ ВЕРНУЛОСЬ после Load» теперь там.
@@ -590,17 +590,17 @@ void InitMemoryMonitor()
     g_lastSampleWsKb = (DWORD)(g_memStart.WorkingSetSize / 1024);
     g_samplerThread = CreateThread(NULL, 0, MemorySamplerThread, NULL, 0, NULL);
     if (g_samplerThread)
-        SafeMemoryLog("12. Фоновый сэмплер памяти запущен (интервал 10 с).");
+        SafeMemoryLog(TEXT_RUEN("12. Фоновый сэмплер памяти запущен (интервал 10 с).", "12. Background memory sampler started (10 s interval)."));
     else
-        SafeMemoryLog("12. ОШИБКА: не удалось создать поток сэмплера!");
+        SafeMemoryLog(TEXT_RUEN("12. ОШИБКА: не удалось создать поток сэмплера!", "12. ERROR: failed to create sampler thread!"));
     
     // ФИНАЛЬНЫЙ ФЛАГ И УВЕДОМЛЕНИЕ
     g_memoryMonitorInitialized = true;
     
     SafeMemoryLog("================================================");
-    SafeMemoryLog(" МОНИТОР ПАМЯТИ УСПЕШНО АКТИВИРОВАН!");
-    SafeMemoryLog(" Перехвачено: VirtualAlloc, HeapAlloc, HeapFree, VirtualFree");
-    SafeMemoryLog(" Готов к мониторингу ВСЕХ операций с памятью");
+    SafeMemoryLog(TEXT_RUEN(" МОНИТОР ПАМЯТИ УСПЕШНО АКТИВИРОВАН!", " MEMORY MONITOR ACTIVATED SUCCESSFULLY!"));
+    SafeMemoryLog(TEXT_RUEN(" Перехвачено: VirtualAlloc, HeapAlloc, HeapFree, VirtualFree", " Intercepted: VirtualAlloc, HeapAlloc, HeapFree, VirtualFree"));
+    SafeMemoryLog(TEXT_RUEN(" Готов к мониторингу ВСЕХ операций с памятью", " Ready to monitor ALL memory operations"));
     SafeMemoryLog("================================================");
 }
 /////////////////////////////////////////////////////////////////////////////
@@ -611,7 +611,7 @@ void InitMemoryMonitor()
 void ShutdownMemoryMonitor()
 {
     SafeMemoryLog("================================================");
-    SafeMemoryLog("ОТКЛЮЧЕНИЕ МОНИТОРА ПАМЯТИ - НАЧАЛО");
+    SafeMemoryLog(TEXT_RUEN("ОТКЛЮЧЕНИЕ МОНИТОРА ПАМЯТИ - НАЧАЛО", "SHUTTING DOWN MEMORY MONITOR - START"));
     SafeMemoryLog("================================================");
     
     g_memoryMonitorInitialized = false;
@@ -630,28 +630,28 @@ void ShutdownMemoryMonitor()
     MH_STATUS status;
     
     status = MH_DisableHook(&VirtualAlloc);
-    SafeMemoryLog("1. Отключение VirtualAlloc: статус = %d", status);
+    SafeMemoryLog(TEXT_RUEN("1. Отключение VirtualAlloc: статус = %d", "1. Disabling VirtualAlloc: status = %d"), status);
     
     status = MH_RemoveHook(&VirtualAlloc);
-    SafeMemoryLog("2. Удаление VirtualAlloc: статус = %d", status);
+    SafeMemoryLog(TEXT_RUEN("2. Удаление VirtualAlloc: статус = %d", "2. Removing VirtualAlloc: status = %d"), status);
     
     status = MH_DisableHook(&HeapAlloc);
-    SafeMemoryLog("3. Отключение HeapAlloc: статус = %d", status);
+    SafeMemoryLog(TEXT_RUEN("3. Отключение HeapAlloc: статус = %d", "3. Disabling HeapAlloc: status = %d"), status);
     
     status = MH_RemoveHook(&HeapAlloc);
-    SafeMemoryLog("4. Удаление HeapAlloc: статус = %d", status);
+    SafeMemoryLog(TEXT_RUEN("4. Удаление HeapAlloc: статус = %d", "4. Removing HeapAlloc: status = %d"), status);
     
     status = MH_DisableHook(&HeapFree);
-    SafeMemoryLog("5. Отключение HeapFree: статус = %d", status);
+    SafeMemoryLog(TEXT_RUEN("5. Отключение HeapFree: статус = %d", "5. Disabling HeapFree: status = %d"), status);
     
     status = MH_RemoveHook(&HeapFree);
-    SafeMemoryLog("6. Удаление HeapFree: статус = %d", status);
+    SafeMemoryLog(TEXT_RUEN("6. Удаление HeapFree: статус = %d", "6. Removing HeapFree: status = %d"), status);
     
     status = MH_DisableHook(&VirtualFree);
-    SafeMemoryLog("7. Отключение VirtualFree: статус = %d", status);
+    SafeMemoryLog(TEXT_RUEN("7. Отключение VirtualFree: статус = %d", "7. Disabling VirtualFree: status = %d"), status);
     
     status = MH_RemoveHook(&VirtualFree);
-    SafeMemoryLog("8. Удаление VirtualFree: статус = %d", status);
+    SafeMemoryLog(TEXT_RUEN("8. Удаление VirtualFree: статус = %d", "8. Removing VirtualFree: status = %d"), status);
     
     // (Точка Load движка теперь снимается в SaveLoadMonitor.)
     
@@ -660,26 +660,26 @@ void ShutdownMemoryMonitor()
     if (K32GetProcessMemoryInfo(GetCurrentProcess(), &g_memEnd, sizeof(g_memEnd)))
     {
         long long grew = (long long)g_memEnd.WorkingSetSize - (long long)g_memStart.WorkingSetSize;
-        SafeMemoryLog("Память процесса в конце: %u КБ (пик: %u КБ), рост за сессию: %+lld КБ",
+        SafeMemoryLog(TEXT_RUEN("Память процесса в конце: %u КБ (пик: %u КБ), рост за сессию: %+lld КБ", "Process memory at end: %u KB (peak: %u KB), growth this session: %+lld KB"),
             (unsigned)(g_memEnd.WorkingSetSize / 1024), (unsigned)(g_memEnd.PeakWorkingSetSize / 1024), grew / 1024);
     }
     
     // Итоговая сводка счётчиков за сессию (Фаза 1.4/2.2).
-    SafeMemoryLog("ИТОГИ СЕССИИ (счётчики):");
-    SafeMemoryLog("  VirtualAlloc: вызовов = %d, ошибок = %d, запрошено = %d байт", (int)g_vaCalls, (int)g_vaErrors, (int)g_vaBytes);
-    SafeMemoryLog("  HeapAlloc:    вызовов = %d, ошибок = %d, запрошено = %d байт", (int)g_haCalls, (int)g_haErrors, (int)g_haBytes);
-    SafeMemoryLog("  HeapFree:     вызовов = %d, ошибок = %d (ошибка - признак double-free!)", (int)g_hfCalls, (int)g_hfErrors);
-    SafeMemoryLog("  VirtualFree:  вызовов = %d, ошибок = %d", (int)g_vfCalls, (int)g_vfErrors);
-    SafeMemoryLog("  Баланс блоков кучи (грубый индикатор): %d alloc - %d free = %+d; сильный плюс - возможна утечка, минус - норма (free блоков, созданных до хуков)",
+    SafeMemoryLog(TEXT_RUEN("ИТОГИ СЕССИИ (счётчики):", "SESSION SUMMARY (counters):"));
+    SafeMemoryLog(TEXT_RUEN("  VirtualAlloc: вызовов = %d, ошибок = %d, запрошено = %d байт", "  VirtualAlloc: calls = %d, errors = %d, requested = %d bytes"), (int)g_vaCalls, (int)g_vaErrors, (int)g_vaBytes);
+    SafeMemoryLog(TEXT_RUEN("  HeapAlloc:    вызовов = %d, ошибок = %d, запрошено = %d байт", "  HeapAlloc:    calls = %d, errors = %d, requested = %d bytes"), (int)g_haCalls, (int)g_haErrors, (int)g_haBytes);
+    SafeMemoryLog(TEXT_RUEN("  HeapFree:     вызовов = %d, ошибок = %d (ошибка - признак double-free!)", "  HeapFree:     calls = %d, errors = %d (an error is a double-free sign!)"), (int)g_hfCalls, (int)g_hfErrors);
+    SafeMemoryLog(TEXT_RUEN("  VirtualFree:  вызовов = %d, ошибок = %d", "  VirtualFree:  calls = %d, errors = %d"), (int)g_vfCalls, (int)g_vfErrors);
+    SafeMemoryLog(TEXT_RUEN("  Баланс блоков кучи (грубый индикатор): %d alloc - %d free = %+d; сильный плюс - возможна утечка, минус - норма (free блоков, созданных до хуков)", "  Heap block balance (rough indicator): %d alloc - %d free = %+d; a strong plus suggests a leak, minus is normal (freeing blocks created before hooks)"),
         (int)g_haCalls, (int)g_hfCalls, (int)g_haCalls - (int)g_hfCalls);
     
     // HealthEngine3 G.2: гистограмма размеров.
-    SafeMemoryLog("ИТОГИ СЕССИИ (гистограмма размеров HeapAlloc+VirtualAlloc):");
-    SafeMemoryLog("  0-1К:   вызовов = %d, байт = %d", (int)g_histCount[0], (int)g_histBytes[0]);
-    SafeMemoryLog("  1-4К:   вызовов = %d, байт = %d", (int)g_histCount[1], (int)g_histBytes[1]);
-    SafeMemoryLog("  4-64К:  вызовов = %d, байт = %d", (int)g_histCount[2], (int)g_histBytes[2]);
-    SafeMemoryLog("  64К-1М: вызовов = %d, байт = %d", (int)g_histCount[3], (int)g_histBytes[3]);
-    SafeMemoryLog("  >1М:    вызовов = %d, байт = %d", (int)g_histCount[4], (int)g_histBytes[4]);
+    SafeMemoryLog(TEXT_RUEN("ИТОГИ СЕССИИ (гистограмма размеров HeapAlloc+VirtualAlloc):", "SESSION SUMMARY (size histogram HeapAlloc+VirtualAlloc):"));
+    SafeMemoryLog(TEXT_RUEN("  0-1К:   вызовов = %d, байт = %d", "  0-1K:   calls = %d, bytes = %d"), (int)g_histCount[0], (int)g_histBytes[0]);
+    SafeMemoryLog(TEXT_RUEN("  1-4К:   вызовов = %d, байт = %d", "  1-4K:   calls = %d, bytes = %d"), (int)g_histCount[1], (int)g_histBytes[1]);
+    SafeMemoryLog(TEXT_RUEN("  4-64К:  вызовов = %d, байт = %d", "  4-64K:  calls = %d, bytes = %d"), (int)g_histCount[2], (int)g_histBytes[2]);
+    SafeMemoryLog(TEXT_RUEN("  64К-1М: вызовов = %d, байт = %d", "  64K-1M: calls = %d, bytes = %d"), (int)g_histCount[3], (int)g_histBytes[3]);
+    SafeMemoryLog(TEXT_RUEN("  >1М:    вызовов = %d, байт = %d", "  >1M:    calls = %d, bytes = %d"), (int)g_histCount[4], (int)g_histBytes[4]);
     
     // HealthEngine3 G.2: ТОП потоков по аллокациям.
     {
@@ -688,12 +688,12 @@ void ShutdownMemoryMonitor()
         for (int i = 0; i < 256; ++i)
             if (g_thrTid[i] != 0 && g_thrAllocs[i] > 0)
                 InsertTop(ttop, 8, (DWORD)i, g_thrAllocs[i]);
-        SafeMemoryLog("ИТОГИ СЕССИИ (ТОП потоков по числу аллокаций):");
+        SafeMemoryLog(TEXT_RUEN("ИТОГИ СЕССИИ (ТОП потоков по числу аллокаций):", "SESSION SUMMARY (TOP threads by allocation count):"));
         for (int k = 0; k < 8; ++k)
         {
             if (ttop[k].value <= 0) break;
             DWORD slot = ttop[k].key;
-            SafeMemoryLog("  поток %u: alloc=%d, free=%d, байт=%d",
+            SafeMemoryLog(TEXT_RUEN("  поток %u: alloc=%d, free=%d, байт=%d", "  thread %u: alloc=%d, free=%d, bytes=%d"),
                 g_thrTid[slot], (int)g_thrAllocs[slot], (int)g_thrFrees[slot], (int)g_thrBytes[slot]);
         }
     }
@@ -705,21 +705,21 @@ void ShutdownMemoryMonitor()
         for (int i = 0; i < 64; ++i)
             if (g_siteCount[i] > 0)
                 InsertTop(stop, 12, (DWORD)i, g_siteCount[i]);
-        SafeMemoryLog("ИТОГИ СЕССИИ (ТОП «горячих сайтов» - откуда чаще всего аллоцируют):");
+        SafeMemoryLog(TEXT_RUEN("ИТОГИ СЕССИИ (ТОП «горячих сайтов» - откуда чаще всего аллоцируют):", "SESSION SUMMARY (TOP «hot sites» - where allocation happens most often):"));
         for (int k = 0; k < 12; ++k)
         {
             if (stop[k].value <= 0) break;
             DWORD slot = stop[k].key;
             char site[128];
             ResolveAddress(g_siteAddr[slot], site, sizeof(site));
-            SafeMemoryLog("  %s: вызовов = %d, байт = %d", site, (int)g_siteCount[slot], (int)g_siteBytes[slot]);
+            SafeMemoryLog(TEXT_RUEN("  %s: вызовов = %d, байт = %d", "  %s: calls = %d, bytes = %d"), site, (int)g_siteCount[slot], (int)g_siteBytes[slot]);
         }
     }
     
     // HealthEngine3 G.2: крупные аллокации (>= 64 КБ) со стеками.
     {
         int printed = 0;
-        SafeMemoryLog("ИТОГИ СЕССИИ (крупные аллокации >= 64 КБ, кольцо последних 64, показ до 16):");
+        SafeMemoryLog(TEXT_RUEN("ИТОГИ СЕССИИ (крупные аллокации >= 64 КБ, кольцо последних 64, показ до 16):", "SESSION SUMMARY (large allocations >= 64 KB, ring of last 64, showing up to 16):"));
         for (int i = 0; i < 64 && printed < 16; ++i)
         {
             LargeAllocRec* rec = &g_largeAllocs[i];
@@ -727,7 +727,7 @@ void ShutdownMemoryMonitor()
             ++printed;
             char site[128];
             ResolveAddress(rec->retAddr, site, sizeof(site));
-            SafeMemoryLog("  [%d] %u байт, поток %u, сайт %s", i, (unsigned)rec->size, rec->tid, site);
+            SafeMemoryLog(TEXT_RUEN("  [%d] %u байт, поток %u, сайт %s", "  [%d] %u bytes, thread %u, site %s"), i, (unsigned)rec->size, rec->tid, site);
             DWORD nf = rec->nFrames;
             if (nf > 12) nf = 12;
             for (DWORD f = 0; f < nf; ++f)
@@ -746,7 +746,7 @@ void ShutdownMemoryMonitor()
         for (int i = 0; i < 128; ++i)
             if (g_sampledSites[i].hash != 0)
                 InsertTop(st, 12, (DWORD)i, g_sampledSites[i].bytes);
-        SafeMemoryLog("ИТОГИ СЕССИИ (сэмпл стеков аллокаций, каждый 256-й, ТОП по байтам):");
+        SafeMemoryLog(TEXT_RUEN("ИТОГИ СЕССИИ (сэмпл стеков аллокаций, каждый 256-й, ТОП по байтам):", "SESSION SUMMARY (allocation stack sample, every 256th, TOP by bytes):"));
         int shown = 0;
         for (int k = 0; k < 12; ++k)
         {
@@ -754,7 +754,7 @@ void ShutdownMemoryMonitor()
             SampledSite* s = &g_sampledSites[st[k].key];
             char site[128];
             ResolveAddress(s->retAddr, site, sizeof(site));
-            SafeMemoryLog("  [%d] ~%lld байт, вызовов ~%d, поток %u, сайт %s",
+            SafeMemoryLog(TEXT_RUEN("  [%d] ~%lld байт, вызовов ~%d, поток %u, сайт %s", "  [%d] ~%lld bytes, calls ~%d, thread %u, site %s"),
                 ++shown, st[k].value, (int)s->count, s->tid, site);
             DWORD nf = s->nFrames;
             if (nf > 12) nf = 12;
@@ -783,9 +783,9 @@ void ShutdownMemoryMonitor()
                 InsertTop(ltop, 32, (DWORD)i, slot->size);
             }
         }
-        SafeMemoryLog("ИТОГИ СЕССИИ (детект «alloc без free» - мап адрес->сайт, 8192 слота):");
-        SafeMemoryLog("  Не освобождено к моменту выключения: %lld блоков, %lld байт (часть - штатно живые объекты на момент выхода)", leakedCount, leakedBytes);
-        SafeMemoryLog("  Крупнейшие из неосвобождённых (до 32):");
+        SafeMemoryLog(TEXT_RUEN("ИТОГИ СЕССИИ (детект «alloc без free» - мап адрес->сайт, 8192 слота):", "SESSION SUMMARY (detect «alloc without free» - address->site map, 8192 slots):"));
+        SafeMemoryLog(TEXT_RUEN("  Не освобождено к моменту выключения: %lld блоков, %lld байт (часть - штатно живые объекты на момент выхода)", "  Not freed by shutdown: %lld blocks, %lld bytes (some are normally alive objects at exit)"), leakedCount, leakedBytes);
+        SafeMemoryLog(TEXT_RUEN("  Крупнейшие из неосвобождённых (до 32):", "  Largest of the unfreed (up to 32):"));
         int shown = 0;
         for (int k = 0; k < 32; ++k)
         {
@@ -793,15 +793,15 @@ void ShutdownMemoryMonitor()
             AllocSlot* slot = &g_allocMap[ltop[k].key];
             char site[128];
             ResolveAddress(slot->retAddr, site, sizeof(site));
-            SafeMemoryLog("    [%d] 0x%p: %u байт, сайт %s, поток %u", ++shown, slot->addr, slot->size, site, slot->tid);
+            SafeMemoryLog(TEXT_RUEN("    [%d] 0x%p: %u байт, сайт %s, поток %u", "    [%d] 0x%p: %u bytes, site %s, thread %u"), ++shown, slot->addr, slot->size, site, slot->tid);
         }
     }
     
     if (g_watchdogThresholdMb > 0)
-        SafeMemoryLog("  Сторож памяти (порог %d МБ): предупреждений показано = %d", (int)g_watchdogThresholdMb, (int)g_watchdogWarnings);
-    SafeMemoryLog("  Сэмплов памяти за сессию: %d (отметки Load перенесены в SaveLoadMonitor)", (int)g_samplerCount);
+        SafeMemoryLog(TEXT_RUEN("  Сторож памяти (порог %d МБ): предупреждений показано = %d", "  Memory watchdog (threshold %d MB): warnings shown = %d"), (int)g_watchdogThresholdMb, (int)g_watchdogWarnings);
+    SafeMemoryLog(TEXT_RUEN("  Сэмплов памяти за сессию: %d (отметки Load перенесены в SaveLoadMonitor)", "  Memory samples this session: %d (Load marks moved to SaveLoadMonitor)"), (int)g_samplerCount);
     SafeMemoryLog("================================================");
-    SafeMemoryLog("МОНИТОР ПАМЯТИ КОРРЕКТНО ОТКЛЮЧЕН");
+    SafeMemoryLog(TEXT_RUEN("МОНИТОР ПАМЯТИ КОРРЕКТНО ОТКЛЮЧЕН", "MEMORY MONITOR SHUT DOWN CLEANLY"));
     SafeMemoryLog("================================================");
 }
 

@@ -87,7 +87,7 @@ static LONG WINAPI AngelCrashHandlerBody(LPEXCEPTION_POINTERS pExceptionInfo)
     // В аварийном режиме: без аллокаций и без ожидания чужого замка.
     // Так последние события перед крашем не потеряются в буфере.
     FlushAngelLogs(true);
-    DEEP_SCAN_LOG("!!! КРИТИЧЕСКАЯ ОШИБКА ДВИЖКА ОБНАРУЖЕНА !!! Начинаю создание аварийного дампа...");
+    DEEP_SCAN_LOG(TEXT_RUEN("!!! КРИТИЧЕСКАЯ ОШИБКА ДВИЖКА ОБНАРУЖЕНА !!! Начинаю создание аварийного дампа...", "!!! CRITICAL ENGINE ERROR DETECTED !!! Starting crash dump creation..."));
     // --- 1. Подготовка пути и имени файла дампа ---
     char dllPath[MAX_PATH];
     char dumpPath[MAX_PATH];
@@ -106,7 +106,7 @@ static LONG WINAPI AngelCrashHandlerBody(LPEXCEPTION_POINTERS pExceptionInfo)
     strftime(timeBuffer, sizeof(timeBuffer), "%Y-%m-%d_%H-%M-%S", &timeinfo);
     char finalDumpPath[MAX_PATH];
     sprintf_s(finalDumpPath, MAX_PATH, "%s\\Morrowind_Crash_%s.dmp", dumpPath, timeBuffer);
-    DEEP_SCAN_LOG("Путь для сохранения дампа: %s", finalDumpPath);
+    DEEP_SCAN_LOG(TEXT_RUEN("Путь для сохранения дампа: %s", "Dump save path: %s"), finalDumpPath);
     // --- 2. Создание файла дампа ---
     HANDLE hDumpFile = CreateFileA(finalDumpPath, GENERIC_WRITE, FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (hDumpFile != INVALID_HANDLE_VALUE)
@@ -127,15 +127,15 @@ static LONG WINAPI AngelCrashHandlerBody(LPEXCEPTION_POINTERS pExceptionInfo)
             NULL
         );
         if (success) {
-            DEEP_SCAN_LOG("Аварийный дамп успешно создан.");
+            DEEP_SCAN_LOG(TEXT_RUEN("Аварийный дамп успешно создан.", "Crash dump created successfully."));
         } else {
-            DEEP_SCAN_LOG("ОШИБКА: MiniDumpWriteDump не сработал!%s", GetLastErrorString());
+            DEEP_SCAN_LOG(TEXT_RUEN("ОШИБКА: MiniDumpWriteDump не сработал!%s", "ERROR: MiniDumpWriteDump failed!%s"), GetLastErrorString());
         }
         CloseHandle(hDumpFile);
     }
     else
     {
-        DEEP_SCAN_LOG("КРИТИЧЕСКАЯ ОШИБКА: Не удалось создать файл для дампа!%s", GetLastErrorString());
+        DEEP_SCAN_LOG(TEXT_RUEN("КРИТИЧЕСКАЯ ОШИБКА: Не удалось создать файл для дампа!%s", "CRITICAL ERROR: Failed to create dump file!%s"), GetLastErrorString());
     }
     // --- ШАГ 4: Дописываем в отчёт, где лежит дамп (Фаза 1.3) ---
     if (g_engineLogPath[0] != 0)
@@ -143,7 +143,7 @@ static LONG WINAPI AngelCrashHandlerBody(LPEXCEPTION_POINTERS pExceptionInfo)
         FILE* reportFile = NULL;
         if (fopen_s(&reportFile, g_engineLogPath, "a") == 0)
         {
-            fprintf(reportFile, "Аварийный дамп: %s", finalDumpPath);
+            fprintf(reportFile, TEXT_RUEN("Аварийный дамп: %s", "Crash dump: %s"), finalDumpPath);
             fclose(reportFile);
         }
     }
@@ -183,7 +183,7 @@ static void WriteSilentExitReport(const char* what, DWORD code, DWORD caller, DW
     {
         SYSTEMTIME st;
         GetLocalTime(&st);
-        fprintf(f, "%02d:%02d:%02d %s: код=0x%X, вызывающий=0x%08X, поток=%u\r\n",
+        fprintf(f, TEXT_RUEN("%02d:%02d:%02d %s: код=0x%X, вызывающий=0x%08X, поток=%u\r\n", "%02d:%02d:%02d %s: code=0x%X, caller=0x%08X, thread=%u\r\n"),
             st.wHour, st.wMinute, st.wSecond, what, code, caller, threadId);
         fclose(f);
     }
@@ -249,10 +249,10 @@ void InitCrashDumpSystem()
     }
     // Формируем путь отчёта о краше (Фаза 1.3): log_session_crash_<ts>.txt в каталоге игры.
     SetEngineLogPath();
-    DEEP_SCAN_LOG("Путь отчёта о краше: %s", g_engineLogPath);
+    DEEP_SCAN_LOG(TEXT_RUEN("Путь отчёта о краше: %s", "Crash report path: %s"), g_engineLogPath);
     // Устанавливаем наш обработчик как главный по перехвату всех необработанных исключений.
     SetUnhandledExceptionFilter(AngelCrashHandler);
-    DEEP_SCAN_LOG("Система Аварийных Дампов активирована. 'Патологоанатом' на дежурстве.");
+    DEEP_SCAN_LOG(TEXT_RUEN("Система Аварийных Дампов активирована. 'Патологоанатом' на дежурстве.", "Crash Dump System activated. 'Pathologist' on duty."));
 }
 /////////////////////////////////////////////////////////////////////////////
 // InstallSilentExitTrap (HealthEngine3 G.3)
@@ -279,7 +279,7 @@ void InstallSilentExitTrap()
         return;
     if (!g_minHookInitialized)
     {
-        DEEP_SCAN_LOG("Ловушка тихого выхода ПРОПУЩЕНА: MinHook ещё не инициализирован.");
+        DEEP_SCAN_LOG(TEXT_RUEN("Ловушка тихого выхода ПРОПУЩЕНА: MinHook ещё не инициализирован.", "Silent exit trap SKIPPED: MinHook is not initialized yet."));
         return;
     }
     HMODULE hK32 = GetModuleHandleA("kernel32.dll");
@@ -303,6 +303,6 @@ void InstallSilentExitTrap()
             MH_EnableHook(p4);
     }
     s_exitHooksDone = true;
-    DEEP_SCAN_LOG("Ловушка тихого выхода установлена: ExitProcess/TerminateProcess/msvcrt!exit/_exit.");
+    DEEP_SCAN_LOG(TEXT_RUEN("Ловушка тихого выхода установлена: ExitProcess/TerminateProcess/msvcrt!exit/_exit.", "Silent exit trap installed: ExitProcess/TerminateProcess/msvcrt!exit/_exit."));
 }
 /////////////////////////////////////////////////////////////////////////////

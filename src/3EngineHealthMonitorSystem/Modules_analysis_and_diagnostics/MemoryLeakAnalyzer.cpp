@@ -39,7 +39,7 @@ static long g_lastTexRel = 0;
 
 static DWORD WINAPI MemoryLeakAnalyzerThread(LPVOID /*param*/)
 {
-    DEEP_SCAN_LOG("MemoryLeakAnalyzer: 'Ищейка' запущена (окно %d с, порог %lld КБ).", kWindowSec, kSpikeKb);
+    DEEP_SCAN_LOG(TEXT_RUEN("MemoryLeakAnalyzer: 'Ищейка' запущена (окно %d с, порог %lld КБ).", "MemoryLeakAnalyzer: 'Hound' started (window %d s, threshold %lld KB)."), kWindowSec, kSpikeKb);
     PROCESS_MEMORY_COUNTERS mc;
     mc.cb = sizeof(mc);
     K32GetProcessMemoryInfo(GetCurrentProcess(), &mc, sizeof(mc));
@@ -105,39 +105,39 @@ static DWORD WINAPI MemoryLeakAnalyzerThread(LPVOID /*param*/)
         // 4. Вердикт: всплеск?
         if (delta >= kSpikeKb)
         {
-            DEEP_SCAN_LOG("ВСПЛЕСК ПАМЯТИ: WorkingSet %+lld КБ за %d с | клеток %d (3D %d), текстур %d (выгружено %d), LOAD %d, SAVE %d",
+            DEEP_SCAN_LOG(TEXT_RUEN("ВСПЛЕСК ПАМЯТИ: WorkingSet %+lld КБ за %d с | клеток %d (3D %d), текстур %d (выгружено %d), LOAD %d, SAVE %d", "MEMORY SPIKE: WorkingSet %+lld KB in %d s | cells %d (3D %d), textures %d (released %d), LOAD %d, SAVE %d"),
                 delta, kWindowSec, nCells, nCell3d, nTex, nTexRel, nLoad, nSave);
-            if (g_lastSL[0])   DEEP_SCAN_LOG("   -> последнее save/load: %.180s", g_lastSL);
+            if (g_lastSL[0])   DEEP_SCAN_LOG(TEXT_RUEN("   -> последнее save/load: %.180s", "   -> last save/load: %.180s"), g_lastSL);
         }
 
         g_lastWsKb = wsKb;
         g_lastTick = now;
     }
-    DEEP_SCAN_LOG("MemoryLeakAnalyzer: 'Ищейка' завершает работу.");
+    DEEP_SCAN_LOG(TEXT_RUEN("MemoryLeakAnalyzer: 'Ищейка' завершает работу.", "MemoryLeakAnalyzer: 'Hound' is shutting down."));
     return 0;
 }
 
 void InitMemoryLeakAnalyzer()
 {
-    DEEP_SCAN_LOG("Инициализация 'Ищейки' (Memory Leak Analyzer)...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Инициализация 'Ищейки' (Memory Leak Analyzer)...", "Initializing 'Hound' (Memory Leak Analyzer)..."));
     g_bStopLeak = false;
     g_hLeakThread = CreateThread(NULL, 0, MemoryLeakAnalyzerThread, NULL, 0, NULL);
     if (g_hLeakThread == NULL) {
-        DEEP_SCAN_LOG("ОШИБКА: не удалось создать поток 'Ищейки'!");
+        DEEP_SCAN_LOG(TEXT_RUEN("ОШИБКА: не удалось создать поток 'Ищейки'!", "ERROR: failed to create 'Hound' thread!"));
     }
     else {
-        DEEP_SCAN_LOG("'Ищейка' активирована: следит за всплесками WorkingSet.");
+        DEEP_SCAN_LOG(TEXT_RUEN("'Ищейка' активирована: следит за всплесками WorkingSet.", "'Hound' activated: watching for WorkingSet spikes."));
     }
 }
 
 void ShutdownMemoryLeakAnalyzer()
 {
-    DEEP_SCAN_LOG("Отключение 'Ищейки' (Memory Leak Analyzer)...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Отключение 'Ищейки' (Memory Leak Analyzer)...", "Shutting down 'Hound' (Memory Leak Analyzer)..."));
     g_bStopLeak = true;
     if (g_hLeakThread != NULL) {
         WaitForSingleObject(g_hLeakThread, 3000);
         CloseHandle(g_hLeakThread);
         g_hLeakThread = NULL;
     }
-    DEEP_SCAN_LOG("'Ищейка' отключена.");
+    DEEP_SCAN_LOG(TEXT_RUEN("'Ищейка' отключена.", "'Hound' shut down."));
 }

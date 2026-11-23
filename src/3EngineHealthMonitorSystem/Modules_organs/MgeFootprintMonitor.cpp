@@ -36,7 +36,7 @@ static void DetectMgeModules(void)
     HMODULE h8 = GetModuleHandleA("d3d8.dll");
     if (h8 == NULL)
     {
-        DEEP_SCAN_LOG("[MGE] d3d8.dll не загружена Ч MGE XE отсутствует.");
+        DEEP_SCAN_LOG(TEXT_RUEN("[MGE] d3d8.dll не загружена Ч MGE XE отсутствует.", "[MGE] d3d8.dll not loaded Ч MGE XE is absent."));
     }
     else
     {
@@ -53,9 +53,9 @@ static void DetectMgeModules(void)
             }
         }
         if (size > 0 && size < 512 * 1024)
-            DEEP_SCAN_LOG("[MGE] d3d8.dll = обЄртка MGE XE (%lu байт): \"%s\"", (unsigned long)size, path);
+            DEEP_SCAN_LOG(TEXT_RUEN("[MGE] d3d8.dll = обЄртка MGE XE (%lu байт): \"%s\"", "[MGE] d3d8.dll = MGE XE wrapper (%lu bytes): \"%s\""), (unsigned long)size, path);
         else
-            DEEP_SCAN_LOG("[MGE] d3d8.dll = системна€ DirectX 8 (%lu байт): \"%s\"", (unsigned long)size, path);
+            DEEP_SCAN_LOG(TEXT_RUEN("[MGE] d3d8.dll = системна€ DirectX 8 (%lu байт): \"%s\"", "[MGE] d3d8.dll = system DirectX 8 (%lu bytes): \"%s\""), (unsigned long)size, path);
     }
 
     HMODULE h9 = GetModuleHandleA("d3d9.dll");
@@ -63,7 +63,7 @@ static void DetectMgeModules(void)
     {
         char path9[MAX_PATH];
         if (GetModuleFileNameA(h9, path9, MAX_PATH) != 0)
-            DEEP_SCAN_LOG("[MGE] d3d9.dll = \"%s\" (если это DXVK Ч трансл€тор D3D9->Vulkan)", path9);
+            DEEP_SCAN_LOG(TEXT_RUEN("[MGE] d3d9.dll = \"%s\" (если это DXVK Ч трансл€тор D3D9->Vulkan)", "[MGE] d3d9.dll = \"%s\" (if it is DXVK Ч a D3D9->Vulkan translator)"), path9);
     }
 }
 
@@ -87,7 +87,7 @@ static void ReadMgeLog(void)
     }
     if (f == INVALID_HANDLE_VALUE)
     {
-        DEEP_SCAN_LOG("[MGE] mgeXE.log не удалось открыть (%s), GetLastError=%lu Ч MGE не писала лог или файл зан€т.", path, (unsigned long)err);
+        DEEP_SCAN_LOG(TEXT_RUEN("[MGE] mgeXE.log не удалось открыть (%s), GetLastError=%lu Ч MGE не писала лог или файл зан€т.", "[MGE] failed to open mgeXE.log (%s), GetLastError=%lu Ч MGE did not write the log or the file is locked."), path, (unsigned long)err);
         return;
     }
     DWORD size = GetFileSize(f, NULL);
@@ -127,7 +127,7 @@ static void ReadMgeLog(void)
     }
     free(buf);
 
-    DEEP_SCAN_LOG("[MGE] ќ“ѕ≈„ј“ќ  MGE (mgeXE.log): пулов %d | ландшафт %lld ћЅ, геометри€ %lld ћЅ, текстуры %lld ћЅ, worldspaces %lld ћЅ | »“ќ√ќ ~%lld ћЅ",
+    DEEP_SCAN_LOG(TEXT_RUEN("[MGE] ќ“ѕ≈„ј“ќ  MGE (mgeXE.log): пулов %d | ландшафт %lld ћЅ, геометри€ %lld ћЅ, текстуры %lld ћЅ, worldspaces %lld ћЅ | »“ќ√ќ ~%lld ћЅ", "[MGE] MGE FOOTPRINT (mgeXE.log): pools %d | landscape %lld MB, geometry %lld MB, textures %lld MB, worldspaces %lld MB | TOTAL ~%lld MB"),
         pools, landscape, geometry, texture, worldspaces, totalMb);
 }
 

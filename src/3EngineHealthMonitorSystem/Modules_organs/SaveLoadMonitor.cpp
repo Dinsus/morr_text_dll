@@ -166,12 +166,12 @@ static double NowMs()
 // Тип сейва по имени файла (без учёта регистра, вручную — CRT в детурах нежелателен).
 static const char* ClassifySaveName(const char* name)
 {
-    if (name == NULL || name[0] == 0) return "quick (пустое имя = Quiksave)";
+    if (name == NULL || name[0] == 0) return TEXT_RUEN("quick (пустое имя = Quiksave)", "quick (empty name = Quiksave)");
     // Quik / Savegame????.ess (рус. 1С генерит "Savegame0000.ess" для быстрого)
     if ((name[0] == 'Q' || name[0] == 'q') && (name[1] == 'u' || name[1] == 'U')) return "quick";
     if ((name[0] == 'S' || name[0] == 's') && (name[1] == 'a' || name[1] == 'A')) return "quick/auto (Savegame?)";
     if ((name[0] == 'a' || name[0] == 'A') && (name[1] == 'u' || name[1] == 'U')) return "auto";
-    return "обычный";
+    return TEXT_RUEN("обычный", "normal");
 }
 
 // Полный путь сейва: CurrentDirectory\Saves\name[.ess].
@@ -276,14 +276,14 @@ static void InspectSaveFile(const char* full)
         DWORD e = GetLastError();
         const char* fn = full;
         for (const char* p = full; *p; ++p) if (*p == '\\') fn = p + 1;
-        DEEP_SCAN_LOG("СЕЙВ-ИНСПЕКТОР: \"%s\" не открыт (err %lu) — движок держит файл, попробуем позже.", fn, e);
+        DEEP_SCAN_LOG(TEXT_RUEN("СЕЙВ-ИНСПЕКТОР: \"%s\" не открыт (err %lu) — движок держит файл, попробуем позже.", "SAVE INSPECTOR: \"%s\" not open (err %lu) — engine holds the file, retrying later."), fn, e);
         return;
     }
     DWORD fsz = GetFileSize(h, NULL);
     if (fsz < 24 || fsz > 32 * 1024 * 1024)
     {
         CloseHandle(h);
-        DEEP_SCAN_LOG("СЕЙВ-ИНСПЕКТОР: файл пока %u байт — дописывается, попробуем позже.", fsz);
+        DEEP_SCAN_LOG(TEXT_RUEN("СЕЙВ-ИНСПЕКТОР: файл пока %u байт — дописывается, попробуем позже.", "SAVE INSPECTOR: file still %u bytes — still being written, retrying later."), fsz);
         return;
     }
     unsigned char* buf = (unsigned char*)HeapAlloc(GetProcessHeap(), 0, fsz);
@@ -333,7 +333,8 @@ static void InspectSaveFile(const char* full)
     const char* fn = full;
     for (const char* p = full; *p; ++p) if (*p == '\\') fn = p + 1;
 
-    DEEP_SCAN_LOG("СЕЙВ-ИНСПЕКТОР \"%s\": %u КБ, записей %d | CELL %d (изменённых %d), NPCC %d, CREC %d, SCPT %d, GLOB %d, QUES %d, FMAP %u КБ",
+    DEEP_SCAN_LOG(TEXT_RUEN("СЕЙВ-ИНСПЕКТОР \"%s\": %u КБ, записей %d | CELL %d (изменённых %d), NPCC %d, CREC %d, SCPT %d, GLOB %d, QUES %d, FMAP %u КБ",
+        "SAVE INSPECTOR \"%s\": %u KB, records %d | CELL %d (modified %d), NPCC %d, CREC %d, SCPT %d, GLOB %d, QUES %d, FMAP %u KB"),
         fn, (unsigned)(fsz / 1024), (int)g_siRecords,
         (int)SiGet("CELL"), (int)g_siCellsChanged, (int)SiGet("NPCC"), (int)SiGet("CREC"),
         (int)SiGet("SCPT"), (int)SiGet("GLOB"), (int)SiGet("QUES"), SiBytes("FMAP") / 1024);
@@ -474,9 +475,9 @@ static bool __fastcall Detour_SaveGame(void* self, void* edxUnused, const char* 
 
     if (InterlockedIncrement(&g_savesLogged) <= kSaveLogLimit)
     {
-        DEEP_SCAN_LOG("СОХРАНЕНИЕ #%d \"%s\" (%s): %d мс, файл %u байт%s.",
-            (int)n, (name[0] != 0) ? name : "(автоимя)", kind, (int)ms, sz,
-            result ? "" : " НЕ УДАЛОСЬ");
+        DEEP_SCAN_LOG(TEXT_RUEN("СОХРАНЕНИЕ #%d \"%s\" (%s): %d мс, файл %u байт%s.", "SAVE #%d \"%s\" (%s): %d ms, file %u bytes%s."),
+            (int)n, (name[0] != 0) ? name : TEXT_RUEN("(автоимя)", "(auto-name)"), kind, (int)ms, sz,
+            result ? "" : TEXT_RUEN(" НЕ УДАЛОСЬ", " FAILED"));
     }
 
     if ((int)n <= kSaveLogLimit)
@@ -533,9 +534,9 @@ static char __fastcall Detour_LoadGame(void* self, void* edxUnused, int a2)
 
     if (InterlockedIncrement(&g_loadsLogged) <= kSaveLoadLogLimit)
     {
-        DEEP_SCAN_LOG("ЗАГРУЗКА #%d \"%s\" (%s): %d мс, файл %u байт%s.",
+        DEEP_SCAN_LOG(TEXT_RUEN("ЗАГРУЗКА #%d \"%s\" (%s): %d мс, файл %u байт%s.", "LOAD #%d \"%s\" (%s): %d ms, file %u bytes%s."),
             (int)n, name, kind, (int)ms, sz,
-            (result == 0) ? " НЕ УДАЛОСЬ" : "");
+            (result == 0) ? TEXT_RUEN(" НЕ УДАЛОСЬ", " FAILED") : "");
     }
 
     if ((int)n <= kSaveLoadLogLimit)
@@ -572,7 +573,8 @@ static DWORD WINAPI SaveLoadSamplerThread(LPVOID)
         {
             g_seenLoadMarks = marks;
             long long notReturned = (long long)wsKb - (long long)g_memBeforeLoadWsKb;
-            DEEP_SCAN_LOG("=== ОТМЕТКА ПОСЛЕ LOAD #%d (начат +%u с назад): WorkingSet=%u КБ, Private=%u КБ | до загрузки: WS=%u, Private=%u | НЕ ВЕРНУЛОСЬ после Load: %+lld КБ ===",
+            DEEP_SCAN_LOG(TEXT_RUEN("=== ОТМЕТКА ПОСЛЕ LOAD #%d (начат +%u с назад): WorkingSet=%u КБ, Private=%u КБ | до загрузки: WS=%u, Private=%u | НЕ ВЕРНУЛОСЬ после Load: %+lld КБ ===",
+                "=== POST-LOAD MARK #%d (started +%u s ago): WorkingSet=%u KB, Private=%u KB | before load: WS=%u, Private=%u | NOT RETURNED after Load: %+lld KB ==="),
                 (int)marks, (GetTickCount() - g_loadMarkTick) / 1000, wsKb, privKb,
                 g_memBeforeLoadWsKb, g_memBeforeLoadPrivateKb, notReturned);
         }
@@ -618,7 +620,8 @@ static void RunHeapHygiene(void)
     long long freed = (long long)(mcBefore.PrivateUsage / 1024) - (long long)(mcAfter.PrivateUsage / 1024);
     InterlockedIncrement(&g_hygieneRuns);
     if (freed > 0) InterlockedExchangeAdd(&g_hygieneFreedKb, (LONG)freed);
-    DEEP_SCAN_LOG("  [hyg] Гигиена куч после Load: куч = %d, Private %+lld КБ (сессия: чисток %d, возвращено %d КБ).",
+    DEEP_SCAN_LOG(TEXT_RUEN("  [hyg] Гигиена куч после Load: куч = %d, Private %+lld КБ (сессия: чисток %d, возвращено %d КБ).",
+        "  [hyg] Heap hygiene after Load: heaps = %d, Private %+lld KB (session: cleans %d, returned %d KB)."),
         (int)got, freed, (int)g_hygieneRuns, (int)g_hygieneFreedKb);
 }
 
@@ -627,7 +630,7 @@ static bool SlInstallHook(const char* hookName, DWORD rva, const unsigned char* 
 {
     if (rva == 0)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук «%s» не установлен.", (int)mw_version, hookName);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук «%s» не установлен.", "  -> ERROR: unknown engine version (mw_version=%d), hook \"%s\" not installed."), (int)mw_version, hookName);
         return false;
     }
     HMODULE base = GetModuleHandleA(NULL);
@@ -636,23 +639,23 @@ static bool SlInstallHook(const char* hookName, DWORD rva, const unsigned char* 
     {
         if (fn[i] != sig[i])
         {
-            DEEP_SCAN_LOG("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ: RVA 0x%X не совпал с сигнатурой! Хук «%s» НЕ установлен.", rva, hookName);
+            DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ: RVA 0x%X не совпал с сигнатурой! Хук «%s» НЕ установлен.", "  -> BYTE VERIFICATION ERROR: RVA 0x%X did not match the signature! Hook \"%s\" NOT installed."), rva, hookName);
             return false;
         }
     }
     MH_STATUS status = MH_CreateHook((LPVOID)fn, detour, pOriginal);
     if (status != MH_OK)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: MH_CreateHook («%s») = %d", hookName, (int)status);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MH_CreateHook («%s») = %d", "  -> ERROR: MH_CreateHook (\"%s\") = %d"), hookName, (int)status);
         return false;
     }
     status = MH_EnableHook((LPVOID)fn);
     if (status != MH_OK)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: MH_EnableHook («%s») = %d", hookName, (int)status);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MH_EnableHook («%s») = %d", "  -> ERROR: MH_EnableHook (\"%s\") = %d"), hookName, (int)status);
         return false;
     }
-    DEEP_SCAN_LOG("  -> Хук «%s» установлен (RVA 0x%X).", hookName, rva);
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> Хук «%s» установлен (RVA 0x%X).", "  -> Hook \"%s\" installed (RVA 0x%X)."), hookName, rva);
     return true;
 }
 
@@ -660,24 +663,24 @@ static bool SlInstallHook(const char* hookName, DWORD rva, const unsigned char* 
 
 void InitSaveLoadMonitor()
 {
-    DEEP_SCAN_LOG("Инициализация Монитора Сохранений/Загрузок...");
+    DEEP_SCAN_LOG(TEXT_RUEN("Инициализация Монитора Сохранений/Загрузок...", "Initializing Save/Load Monitor..."));
     if (g_slInitialized || pOriginal_SaveGame != NULL || pOriginal_LoadGame != NULL)
     {
-        DEEP_SCAN_LOG("  -> Уже инициализирован, пропускаю.");
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> Уже инициализирован, пропускаю.", "  -> Already initialized, skipping."));
         return;
     }
 
     if (!g_minHookInitialized)
     {
-        DEEP_SCAN_LOG("  -> ОШИБКА: MinHook не инициализирован Ядром Сканера! Хуки не установлены.");
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MinHook не инициализирован Ядром Сканера! Хуки не установлены.", "  -> ERROR: MinHook is not initialized by the Scanner Core! Hooks not installed."));
         return;
     }
 
     g_hygieneEnabled = (GetPrivateProfileIntA("DeepScanner", "HeapHygiene", 0, ".\\Angel.ini") != 0) ? 1 : 0;
-    if (g_hygieneEnabled) DEEP_SCAN_LOG("  -> Гигиена куч после Load: ВКЛЮЧЕНА.");
+    if (g_hygieneEnabled) DEEP_SCAN_LOG(TEXT_RUEN("  -> Гигиена куч после Load: ВКЛЮЧЕНА.", "  -> Heap hygiene after Load: ENABLED."));
 
     g_saveInspectorEnabled = (GetPrivateProfileIntA("DeepScanner", "SaveInspector", 0, ".\\Angel.ini") != 0) ? 1 : 0;
-    if (g_saveInspectorEnabled) DEEP_SCAN_LOG("  -> Сейв-инспектор: ВКЛЮЧЁН (разбор .ess после каждого сохранения).");
+    if (g_saveInspectorEnabled) DEEP_SCAN_LOG(TEXT_RUEN("  -> Сейв-инспектор: ВКЛЮЧЁН (разбор .ess после каждого сохранения).", "  -> Save inspector: ENABLED (parses .ess after every save)."));
 
     // Сброс счётчиков.
     InterlockedExchange(&g_saves, 0);
@@ -706,11 +709,11 @@ void InitSaveLoadMonitor()
 
     if (!SlInstallHook("SaveGame", SaveRva(), SaveSig(), 16, (LPVOID)&Detour_SaveGame, (LPVOID*)&pOriginal_SaveGame))
     {
-        DEEP_SCAN_LOG("  -> ВНИМАНИЕ: хук SaveGame НЕ установлен.");
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ВНИМАНИЕ: хук SaveGame НЕ установлен.", "  -> WARNING: SaveGame hook NOT installed."));
     }
     if (!SlInstallHook("LoadGame", LoadRva(), LoadSig(), 16, (LPVOID)&Detour_LoadGame, (LPVOID*)&pOriginal_LoadGame))
     {
-        DEEP_SCAN_LOG("  -> ВНИМАНИЕ: хук LoadGame НЕ установлен.");
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ВНИМАНИЕ: хук LoadGame НЕ установлен.", "  -> WARNING: LoadGame hook NOT installed."));
     }
 
     // Фоновый сэмплер отметок Load (раз в 10 с).
@@ -718,12 +721,12 @@ void InitSaveLoadMonitor()
     g_slSamplerStartTick = GetTickCount();
     g_slSamplerThread = CreateThread(NULL, 0, SaveLoadSamplerThread, NULL, 0, NULL);
     if (g_slSamplerThread)
-        DEEP_SCAN_LOG("  -> Фоновый сэмплер отметок Load запущен (интервал 10 с).");
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> Фоновый сэмплер отметок Load запущен (интервал 10 с).", "  -> Background Load-mark sampler started (10 s interval)."));
     else
-        DEEP_SCAN_LOG("  -> ОШИБКА: не удалось создать поток сэмплера!");
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: не удалось создать поток сэмплера!", "  -> ERROR: failed to create the sampler thread!"));
 
     g_slInitialized = true;
-    DEEP_SCAN_LOG("Монитор Сохранений/Загрузок активен: 2 хука (save/load) + сэмплер.");
+    DEEP_SCAN_LOG(TEXT_RUEN("Монитор Сохранений/Загрузок активен: 2 хука (save/load) + сэмплер.", "Save/Load Monitor active: 2 hooks (save/load) + sampler."));
 }
 
 void ShutdownSaveLoadMonitor()
@@ -731,7 +734,7 @@ void ShutdownSaveLoadMonitor()
     if (!g_slInitialized && pOriginal_SaveGame == NULL && pOriginal_LoadGame == NULL)
         return;
 
-    DEEP_SCAN_LOG("ОТКЛЮЧЕНИЕ МОНИТОРА СОХРАНЕНИЙ/ЗАГРУЗОК:");
+    DEEP_SCAN_LOG(TEXT_RUEN("ОТКЛЮЧЕНИЕ МОНИТОРА СОХРАНЕНИЙ/ЗАГРУЗОК:", "SHUTTING DOWN SAVE/LOAD MONITOR:"));
 
     g_slInitialized = false;
     g_slSamplerRun = false;
@@ -773,21 +776,21 @@ void ShutdownSaveLoadMonitor()
         Sleep(500);
     }
     if (g_saveInspectorTail < g_saveInspectorHead)
-        DEEP_SCAN_LOG("  Сейв-инспектор: не разобрано %d сейвов (файлы так и не освободились).", (int)(g_saveInspectorHead - g_saveInspectorTail));
+        DEEP_SCAN_LOG(TEXT_RUEN("  Сейв-инспектор: не разобрано %d сейвов (файлы так и не освободились).", "  Save inspector: %d saves not parsed (files never freed up)."), (int)(g_saveInspectorHead - g_saveInspectorTail));
 
-    DEEP_SCAN_LOG("ИТОГИ СЕССИИ:");
-    DEEP_SCAN_LOG("  Сохранений: %d (неудачных %d), суммарно %d мс; последнее: \"%s\" (%u байт)",
+    DEEP_SCAN_LOG(TEXT_RUEN("ИТОГИ СЕССИИ:", "SESSION SUMMARY:"));
+    DEEP_SCAN_LOG(TEXT_RUEN("  Сохранений: %d (неудачных %d), суммарно %d мс; последнее: \"%s\" (%u байт)", "  Saves: %d (failed %d), %d ms total; last: \"%s\" (%u bytes)"),
         (int)g_saves, (int)g_badSaves, (int)g_saveMs,
-        g_lastSaveName[0] ? g_lastSaveName : "(нет)", g_lastSaveSize);
-    DEEP_SCAN_LOG("  Загрузок: %d (неудачных %d), суммарно %d мс; последняя: \"%s\" (%u байт)",
+        g_lastSaveName[0] ? g_lastSaveName : TEXT_RUEN("(нет)", "(none)"), g_lastSaveSize);
+    DEEP_SCAN_LOG(TEXT_RUEN("  Загрузок: %d (неудачных %d), суммарно %d мс; последняя: \"%s\" (%u байт)", "  Loads: %d (failed %d), %d ms total; last: \"%s\" (%u bytes)"),
         (int)g_loads, (int)g_badLoads, (int)g_loadMs,
-        g_lastLoadName[0] ? g_lastLoadName : "(нет)", g_lastLoadSize);
-    DEEP_SCAN_LOG("  Отметок Load за сессию: %d, сэмплов: %d", (int)g_loadMarks, (int)g_slSamplerCount);
+        g_lastLoadName[0] ? g_lastLoadName : TEXT_RUEN("(нет)", "(none)"), g_lastLoadSize);
+    DEEP_SCAN_LOG(TEXT_RUEN("  Отметок Load за сессию: %d, сэмплов: %d", "  Load marks this session: %d, samples: %d"), (int)g_loadMarks, (int)g_slSamplerCount);
     if (g_hygieneEnabled)
-        DEEP_SCAN_LOG("  Гигиена куч: чисток %d, возвращено ОС %d КБ (Private).", (int)g_hygieneRuns, (int)g_hygieneFreedKb);
+        DEEP_SCAN_LOG(TEXT_RUEN("  Гигиена куч: чисток %d, возвращено ОС %d КБ (Private).", "  Heap hygiene: cleans %d, %d KB returned to OS (Private)."), (int)g_hygieneRuns, (int)g_hygieneFreedKb);
     if (g_saveInspectorEnabled)
-        DEEP_SCAN_LOG("  Сейв-инспектор: разборов %d, пропущено (очередь полна) %d.", (int)g_saveInspectorRuns, (int)g_saveInspectorDropped);
-    DEEP_SCAN_LOG("МОНИТОР СОХРАНЕНИЙ/ЗАГРУЗОК ОТКЛЮЧЕН.");
+        DEEP_SCAN_LOG(TEXT_RUEN("  Сейв-инспектор: разборов %d, пропущено (очередь полна) %d.", "  Save inspector: parses %d, dropped (queue full) %d."), (int)g_saveInspectorRuns, (int)g_saveInspectorDropped);
+    DEEP_SCAN_LOG(TEXT_RUEN("МОНИТОР СОХРАНЕНИЙ/ЗАГРУЗОК ОТКЛЮЧЕН.", "SAVE/LOAD MONITOR SHUT DOWN."));
 }
 
 // A7: геттер флага «идёт загрузка сейва» для CellLoadMonitor (скип эвакуации при LoadGame).
