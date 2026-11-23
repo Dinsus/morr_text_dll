@@ -356,12 +356,26 @@ static void QueueLogLine(const char* filePath, const char* line)
 
 
 
+// v1.1e: МАСТЕР-КЛЮЧ ТИШИНЫ [General] Logging (default 1).
+// 0 = полная тишина: ни одна строка НЕ пишется и папка
+// text_DLL\text_DLL_logs\ не создаётся вовсе. Читается один раз (ленивый кэш),
+// GetPrivateProfileInt в горячем пути не вызывается.
+static bool LoggingEnabled()
+{
+    static int s_loggingEnabled = -1; // -1 = ещё не читали
+    if (s_loggingEnabled < 0)
+    {
+        s_loggingEnabled = GetPrivateProfileInt("General", "Logging", 1, ".\\Angel.ini") != 0;
+    }
+    return s_loggingEnabled != 0;
+}
 // Публичная запись произвольной строки в файл через общую очередь (Фаза 5.3:
 // NotCriticalWarnings пишет в свой лог через ту же буферизацию, без fopen на
 // каждое сообщение).
 void AngelLogRaw(const char* filePath, const char* line)
 {
     if (filePath == NULL || line == NULL) return;
+    if (!LoggingEnabled()) return; // v1.1e: мастер-ключ тишины
     QueueLogLine(filePath, line);
 }
 // Функция для проверки, относится ли лог к модулям мониторинга
@@ -428,7 +442,19 @@ void PRIVATE LogAngel(const char* functionName, const char* sourceFile, int line
 
 {
 
-    // --- ЭТАП 0: ФИЛЬТРАЦИЯ ЛОГОВ МОНИТОРИНГА ---
+    // --- ЭТАП 0: МАСТЕР-КЛЮЧ ТИШИНЫ (v1.1e) ---
+
+    // [General] Logging=0 гасит ВСЁ: и мониторные, и обычные логи.
+
+    if (!LoggingEnabled()) {
+
+        return;
+
+    }
+
+
+
+    // --- ЭТАП 0.5: ФИЛЬТРАЦИЯ ЛОГОВ МОНИТОРИНГА ---
 
     // Если это лог из модулей мониторинга и сканер выключен - пропускаем
 
