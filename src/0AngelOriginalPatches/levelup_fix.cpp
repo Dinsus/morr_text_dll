@@ -80,7 +80,7 @@ void FixLevelUpMessages(void)
 		if (VerifyBytes(p[i].addr, p[i].from, p[i].flen))
 			newmemcpy(p[i].addr, (DWORD)p[i].to, p[i].flen);
 		else
-			ANGEL_LOG("FixLevelUpMessages: байты по 0x%08X не совпали - узел пропущен.", p[i].addr);
+			ANGEL_LOG(TEXT_RUEN("FixLevelUpMessages: байты по 0x%08X не совпали - узел пропущен.", "FixLevelUpMessages: bytes at 0x%08X did not match - node skipped."), p[i].addr);
 	}
 }
 //////////////////////////////////////////////////////////////////////

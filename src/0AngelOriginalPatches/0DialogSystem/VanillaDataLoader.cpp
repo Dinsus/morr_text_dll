@@ -70,8 +70,10 @@ BOOL PRIVATE InitVanillaData()
 	BYTE* top = LoadWholeFile("topdata.bin", &size);
 	if (!top)
 	{
-		ReportFatalError("text.dll (режим M): не удалось открыть topdata.bin.\n"
-			"Этот файл обязателен для ванильного Morrowind 1.2.0722 (лежит в папке игры).");
+		ReportFatalError(TEXT_RUEN("text.dll (режим M): не удалось открыть topdata.bin.\n"
+			"Этот файл обязателен для ванильного Morrowind 1.2.0722 (лежит в папке игры).",
+			"text.dll (mode M): failed to open topdata.bin.\n"
+			"This file is required for vanilla Morrowind 1.2.0722 (located in the game folder)."));
 		return FALSE;
 	}
 	do
@@ -97,7 +99,7 @@ BOOL PRIVATE InitVanillaData()
 	free(top);
 	if (!ok)
 	{
-		ReportFatalError("topdata.bin повреждён или неверного формата (режим M).");
+		ReportFatalError(TEXT_RUEN("topdata.bin повреждён или неверного формата (режим M).", "topdata.bin is corrupted or has an invalid format (mode M)."));
 		return FALSE;
 	}
 
@@ -106,8 +108,10 @@ BOOL PRIVATE InitVanillaData()
 	BYTE* cell = LoadWholeFile("celldata.bin", &size);
 	if (!cell)
 	{
-		ReportFatalError("text.dll (режим M): не удалось открыть celldata.bin.\n"
-			"Этот файл обязателен для ванильного Morrowind 1.2.0722 (лежит в папке игры).");
+		ReportFatalError(TEXT_RUEN("text.dll (режим M): не удалось открыть celldata.bin.\n"
+			"Этот файл обязателен для ванильного Morrowind 1.2.0722 (лежит в папке игры).",
+			"text.dll (mode M): failed to open celldata.bin.\n"
+			"This file is required for vanilla Morrowind 1.2.0722 (located in the game folder)."));
 		return FALSE;
 	}
 	do
@@ -128,7 +132,7 @@ BOOL PRIVATE InitVanillaData()
 	free(cell);
 	if (!ok)
 	{
-		ReportFatalError("celldata.bin повреждён или неверного формата (режим M).");
+		ReportFatalError(TEXT_RUEN("celldata.bin повреждён или неверного формата (режим M).", "celldata.bin is corrupted or has an invalid format (mode M)."));
 		return FALSE;
 	}
 

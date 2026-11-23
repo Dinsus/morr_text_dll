@@ -46,11 +46,11 @@ int PRIVATE alphavit_cmp( char *bukva, char *sTopic, int i )
 int PRIVATE alphavit_prn( char *b, char *sFormat, int i )
 {
 	if ( i == 'I' )
-		return sprintf( b, "(È-É)" );
+		return sprintf( b, TEXT_RUEN( "(È-É)", "(I-Y)" ) );
 	if ( i == 'F' )
-    	return sprintf( b, "(¨)" );
+    	return sprintf( b, TEXT_RUEN( "(¨)", "(Yo)" ) );
 	if ( i == 'Z' )
-		return sprintf( b, "(Ý-ß-¨)" );
+		return sprintf( b, TEXT_RUEN( "(Ý-ß-¨)", "(E-Ya-Yo)" ) );
 	return sprintf( b, "( %c )", TranslateTable[i - 'A'] );
 }
 /////////////////////////////////////////////////////////////////////////////////////

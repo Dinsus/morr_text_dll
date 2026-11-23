@@ -30,7 +30,7 @@ static BOOL LoadCellFile( const char *fname )
 		pos = line.find( '\t' );
 		if ( pos == string::npos )
 		{
-			WarningPrn( "Отсутсвует символ табуляции в строке %5d файла '%s'", i, fname );
+			WarningPrn( TEXT_RUEN( "Отсутсвует символ табуляции в строке %5d файла '%s'", "No tab character in line %5d of file '%s'" ), i, fname );
 			Problems = TRUE;
 			continue;
 		};
@@ -38,7 +38,7 @@ static BOOL LoadCellFile( const char *fname )
 		rus_str = line.substr( pos + 1, line.size(  ) - pos - 1 );
 		if ( rus_str.find( '\t' ) != string::npos )
 		{
-			WarningPrn( "Два символа табуляции в строке %5d файла '%s'", i, fname );
+			WarningPrn( TEXT_RUEN( "Два символа табуляции в строке %5d файла '%s'", "Two tab characters in line %5d of file '%s'" ), i, fname );
 			Problems = TRUE;
 		};
 		map < string, string >::iterator cur = cells.find( eng_str );
@@ -46,17 +46,17 @@ static BOOL LoadCellFile( const char *fname )
 		{
 			Problems = TRUE;
 			if ( ( ( *cur ).second ) == rus_str )
-				WarningPrn( "Celldata '%s'->'%s' уже существует. Выброшено", eng_str.c_str(  ),
+				WarningPrn( TEXT_RUEN( "Celldata '%s'->'%s' уже существует. Выброшено", "Celldata '%s'->'%s' already exists. Discarded" ), eng_str.c_str(  ),
  						   rus_str.c_str(  ) );
 			else
-				WarningPrn( "Celldata '%s'->'%s' имеет разные переводы '%s'. Выброшено",
+				WarningPrn( TEXT_RUEN( "Celldata '%s'->'%s' имеет разные переводы '%s'. Выброшено", "Celldata '%s'->'%s' has different translations '%s'. Discarded" ),
 					    eng_str.c_str(  ), rus_str.c_str(  ), ( ( *cur ).second ).c_str(  ) );
 		} else
 			cells[eng_str] = rus_str;
 	}
 	if ( Problems )
 	{
-		QueueUserMessage( "Ошибки в файле '%s'.\nПодробности в файле NewWarnings.txt", fname );
+		QueueUserMessage( TEXT_RUEN( "Ошибки в файле '%s'.\nПодробности в файле NewWarnings.txt", "Errors in file '%s'.\nSee NewWarnings.txt for details" ), fname );
 	}
 	return TRUE;
 }
@@ -93,7 +93,7 @@ BOOL LoadCellData(  )
 			if ( g_FileLoadersStrict )
 			{
 				WarningPrn( "Cannot load celldata file '%s'", fname.c_str(  ) );
-				ReportFatalError( "Невозможно загрузить celldata-файл '%s'.\nПроверьте Morrowind.ini и целостность Data Files.", fname.c_str(  ) );
+				ReportFatalError( TEXT_RUEN( "Невозможно загрузить celldata-файл '%s'.\nПроверьте Morrowind.ini и целостность Data Files.", "Cannot load celldata file '%s'.\nCheck Morrowind.ini and the integrity of Data Files." ), fname.c_str(  ) );
 				return FALSE;
 			}
 			WarningPrn( "Cannot load celldata file '%s' (soft mode: skipped)", fname.c_str(  ) );

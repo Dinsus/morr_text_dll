@@ -193,7 +193,7 @@ if (mw_version == MW_MORROWIND)
 	}
 	else
 	{
-		WarningPrn("M: EnterChar-хук пропущен (адрес/сигнатура не совпали: 0x%08X).", hook_addr_EnterChar);
+		WarningPrn(TEXT_RUEN("M: EnterChar-хук пропущен (адрес/сигнатура не совпали: 0x%08X).", "M: EnterChar hook skipped (address/signature mismatch: 0x%08X)."), hook_addr_EnterChar);
 	}
 	if (hook_addr_GetKeyData && VerifyBytes(hook_addr_GetKeyData, getKeyDataSig, 10))
 	{
@@ -201,9 +201,9 @@ if (mw_version == MW_MORROWIND)
 	}
 	else
 	{
-		WarningPrn("M: GetKeyData-хук пропущен (адрес/сигнатура не совпали: 0x%08X).", hook_addr_GetKeyData);
+		WarningPrn(TEXT_RUEN("M: GetKeyData-хук пропущен (адрес/сигнатура не совпали: 0x%08X).", "M: GetKeyData hook skipped (address/signature mismatch: 0x%08X)."), hook_addr_GetKeyData);
 	}
-	WarningPrn("M: EnterCharMultiString-хук пропущен (в 1.2.0722 аналога сайта нет).");
+	WarningPrn(TEXT_RUEN("M: EnterCharMultiString-хук пропущен (в 1.2.0722 аналога сайта нет).", "M: EnterCharMultiString hook skipped (no counterpart in 1.2.0722)."));
 	return;
 }
 

@@ -8,6 +8,18 @@ void CopyTopicFromDialogSTUB();
 void MarkTopicSTUB();
 int PRIVATE travel_printf(char*str,char*fspec,char*s1,char*s2,int nn,char*s3);
 
+// Восстановление БАЗОВЫХ таблиц перекодировки символов. Вызывается ВСЕГДА,
+// независимо от флага EnableRussianLocalization: русская 1С-экзешка хранит
+// тексты (esm) в CP866, а при выводе прогоняет байты через char_convert_tbl.
+// В экзешке эти таблицы заведомо неполные (рассчитаны на text.dll) — без
+// нашей записи весь игровой текст выводится абракадаброй («кракозябрами»).
+void ApplyBaseCharTables()
+{
+	newmemcpy( addr_char_convert_tbl1, ( DWORD ) ALPHAVIT, 64 );
+	newmemcpy( addr_char_convert_tbl2, ( DWORD ) ALPHAVIT, 64 );
+	newmemcpy( addr_page_break_str, ( DWORD ) sPage, 6 );
+}
+
 // Эта функция теперь отвечает ТОЛЬКО за модификацию памяти.
 void ApplyMemoryPatches()
 {
@@ -19,11 +31,6 @@ void ApplyMemoryPatches()
 	ReplaceCode	( INST_CALL, hook_addr_alphavit_cmp , ( DWORD ) &alphavit_cmp, 6);
 	ReplaceCode	( INST_CALL, hook_addr_checktopic	, ( DWORD ) &CopyTopicFromDialogSTUB, 27);
 	Intercept	( INST_CALL, hook_addr_mark_topic	, ( DWORD ) &MarkTopicSTUB, 5);
-
-	// Прямая запись в память
-	newmemcpy( addr_char_convert_tbl1, ( DWORD ) ALPHAVIT, 64 );
-	newmemcpy( addr_char_convert_tbl2, ( DWORD ) ALPHAVIT, 64 );
-	newmemcpy( addr_page_break_str, ( DWORD ) sPage, 6 );
 
 	// Патчи, специфичные для Tribunal и Bloodmoon
 	if( mw_version >= MW_TRIBUNAL ) 

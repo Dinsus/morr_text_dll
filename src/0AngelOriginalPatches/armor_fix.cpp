@@ -120,20 +120,20 @@ void InitArmorFix()
         if( VerifyBytes( unarmored_fix_addr, ORIGINAL_UNARMORED, sizeof( ORIGINAL_UNARMORED ) ) )
         {
             if( !FillBytes( unarmored_fix_addr, 0x90, 6 ) )
-                ANGEL_LOG( "ARMOR: не удалось отключить баг бездоспешного боя (FillBytes)." );
+                ANGEL_LOG( TEXT_RUEN( "ARMOR: не удалось отключить баг бездоспешного боя (FillBytes).", "ARMOR: failed to disable the unarmored combat bug (FillBytes)." ) );
             else
-                ANGEL_LOG( "ARMOR: баг бездоспешного боя отключён (NOP по 0x%08X).", unarmored_fix_addr );
+                ANGEL_LOG( TEXT_RUEN( "ARMOR: баг бездоспешного боя отключён (NOP по 0x%08X).", "ARMOR: unarmored combat bug disabled (NOP at 0x%08X)." ), unarmored_fix_addr );
         }
         else if( actual[0] == 0xEB || actual[0] == 0x90 || actual[0] == 0xCC )
         {
-            ANGEL_LOG( "ARMOR: патч бездоспешного боя уже применён (байты %02X %02X ... по 0x%08X), пропускаю.",
+            ANGEL_LOG( TEXT_RUEN( "ARMOR: патч бездоспешного боя уже применён (байты %02X %02X ... по 0x%08X), пропускаю.", "ARMOR: unarmored combat patch already applied (bytes %02X %02X ... at 0x%08X), skipping." ),
                        actual[0], actual[1], unarmored_fix_addr );
         }
         else
         {
-            ANGEL_LOG( "ARMOR: неизвестные байты по 0x%08X (%02X %02X %02X %02X %02X %02X), патч пропущен.",
+            ANGEL_LOG( TEXT_RUEN( "ARMOR: неизвестные байты по 0x%08X (%02X %02X %02X %02X %02X %02X), патч пропущен.", "ARMOR: unknown bytes at 0x%08X (%02X %02X %02X %02X %02X %02X), patch skipped." ),
                        unarmored_fix_addr, actual[0], actual[1], actual[2], actual[3], actual[4], actual[5] );
-            QueueUserMessage( "Патч бездоспешного боя (fix_unarmored_bug) пропущен: код Morrowind.exe не совпал с ожидаемым.\nВозможен конфликт с другим патчем." );
+            QueueUserMessage( TEXT_RUEN( "Патч бездоспешного боя (fix_unarmored_bug) пропущен: код Morrowind.exe не совпал с ожидаемым.\nВозможен конфликт с другим патчем.", "Unarmored combat patch (fix_unarmored_bug) skipped: Morrowind.exe code did not match the expected bytes.\nPossible conflict with another patch." ) );
         }
     }
     Intercept(INST_CALL, hook_addr_enter_menu , (DWORD)&EnterMenu_STUB , 6);

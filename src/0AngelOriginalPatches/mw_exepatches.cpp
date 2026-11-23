@@ -62,7 +62,7 @@ static void NoCDPatchVanilla()
 		if (VerifyBytes(p[i].addr, p[i].from, p[i].flen))
 			newmemcpy(p[i].addr, (DWORD)p[i].to, p[i].flen);
 		else
-			ANGEL_LOG("NoCDPatchVanilla: байты по 0x%08X не совпали - узел пропущен.", p[i].addr);
+			ANGEL_LOG(TEXT_RUEN("NoCDPatchVanilla: байты по 0x%08X не совпали - узел пропущен.", "NoCDPatchVanilla: bytes at 0x%08X did not match - node skipped."), p[i].addr);
 	}
 }
 
@@ -93,7 +93,7 @@ static void NoCDPatchTribunal()
 		if (VerifyBytes(p[i].addr, p[i].from, p[i].flen))
 			newmemcpy(p[i].addr, (DWORD)p[i].to, p[i].flen);
 		else
-			ANGEL_LOG("NoCDPatchTribunal: байты по 0x%08X не совпали - патч пропущен.", p[i].addr);
+			ANGEL_LOG(TEXT_RUEN("NoCDPatchTribunal: байты по 0x%08X не совпали - патч пропущен.", "NoCDPatchTribunal: bytes at 0x%08X did not match - patch skipped."), p[i].addr);
 	}
 }
 
@@ -134,26 +134,26 @@ void __declspec( naked ) MoviePathSTUB(  )
 
 static void MoviePathPatchVanilla()
 {
-	// Р’РєР»СЋС‡Р°РµРј РІРµС‚РєРё РїР»РµРµСЂР° Р±РµР· CD: РІРјРµСЃС‚Рѕ byte_7B6D4C РІСЃРµРіРґР° Р±СѓРєРІР° 'C'.
-	// jz-РїРµСЂРµС…РѕРґС‹ РќР• С‚СЂРѕРіР°РµРј: РїСЂРё al!=0 РІРµС‚РєРё РёСЃРїРѕР»РЅСЏСЋС‚СЃСЏ С€С‚Р°С‚РЅРѕ.
+	// Включаем ветки плеера без CD: вместо byte_7B6D4C всегда буква 'C'.
+	// jz-переходы НЕ трогаем: при al!=0 ветки исполняются штатно.
 	if ( VerifyBytes( 0x00424545, (BYTE*)"\xA0\x4C\x6D\x7B\x00", 5 ) )
 		newmemcpy( 0x00424545, (DWORD)"\xB0\x43\x90\x90\x90", 5 ); // mov al,'C'
 	else
-		ANGEL_LOG( "MoviePathPatchVanilla: Р±Р°Р№С‚С‹ РїРѕ 0x00424545 РЅРµ СЃРѕРІРїР°Р»Рё - СѓР·РµР» РїСЂРѕРїСѓС‰РµРЅ." );
+		ANGEL_LOG( TEXT_RUEN( "MoviePathPatchVanilla: байты по 0x00424545 не совпали - узел пропущен.", "MoviePathPatchVanilla: bytes at 0x00424545 did not match - node skipped." ) );
 	if ( VerifyBytes( 0x004246C6, (BYTE*)"\xA0\x4C\x6D\x7B\x00", 5 ) )
 		newmemcpy( 0x004246C6, (DWORD)"\xB0\x43\x90\x90\x90", 5 ); // mov al,'C'
 	else
-		ANGEL_LOG( "MoviePathPatchVanilla: Р±Р°Р№С‚С‹ РїРѕ 0x004246C6 РЅРµ СЃРѕРІРїР°Р»Рё - СѓР·РµР» РїСЂРѕРїСѓС‰РµРЅ." );
-	// РҐСѓРєРё sprintf: РѕСЂРёРіРёРЅР°Р» РќР• РёСЃРїРѕР»РЅСЏРµС‚СЃСЏ (РІ РІРµС‚РєРµ 2/3 Р±СѓРєРІР° РїРµСЂРµРґР°С‘С‚СЃСЏ РєР°Рє %s - РѕРїР°СЃРЅРѕ),
-	// СЃС‚Р°Р± СЃСЂР°Р·Сѓ РїРёС€РµС‚ "Data Files\Video\<РёРјСЏ>" РІ Р±СѓС„РµСЂ.
+		ANGEL_LOG( TEXT_RUEN( "MoviePathPatchVanilla: байты по 0x004246C6 не совпали - узел пропущен.", "MoviePathPatchVanilla: bytes at 0x004246C6 did not match - node skipped." ) );
+	// Хуки sprintf: оригинал НЕ исполняется (в ветке 2/3 буква передаётся как %s - опасно),
+	// стаб сразу пишет "Data Files\Video\<имя>" в буфер.
 	if ( VerifyBytes( 0x00424559, (BYTE*)"\xFF\x15\x6C\x82\x73\x00", 6 ) )
 		ReplaceCode( INST_CALL, 0x00424559, ( DWORD ) &MoviePathSTUB, 6 );
 	else
-		ANGEL_LOG( "MoviePathPatchVanilla: Р±Р°Р№С‚С‹ РїРѕ 0x00424559 РЅРµ СЃРѕРІРїР°Р»Рё - СѓР·РµР» РїСЂРѕРїСѓС‰РµРЅ." );
+		ANGEL_LOG( TEXT_RUEN( "MoviePathPatchVanilla: байты по 0x00424559 не совпали - узел пропущен.", "MoviePathPatchVanilla: bytes at 0x00424559 did not match - node skipped." ) );
 	if ( VerifyBytes( 0x004246DC, (BYTE*)"\xFF\x15\x6C\x82\x73\x00", 6 ) )
 		ReplaceCode( INST_CALL, 0x004246DC, ( DWORD ) &MoviePathSTUB, 6 );
 	else
-		ANGEL_LOG( "MoviePathPatchVanilla: Р±Р°Р№С‚С‹ РїРѕ 0x004246DC РЅРµ СЃРѕРІРїР°Р»Рё - СѓР·РµР» РїСЂРѕРїСѓС‰РµРЅ." );
+		ANGEL_LOG( TEXT_RUEN( "MoviePathPatchVanilla: байты по 0x004246DC не совпали - узел пропущен.", "MoviePathPatchVanilla: bytes at 0x004246DC did not match - node skipped." ) );
 }
 
 static void MoviePathPatchTribunal()
@@ -161,19 +161,19 @@ static void MoviePathPatchTribunal()
 	if ( VerifyBytes( 0x00424585, (BYTE*)"\xA0\xCC\xD3\x7B\x00", 5 ) )
 		newmemcpy( 0x00424585, (DWORD)"\xB0\x43\x90\x90\x90", 5 ); // mov al,'C'
 	else
-		ANGEL_LOG( "MoviePathPatchTribunal: Р±Р°Р№С‚С‹ РїРѕ 0x00424585 РЅРµ СЃРѕРІРїР°Р»Рё - СѓР·РµР» РїСЂРѕРїСѓС‰РµРЅ." );
+		ANGEL_LOG( TEXT_RUEN( "MoviePathPatchTribunal: байты по 0x00424585 не совпали - узел пропущен.", "MoviePathPatchTribunal: bytes at 0x00424585 did not match - node skipped." ) );
 	if ( VerifyBytes( 0x00424706, (BYTE*)"\xA0\xCC\xD3\x7B\x00", 5 ) )
 		newmemcpy( 0x00424706, (DWORD)"\xB0\x43\x90\x90\x90", 5 ); // mov al,'C'
 	else
-		ANGEL_LOG( "MoviePathPatchTribunal: Р±Р°Р№С‚С‹ РїРѕ 0x00424706 РЅРµ СЃРѕРІРїР°Р»Рё - СѓР·РµР» РїСЂРѕРїСѓС‰РµРЅ." );
+		ANGEL_LOG( TEXT_RUEN( "MoviePathPatchTribunal: байты по 0x00424706 не совпали - узел пропущен.", "MoviePathPatchTribunal: bytes at 0x00424706 did not match - node skipped." ) );
 	if ( VerifyBytes( 0x00424599, (BYTE*)"\xFF\x15\x74\xE2\x73\x00", 6 ) )
 		ReplaceCode( INST_CALL, 0x00424599, ( DWORD ) &MoviePathSTUB, 6 );
 	else
-		ANGEL_LOG( "MoviePathPatchTribunal: Р±Р°Р№С‚С‹ РїРѕ 0x00424599 РЅРµ СЃРѕРІРїР°Р»Рё - СѓР·РµР» РїСЂРѕРїСѓС‰РµРЅ." );
+		ANGEL_LOG( TEXT_RUEN( "MoviePathPatchTribunal: байты по 0x00424599 не совпали - узел пропущен.", "MoviePathPatchTribunal: bytes at 0x00424599 did not match - node skipped." ) );
 	if ( VerifyBytes( 0x0042471C, (BYTE*)"\xFF\x15\x74\xE2\x73\x00", 6 ) )
 		ReplaceCode( INST_CALL, 0x0042471C, ( DWORD ) &MoviePathSTUB, 6 );
 	else
-		ANGEL_LOG( "MoviePathPatchTribunal: Р±Р°Р№С‚С‹ РїРѕ 0x0042471C РЅРµ СЃРѕРІРїР°Р»Рё - СѓР·РµР» РїСЂРѕРїСѓС‰РµРЅ." );
+		ANGEL_LOG( TEXT_RUEN( "MoviePathPatchTribunal: байты по 0x0042471C не совпали - узел пропущен.", "MoviePathPatchTribunal: bytes at 0x0042471C did not match - node skipped." ) );
 }
 
 
@@ -208,7 +208,7 @@ static void NoCDPatchBloodmoon()
 		if (VerifyBytes(p[i].addr, p[i].from, p[i].flen))
 			newmemcpy(p[i].addr, (DWORD)p[i].to, p[i].flen);
 		else
-			ANGEL_LOG("NoCDPatchBloodmoon: байты по 0x%08X не совпали - узел пропущен.", p[i].addr);
+			ANGEL_LOG(TEXT_RUEN("NoCDPatchBloodmoon: байты по 0x%08X не совпали - узел пропущен.", "NoCDPatchBloodmoon: bytes at 0x%08X did not match - node skipped."), p[i].addr);
 	}
 }
 
@@ -261,14 +261,14 @@ static void VideoPatchBloodmoon()
 		if (VerifyBytes(p[i].addr, p[i].from, p[i].flen))
 			newmemcpy(p[i].addr, (DWORD)p[i].to, p[i].flen);
 		else
-			ANGEL_LOG("VideoPatchBloodmoon: байты по 0x%08X не совпали (возможно, уже пропатчено MCP) - узел пропущен.", p[i].addr);
+			ANGEL_LOG(TEXT_RUEN("VideoPatchBloodmoon: байты по 0x%08X не совпали (возможно, уже пропатчено MCP) - узел пропущен.", "VideoPatchBloodmoon: bytes at 0x%08X did not match (possibly already patched by MCP) - node skipped."), p[i].addr);
 	}
 	// Особый случай: jz с rel32=0xF5 (6 байт: 0F 84 F5 00 00 00) -> jmp с rel32=0x2F2
 	// (5 байт: E9 F2 02 00 00); 6-й байт (00) остаётся, он и так был 00.
 	if (VerifyBytes(0x0064F906, (BYTE*)"\x0F\x84\xF5\x00\x00\x00", 6))
 		newmemcpy(0x0064F906, (DWORD)"\xE9\xF2\x02\x00\x00", 5);
 	else
-		ANGEL_LOG("VideoPatchBloodmoon: байты по 0x0064F906 не совпали (возможно, уже пропатчено MCP) - узел пропущен.");
+		ANGEL_LOG(TEXT_RUEN("VideoPatchBloodmoon: байты по 0x0064F906 не совпали (возможно, уже пропатчено MCP) - узел пропущен.", "VideoPatchBloodmoon: bytes at 0x0064F906 did not match (possibly already patched by MCP) - node skipped."));
 }
 
 // Поддержка HD-роликов (mw_logo.bik 1280x720 из GOTY-набора 1С) в 1.2.0722.
@@ -297,14 +297,14 @@ static void VideoPatchVanilla()
 		if (VerifyBytes(p[i].addr, p[i].from, p[i].flen))
 			newmemcpy(p[i].addr, (DWORD)p[i].to, p[i].flen);
 		else
-			ANGEL_LOG("VideoPatchVanilla: байты по 0x%08X не совпали (возможно, уже пропатчено MCP) - узел пропущен.", p[i].addr);
+			ANGEL_LOG(TEXT_RUEN("VideoPatchVanilla: байты по 0x%08X не совпали (возможно, уже пропатчено MCP) - узел пропущен.", "VideoPatchVanilla: bytes at 0x%08X did not match (possibly already patched by MCP) - node skipped."), p[i].addr);
 	}
 	// Особый случай: jz с rel32=0xF5 (6 байт: 0F 84 F5 00 00 00) -> jmp с rel32=0x2F2
 	// (5 байт: E9 F2 02 00 00); 6-й байт (00) остаётся, он и так был 00.
 	if (VerifyBytes(0x0063CB76, (BYTE*)"\x0F\x84\xF5\x00\x00\x00", 6))
 		newmemcpy(0x0063CB76, (DWORD)"\xE9\xF2\x02\x00\x00", 5);
 	else
-		ANGEL_LOG("VideoPatchVanilla: байты по 0x0063CB76 не совпали (возможно, уже пропатчено MCP) - узел пропущен.");
+		ANGEL_LOG(TEXT_RUEN("VideoPatchVanilla: байты по 0x0063CB76 не совпали (возможно, уже пропатчено MCP) - узел пропущен.", "VideoPatchVanilla: bytes at 0x0063CB76 did not match (possibly already patched by MCP) - node skipped."));
 }
 // Поддержка HD-роликов (mw_logo.bik 1280x720 из GOTY-набора 1С) в 1.3.1029.
 // Конвейер видео идентичен 1.6.1820 (те же 14 узлов Morrowind Code Patch,
@@ -332,14 +332,14 @@ static void VideoPatchTribunal()
 		if (VerifyBytes(p[i].addr, p[i].from, p[i].flen))
 			newmemcpy(p[i].addr, (DWORD)p[i].to, p[i].flen);
 		else
-			ANGEL_LOG("VideoPatchTribunal: байты по 0x%08X не совпали (возможно, уже пропатчено MCP) - узел пропущен.", p[i].addr);
+			ANGEL_LOG(TEXT_RUEN("VideoPatchTribunal: байты по 0x%08X не совпали (возможно, уже пропатчено MCP) - узел пропущен.", "VideoPatchTribunal: bytes at 0x%08X did not match (possibly already patched by MCP) - node skipped."), p[i].addr);
 	}
 	// Особый случай: jz с rel32=0xF5 (6 байт: 0F 84 F5 00 00 00) -> jmp с rel32=0x2F2
 	// (5 байт: E9 F2 02 00 00); 6-й байт (00) остаётся, он и так был 00.
 	if (VerifyBytes(0x00646C16, (BYTE*)"\x0F\x84\xF5\x00\x00\x00", 6))
 		newmemcpy(0x00646C16, (DWORD)"\xE9\xF2\x02\x00\x00", 5);
 	else
-		ANGEL_LOG("VideoPatchTribunal: байты по 0x00646C16 не совпали (возможно, уже пропатчено MCP) - узел пропущен.");
+		ANGEL_LOG(TEXT_RUEN("VideoPatchTribunal: байты по 0x00646C16 не совпали (возможно, уже пропатчено MCP) - узел пропущен.", "VideoPatchTribunal: bytes at 0x00646C16 did not match (possibly already patched by MCP) - node skipped."));
 }
 void NoCDPatch()
 {
@@ -424,16 +424,16 @@ static void ApplyFixLoadBsa(const FixLoadBsaNode* nodes, int count, const char* 
 		const FixLoadBsaNode& n = nodes[i];
 		if (BytesMatch(n.addr, n.patched, n.patchedLen))
 		{
-			ANGEL_LOG("FixLoadBsa %s: узел 0x%08X уже применён.", label, n.addr);
+			ANGEL_LOG(TEXT_RUEN("FixLoadBsa %s: узел 0x%08X уже применён.", "FixLoadBsa %s: node 0x%08X already applied."), label, n.addr);
 			continue;
 		}
 		if (!VerifyBytes(n.addr, (const BYTE*)n.original, n.originalLen))
 		{
-			ANGEL_LOG("FixLoadBsa %s: НЕОЖИДАННЫЕ байты по 0x%08X - узел пропущен.", label, n.addr);
+			ANGEL_LOG(TEXT_RUEN("FixLoadBsa %s: НЕОЖИДАННЫЕ байты по 0x%08X - узел пропущен.", "FixLoadBsa %s: UNEXPECTED bytes at 0x%08X - node skipped."), label, n.addr);
 			continue;
 		}
 		newmemcpy(n.addr, (DWORD)n.patched, n.patchedLen);
-		ANGEL_LOG("FixLoadBsa %s: узел 0x%08X применён.", label, n.addr);
+		ANGEL_LOG(TEXT_RUEN("FixLoadBsa %s: узел 0x%08X применён.", "FixLoadBsa %s: node 0x%08X applied."), label, n.addr);
 	}
 }
 

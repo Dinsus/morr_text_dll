@@ -25,7 +25,7 @@ static BOOL LoadTopFile( const char *fname )
 		pos = line.find( '\t' );
 		if ( pos == string::npos )
 		{
-			WarningPrn( "Отсутсвует символ табуляции в строке %5d файла '%s'", i, fname );
+			WarningPrn( TEXT_RUEN( "Отсутсвует символ табуляции в строке %5d файла '%s'", "No tab character in line %5d of file '%s'" ), i, fname );
 			Problems = TRUE;
 			continue;
 		};
@@ -39,21 +39,21 @@ static BOOL LoadTopFile( const char *fname )
 			topic_str[pos] = 0x7F;
 		if ( link_str.find( '\t' ) != string::npos )
 		{
-			WarningPrn( "Два символа табуляции в строке %5d файла '%s'", i, fname );
+			WarningPrn( TEXT_RUEN( "Два символа табуляции в строке %5d файла '%s'", "Two tab characters in line %5d of file '%s'" ), i, fname );
 			Problems = TRUE;
 		};
 		map < string, string >::iterator cur = top_data.find( link_str );
 		if ( cur != top_data.end(  ) )
 		{
 			Problems = TRUE;
-			WarningPrn( "Линк'%s' уже существует. Файл '%s' строка %d.", link_str.c_str(  ), fname, i );
+			WarningPrn( TEXT_RUEN( "Линк'%s' уже существует. Файл '%s' строка %d.", "Link '%s' already exists. File '%s' line %d." ), link_str.c_str(  ), fname, i );
 			continue;
 		};
 		top_data[link_str] = topic_str;
 	};
 	if ( Problems )
 	{
-		QueueUserMessage( "Ошибки в файле '%s'.\nПодробности в файле NewWarnings.txt", fname );
+		QueueUserMessage( TEXT_RUEN( "Ошибки в файле '%s'.\nПодробности в файле NewWarnings.txt", "Errors in file '%s'.\nSee NewWarnings.txt for details" ), fname );
 	};
 	return TRUE;
 }
@@ -85,11 +85,11 @@ BOOL LoadTopicData( void )
 		{
 			if ( g_FileLoadersStrict )
 			{
-				WarningPrn( "Невозможно загрузить topdata '%s'", fname.c_str(  ) );
-				ReportFatalError( "Невозможно загрузить topdata-файл '%s'.\nПроверьте Morrowind.ini и целостность Data Files.", fname.c_str(  ) );
+				WarningPrn( TEXT_RUEN( "Невозможно загрузить topdata '%s'", "Cannot load topdata '%s'" ), fname.c_str(  ) );
+				ReportFatalError( TEXT_RUEN( "Невозможно загрузить topdata-файл '%s'.\nПроверьте Morrowind.ini и целостность Data Files.", "Cannot load topdata file '%s'.\nCheck Morrowind.ini and the integrity of Data Files." ), fname.c_str(  ) );
 				return FALSE;
 			}
-			WarningPrn( "Невозможно загрузить topdata '%s' (soft mode: skipped)", fname.c_str(  ) );
+			WarningPrn( TEXT_RUEN( "Невозможно загрузить topdata '%s' (soft mode: skipped)", "Cannot load topdata '%s' (soft mode: skipped)" ), fname.c_str(  ) );
 		}
 	}
 	return TRUE;
