@@ -12,13 +12,13 @@ BOOL PRIVATE SafeReadMemory(DWORD address, void* buffer, int size)
     FILE* log = fopen("memory_debug.txt", "a");
     if (log) {
         fprintf(log, "=== SafeReadMemory DEBUG ===\n");
-        fprintf(log, " Время: %s\n", __TIMESTAMP__);
-        fprintf(log, " Адрес: 0x%08X\n", address);
-        fprintf(log, " Размер: %d байт\n", size);
+        fprintf(log, TEXT_RUEN(" Время: %s\n", " Time: %s\n"), __TIMESTAMP__);
+        fprintf(log, TEXT_RUEN(" Адрес: 0x%08X\n", " Address: 0x%08X\n"), address);
+        fprintf(log, TEXT_RUEN(" Размер: %d байт\n", " Size: %d bytes\n"), size);
     }
     if (!buffer || size <= 0 || size > 4096) {
         if (log) {
-            fprintf(log, " Ошибка: неверные параметры\n");
+            fprintf(log, TEXT_RUEN(" Ошибка: неверные параметры\n", " Error: invalid parameters\n"));
             fclose(log);
         }
         return FALSE;
@@ -28,24 +28,24 @@ BOOL PRIVATE SafeReadMemory(DWORD address, void* buffer, int size)
     MEMORY_BASIC_INFORMATION memInfo;
     if (!VirtualQuery((void*)address, &memInfo, sizeof(memInfo))) {
         if (log) {
-            fprintf(log, " VirtualQuery failed: ошибка %d\n", GetLastError());
+            fprintf(log, TEXT_RUEN(" VirtualQuery failed: ошибка %d\n", " VirtualQuery failed: error %d\n"), GetLastError());
             fclose(log);
         }
         return FALSE;
     }
     if (log) {
-        fprintf(log, "   Информация о памяти:\n");
-        fprintf(log, "   База: 0x%08X\n", memInfo.AllocationBase);
-        fprintf(log, "   Размер региона: %d байт\n", memInfo.RegionSize);
-        fprintf(log, "   Защита: 0x%08X\n", memInfo.Protect);
-        fprintf(log, "   Состояние: 0x%08X\n", memInfo.State);
-        fprintf(log, "   Тип: 0x%08X\n", memInfo.Type);
+        fprintf(log, TEXT_RUEN("   Информация о памяти:\n", "   Memory information:\n"));
+        fprintf(log, TEXT_RUEN("   База: 0x%08X\n", "   Base: 0x%08X\n"), memInfo.AllocationBase);
+        fprintf(log, TEXT_RUEN("   Размер региона: %d байт\n", "   Region size: %d bytes\n"), memInfo.RegionSize);
+        fprintf(log, TEXT_RUEN("   Защита: 0x%08X\n", "   Protection: 0x%08X\n"), memInfo.Protect);
+        fprintf(log, TEXT_RUEN("   Состояние: 0x%08X\n", "   State: 0x%08X\n"), memInfo.State);
+        fprintf(log, TEXT_RUEN("   Тип: 0x%08X\n", "   Type: 0x%08X\n"), memInfo.Type);
     }
 
     // Проверяем права доступа
     if (!(memInfo.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE))) {
         if (log) {
-            fprintf(log, " Память защищена от чтения: 0x%08X\n", memInfo.Protect);
+            fprintf(log, TEXT_RUEN(" Память защищена от чтения: 0x%08X\n", " Memory protected from reading: 0x%08X\n"), memInfo.Protect);
             fclose(log);
         }
         return FALSE;
@@ -55,8 +55,8 @@ BOOL PRIVATE SafeReadMemory(DWORD address, void* buffer, int size)
     SIZE_T bytesRead;
     if (ReadProcessMemory(GetCurrentProcess(), (void*)address, buffer, size, &bytesRead)) {
         if (log) {
-            fprintf(log, " Успешно прочитано: %d/%d байт\n", bytesRead, size);
-            fprintf(log, " Первые 16 байт: ");
+            fprintf(log, TEXT_RUEN(" Успешно прочитано: %d/%d байт\n", " Successfully read: %d/%d bytes\n"), bytesRead, size);
+            fprintf(log, TEXT_RUEN(" Первые 16 байт: ", " First 16 bytes: "));
             for (int i = 0; i < min(16, size); i++) {
                 fprintf(log, "%02X ", ((BYTE*)buffer)[i]);
             }
@@ -69,8 +69,8 @@ BOOL PRIVATE SafeReadMemory(DWORD address, void* buffer, int size)
     // Если чтение не удалось
     DWORD lastError = GetLastError();
     if (log) {
-        fprintf(log, " ReadProcessMemory failed: ошибка %d\n", lastError);
-        fprintf(log, " Пробуем снять защиту...\n");
+        fprintf(log, TEXT_RUEN(" ReadProcessMemory failed: ошибка %d\n", " ReadProcessMemory failed: error %d\n"), lastError);
+        fprintf(log, TEXT_RUEN(" Пробуем снять защиту...\n", " Trying to unprotect...\n"));
     }
 
     // Пробуем снять защиту
@@ -80,16 +80,16 @@ BOOL PRIVATE SafeReadMemory(DWORD address, void* buffer, int size)
         VirtualProtect((void*)address, size, oldProtect, &oldProtect);
         if (log) {
             if (result) {
-                fprintf(log, " Успешно после снятия защиты: %d/%d байт\n", bytesRead, size);
+                fprintf(log, TEXT_RUEN(" Успешно после снятия защиты: %d/%d байт\n", " Success after unprotecting: %d/%d bytes\n"), bytesRead, size);
             } else {
-                fprintf(log, " Не удалось даже после снятия защиты: ошибка %d\n", GetLastError());
+                fprintf(log, TEXT_RUEN(" Не удалось даже после снятия защиты: ошибка %d\n", " Failed even after unprotecting: error %d\n"), GetLastError());
             }
             fclose(log);
         }
         return result && (bytesRead == size);
     }
     if (log) {
-        fprintf(log, " VirtualProtect тоже failed: ошибка %d\n", GetLastError());
+        fprintf(log, TEXT_RUEN(" VirtualProtect тоже failed: ошибка %d\n", " VirtualProtect also failed: error %d\n"), GetLastError());
         fclose(log);
     }
     return FALSE;

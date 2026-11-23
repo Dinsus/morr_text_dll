@@ -16,13 +16,13 @@ BOOL PRIVATE Intercept(int instruction, DWORD lpSource, DWORD lpDest, int len)
     if (!lpDest || !lpSource)
         return FALSE;
     if (len < 5) {
-        ANGEL_LOG("Intercept: длина %d меньше 5 байт Ч хук в 0x%08X невозможен", len, lpSource);
+        ANGEL_LOG(TEXT_RUEN("Intercept: длина %d меньше 5 байт Ч хук в 0x%08X невозможен", "Intercept: length %d is less than 5 bytes Ч hook at 0x%08X impossible"), len, lpSource);
         return FALSE;
     }
 
     BYTE* buffer = new BYTE[len];
     if (!buffer) {
-        ANGEL_LOG("Intercept: не хватило пам€ти под буфер хука 0x%08X", lpSource);
+        ANGEL_LOG(TEXT_RUEN("Intercept: не хватило пам€ти под буфер хука 0x%08X", "Intercept: not enough memory for hook buffer 0x%08X"), lpSource);
         return FALSE;
     }
     buffer[0] = (BYTE)instruction;
@@ -38,7 +38,7 @@ BOOL PRIVATE Intercept(int instruction, DWORD lpSource, DWORD lpDest, int len)
     delete[] buffer;
 
     if (!hooked) {
-        ANGEL_LOG("Intercept: не удалось установить хук в 0x%08X", lpSource);
+        ANGEL_LOG(TEXT_RUEN("Intercept: не удалось установить хук в 0x%08X", "Intercept: failed to install hook at 0x%08X"), lpSource);
         return FALSE;
     }
     return TRUE;

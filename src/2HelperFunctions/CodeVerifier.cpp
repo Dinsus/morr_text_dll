@@ -100,7 +100,8 @@ void PRIVATE LogSignatureMismatch( const CodeSignature& signature )
 	FormatByteDump( signature.expected, signature.length, expectedDump, sizeof( expectedDump ) );
 	FormatByteDump( actual, signature.length, actualDump, sizeof( actualDump ) );
 
-	ANGEL_LOG( "VERIFY: сигнатура '%s' (0x%08X) не совпала. Ожидалось: %s| Получено: %s",
+	ANGEL_LOG( TEXT_RUEN( "VERIFY: сигнатура '%s' (0x%08X) не совпала. Ожидалось: %s| Получено: %s",
+						  "VERIFY: signature '%s' (0x%08X) mismatch. Expected: %s| Got: %s" ),
 			   signature.name, signature.address, expectedDump, actualDump );
 }
 

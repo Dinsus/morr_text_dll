@@ -14,7 +14,7 @@ VOID* PRIVATE PutDWord(DWORD lpDest, DWORD ch) {
     DWORD tmp = 0;
 
     if (!VirtualProtect((void*)lpDest, 4, PAGE_EXECUTE_READWRITE, &oldDestProt)) {
-        ANGEL_LOG("PutDWord: не удалось снять защиту по адресу 0x%08X (%s)", lpDest, GetLastErrorString());
+        ANGEL_LOG(TEXT_RUEN("PutDWord: не удалось снять защиту по адресу 0x%08X (%s)", "PutDWord: failed to unprotect address 0x%08X (%s)"), lpDest, GetLastErrorString());
         return NULL;
     }
 

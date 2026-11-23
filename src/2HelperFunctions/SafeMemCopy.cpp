@@ -17,12 +17,12 @@ VOID* PRIVATE newmemcpy(DWORD lpDest, DWORD lpSource, int len) {
     DWORD tmp = 0;
 
     if (!VirtualProtect((void*)lpSource, len, PAGE_EXECUTE_READWRITE, &oldSourceProt)) {
-        ANGEL_LOG("newmemcpy: не удалось снять защиту источника 0x%08X (%s)", lpSource, GetLastErrorString());
+        ANGEL_LOG(TEXT_RUEN("newmemcpy: не удалось снять защиту источника 0x%08X (%s)", "newmemcpy: failed to unprotect source 0x%08X (%s)"), lpSource, GetLastErrorString());
         return NULL;
     }
     if (!VirtualProtect((void*)lpDest, len, PAGE_EXECUTE_READWRITE, &oldDestProt)) {
         VirtualProtect((void*)lpSource, len, oldSourceProt, &tmp);
-        ANGEL_LOG("newmemcpy: не удалось снять защиту приёмника 0x%08X (%s)", lpDest, GetLastErrorString());
+        ANGEL_LOG(TEXT_RUEN("newmemcpy: не удалось снять защиту приёмника 0x%08X (%s)", "newmemcpy: failed to unprotect destination 0x%08X (%s)"), lpDest, GetLastErrorString());
         return NULL;
     }
 

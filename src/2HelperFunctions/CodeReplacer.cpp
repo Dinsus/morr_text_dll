@@ -12,13 +12,13 @@ BOOL PRIVATE ReplaceCode(int instruction, DWORD lpSource, DWORD lpDest, int len)
     if (!lpDest || !lpSource)
         return FALSE;
     if (len < 5) {
-        ANGEL_LOG("ReplaceCode: длина %d меньше 5 байт Ч патч в 0x%08X невозможен", len, lpSource);
+        ANGEL_LOG(TEXT_RUEN("ReplaceCode: длина %d меньше 5 байт Ч патч в 0x%08X невозможен", "ReplaceCode: length %d is less than 5 bytes Ч patch at 0x%08X impossible"), len, lpSource);
         return FALSE;
     }
 
     BYTE* buffer = new BYTE[len];
     if (!buffer) {
-        ANGEL_LOG("ReplaceCode: не хватило пам€ти под буфер патча 0x%08X", lpSource);
+        ANGEL_LOG(TEXT_RUEN("ReplaceCode: не хватило пам€ти под буфер патча 0x%08X", "ReplaceCode: not enough memory for patch buffer 0x%08X"), lpSource);
         return FALSE;
     }
     buffer[0] = (BYTE)instruction;
@@ -32,7 +32,7 @@ BOOL PRIVATE ReplaceCode(int instruction, DWORD lpSource, DWORD lpDest, int len)
     delete[] buffer;
 
     if (!result) {
-        ANGEL_LOG("ReplaceCode: не удалось записать патч в 0x%08X", lpSource);
+        ANGEL_LOG(TEXT_RUEN("ReplaceCode: не удалось записать патч в 0x%08X", "ReplaceCode: failed to write patch at 0x%08X"), lpSource);
         return FALSE;
     }
     return TRUE;

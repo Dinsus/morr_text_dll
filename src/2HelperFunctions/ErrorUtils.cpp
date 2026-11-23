@@ -13,7 +13,7 @@ const char* GetLastErrorString()
                     NULL, errorCode, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
                     buffer, sizeof(buffer), NULL) == 0)
     {
-        sprintf_s(buffer, sizeof(buffer), "Код ошибки: %lu", errorCode);
+        sprintf_s(buffer, sizeof(buffer), TEXT_RUEN("Код ошибки: %lu", "Error code: %lu"), errorCode);
     }
     
     return buffer;

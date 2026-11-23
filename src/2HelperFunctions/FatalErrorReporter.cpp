@@ -67,7 +67,7 @@ static DWORD WINAPI FatalMessageThreadProc( LPVOID )
 	// Даём загрузчику Windows выйти из DllMain, чтобы окно не висело
 	// под loader lock.
 	Sleep( 350 );
-	MessageBoxA( NULL, g_FatalMessage, "Text.dll: ошибка инициализации",
+	MessageBoxA( NULL, g_FatalMessage, TEXT_RUEN( "Text.dll: ошибка инициализации", "Text.dll: initialization error" ),
 				 MB_OK | MB_ICONERROR | MB_TASKMODAL );
 	TerminateProcess( GetCurrentProcess(), 1 );
 	return 0;
@@ -86,7 +86,7 @@ void PRIVATE ShowFatalErrorDeferred( void )
 	}
 
 	// Поток создать не удалось — показываем синхронно. Лучше так, чем молчание.
-	MessageBoxA( NULL, g_FatalMessage, "Text.dll: ошибка инициализации",
+	MessageBoxA( NULL, g_FatalMessage, TEXT_RUEN( "Text.dll: ошибка инициализации", "Text.dll: initialization error" ),
 				 MB_OK | MB_ICONERROR | MB_TASKMODAL );
 	TerminateProcess( GetCurrentProcess(), 1 );
 }

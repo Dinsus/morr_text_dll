@@ -15,7 +15,7 @@ VOID* PRIVATE FillBytes(DWORD lpDest, BYTE ch, int len) {
     DWORD tmp = 0;
 
     if (!VirtualProtect((void*)lpDest, len, PAGE_EXECUTE_READWRITE, &oldDestProt)) {
-        ANGEL_LOG("FillBytes: не удалось снять защиту по адресу 0x%08X (%s)", lpDest, GetLastErrorString());
+        ANGEL_LOG(TEXT_RUEN("FillBytes: не удалось снять защиту по адресу 0x%08X (%s)", "FillBytes: failed to unprotect address 0x%08X (%s)"), lpDest, GetLastErrorString());
         return NULL;
     }
 

@@ -44,7 +44,7 @@ static void Angel_ConsolePrintf_Hook(DWORD data, char* format, ...)
         char timeBuffer[80];
         strftime(timeBuffer, sizeof(timeBuffer), "%Y-%m-%d %H:%M:%S", &timeinfo);
         char line[4200];
-        sprintf_s(line, sizeof(line), "[%s] [Источник: Игровая консоль] %s", timeBuffer, messageBuffer);
+        sprintf_s(line, sizeof(line), TEXT_RUEN("[%s] [Источник: Игровая консоль] %s", "[%s] [Source: Game console] %s"), timeBuffer, messageBuffer);
         AngelLogRaw(g_notCriticalLogPath, line);
     }
     if (g_eventStreamInitialized)
@@ -91,7 +91,7 @@ static void Angel_PopupPrint_Hook(char* message, DWORD arg1, DWORD arg2)
         char timeBuffer[80];
         strftime(timeBuffer, sizeof(timeBuffer), "%Y-%m-%d %H:%M:%S", &timeinfo);
         char line[4200];
-        sprintf_s(line, sizeof(line), "[%s] [Источник: Всплывающее сообщение] %s", timeBuffer, message);
+        sprintf_s(line, sizeof(line), TEXT_RUEN("[%s] [Источник: Всплывающее сообщение] %s", "[%s] [Source: Popup message] %s"), timeBuffer, message);
         AngelLogRaw(g_notCriticalLogPath, line);
     }
     if (g_eventStreamInitialized)
@@ -137,8 +137,8 @@ void InitNotCriticalWarnings()
     if (fopen_s(&logFile, g_notCriticalLogPath, "w") == 0)
     {
         fprintf(logFile, "=== Angel's Morrowind Engine Non-Critical Warnings Log ===\n");
-        fprintf(logFile, "Лог создан: %s\n", timeBuffer);
-        fprintf(logFile, "Монитор Здоровья активирован. Перехват сообщений движка...\n");
+        fprintf(logFile, TEXT_RUEN("Лог создан: %s\n", "Log created: %s\n"), timeBuffer);
+        fprintf(logFile, TEXT_RUEN("Монитор Здоровья активирован. Перехват сообщений движка...\n", "Health Monitor activated. Intercepting engine messages...\n"));
         fprintf(logFile, "============================================================\n");
         fclose(logFile);
     }
