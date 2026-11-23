@@ -156,6 +156,7 @@ set(SOURCE_DLL
     src/4SaveCleaner/SaveCleaner.cpp
     src/4SaveCleaner/EssParser.cpp
     src/4SaveCleaner/EsmReader.cpp
+    src/4SaveCleaner/EsmRematch.cpp
     src/4SaveCleaner/SaveRepair.cpp
 	
 	
@@ -206,6 +207,7 @@ add_executable(savecleaner_selftest
     tools/SaveCleanerSelfTest/main.cpp
     src/4SaveCleaner/EssParser.cpp
     src/4SaveCleaner/EsmReader.cpp
+    src/4SaveCleaner/EsmRematch.cpp
     src/4SaveCleaner/SaveRepair.cpp
 )
 set_target_properties(savecleaner_selftest PROPERTIES EXCLUDE_FROM_ALL TRUE)
