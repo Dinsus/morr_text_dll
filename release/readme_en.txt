@@ -1,9 +1,10 @@
-Text.dll 3.02.2 HealthEngine + SaveCleaner (2026) — universal build for Russian (1C) versions of Morrowind
+Text.dll 3.02.3 HealthEngine + SaveCleaner (Rematch) (2026) — universal build for Russian (1C) versions of Morrowind
 ================================================================================
 
 Archive contents:
   text.dll              - the DLL itself (place next to Morrowind.exe)
-  angel.ini             - settings (next to Morrowind.exe, NO BOM, UTF-8; ASCII keys)
+  angel.ini             - settings (next to Morrowind.exe, NO BOM, UTF-8; ASCII keys, bare keys only)
+  what_it_do.txt        - full description of every angel.ini key (RU/EN)
   binkw32.dll 1.8s      - video library (replace the old 1.5a if present)
   topdata.bin           - topic dictionary for vanilla M (game root)
   celldata.bin          - cell dictionary for vanilla M (game root)
@@ -46,6 +47,24 @@ IMPORTANT:
     the version is auto-detected by exe CRC.
   - All diagnostic systems are OFF by default — the game works as before.
 
+What's new in 3.02.3 (SaveCleaner v1.1 — Rematch, 2026-11-23):
+  New cleaner rule Rematch — reference rebinding when mod ORDER changes.
+  In a save, every object stores a reference to its mod as two numbers: a record
+  index and the mod's number in the save's master list. If the mod order changes
+  (e.g. in Mod Organizer 2), the numbers go stale — the game complains
+  "Missing object" / "Failed to load spell", and some items and spells vanish.
+  Rematch verifies every reference against the actual mod contents and:
+    - REMATCHED — a new owner is found: the reference is rewritten, the object stays;
+    - NO MASTER — no owner found in any mod: the broken reference is removed;
+    - DOUBLED — two mods claim the object: the duplicate is removed.
+  Fixed: cell references (FRMR), nested references (MVRF) and script references
+  (SCPT.RNAM); detached scripts are only counted.
+  The mod database is built once per session and only for cells present in the
+  save — the first F5 after launch takes slightly longer than usual.
+  Enable: Rematch=1 in the [SaveCleaner] section (0 by default).
+  Details, keys and log examples — in SaveCleaner.txt.
+  Verified in live test runs (including a 14-mod MO2 setup).
+
 What's new in 3.02.2 (SaveCleaner, 2026-11-22):
   New SaveCleaner module — saves are cleaned right in the game, without any
   external tools. After every save (F5, menu, autosave) text.dll checks the
@@ -64,7 +83,7 @@ What's new in 3.02.1 (HealthEngine3 — final, 2026-11-22):
   exterior cell changes, geometry unload, MGE XE footprint), a save inspector
   (contents of every save), heap hygiene after each load (HeapHygiene) and a
   memory watchdog (WatchdogPrivateMB) with an in-game warning — keys are
-  described in angel.ini.
+  described in what_it_do.txt.
 
 What's new in 3.02 (HealthEngine3, 2026-11-21):
   All monitors are now "deep" (names of files/textures/sounds/scripts/cells,
@@ -92,7 +111,8 @@ What's new in 3.02 (HealthEngine):
   - long tests: 4 installations × 25 min — no leaks (WorkingSet stable).
 
 Diagnostic files (created only when enabled):
-  00_text_dll_first_light.log              - DLL init/unload
+  00_text_dll_first_light.log              - DLL init/unload (ALWAYS written —
+                                             the "DLL is alive" beacon)
   savecleaner.log                          - SaveCleaner journal
   Saves\*.ess.scbak                        - save backups made before cleaning
   log_session_crash_<date>.txt             - crash report
@@ -101,5 +121,9 @@ Diagnostic files (created only when enabled):
   text_DLL\eventstream\eventstream_*.log   - event stream
   text_DLL\reports\conflicts_<date>.txt    - mod conflict report
 
-Full descriptions of all keys are in angel.ini itself (RU/EN).
+Total silence: Logging=0 in the [General] section switches off all logs at once —
+the text_DLL folder is never created; only 00_text_dll_first_light.log remains.
+
+Full descriptions of all keys are in what_it_do.txt (RU/EN); angel.ini itself
+contains bare keys only, to keep it easy to read.
 Developer documentation: docs\health-engine\ in the repository.
