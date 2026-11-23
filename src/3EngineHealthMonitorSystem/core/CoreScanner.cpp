@@ -93,6 +93,7 @@ void InitCoreScanner()
     g_scannerConfig.objectCollisionMonitor = GetPrivateProfileInt("DeepScanner", "ObjectCollisionMonitor",  0, ".\\Angel.ini") != 0;
     g_scannerConfig.cellLoadMonitor       = GetPrivateProfileInt("DeepScanner", "CellLoadMonitor",  0, ".\\Angel.ini") != 0;
     g_scannerConfig.saveLoadMonitor       = GetPrivateProfileInt("DeepScanner", "SaveLoadMonitor",  0, ".\\Angel.ini") != 0;
+    g_scannerConfig.mgeFootprintMonitor   = GetPrivateProfileInt("DeepScanner", "MgeFootprintMonitor", 0, ".\\Angel.ini") != 0; // v1.1e: пассивный след MGE
     g_scannerConfig.modConflictAnalyzer = GetPrivateProfileInt("DeepScanner", "ModConflictAnalyzer",  0, ".\\Angel.ini") != 0;
     g_scannerConfig.correlationEngine   = GetPrivateProfileInt("DeepScanner", "CorrelationEngine",  0, ".\\Angel.ini") != 0;
 
@@ -102,12 +103,28 @@ void InitCoreScanner()
         g_scannerConfig.fileSystemMonitor = g_scannerConfig.graphicsMonitor = g_scannerConfig.memoryMonitor = g_scannerConfig.modelMonitor =
         g_scannerConfig.scriptMonitor = g_scannerConfig.physicsMonitor = g_scannerConfig.audioMonitor = g_scannerConfig.textureMonitor =
         g_scannerConfig.objectCollisionMonitor = g_scannerConfig.cellLoadMonitor = g_scannerConfig.saveLoadMonitor = g_scannerConfig.modConflictAnalyzer = g_scannerConfig.correlationEngine = true;
+        g_scannerConfig.mgeFootprintMonitor = true; // v1.1e: EnableAll включает и пассивный след MGE
     }
     
-    DEEP_SCAN_LOG("Конфигурация загружена: enableScanner=%d, FileSystemMonitor=%d, GraphicsMonitor=%d, MemoryMonitor=%d, ModelMonitor=%d, ScriptMonitor=%d, PhysicsMonitor=%d, AudioMonitor=%d, TextureMonitor=%d, ObjectCollisionMonitor=%d, CellLoadMonitor=%d, SaveLoadMonitor=%d, ModConflictAnalyzer=%d, CorrelationEngine=%d",
-        g_scannerConfig.enableScanner, g_scannerConfig.fileSystemMonitor, g_scannerConfig.graphicsMonitor, g_scannerConfig.memoryMonitor, g_scannerConfig.modelMonitor, g_scannerConfig.scriptMonitor, g_scannerConfig.physicsMonitor, g_scannerConfig.audioMonitor, g_scannerConfig.textureMonitor, g_scannerConfig.objectCollisionMonitor, g_scannerConfig.cellLoadMonitor, g_scannerConfig.saveLoadMonitor, g_scannerConfig.modConflictAnalyzer, g_scannerConfig.correlationEngine);
-    // --- Шаг 2: Инициализируем "Хранителя" EventStream ---
-    InitEventStream(); // Теперь это вызывается только если Enable=1
+    // v1.1e: "Хранитель Летописи" просыпается ТОЛЬКО когда есть хотя бы один
+    // активный модуль. При всех выключенных ключах папка text_DLL\eventstream
+    // и eventstream_direct.log создаваться не должны.
+    bool anyModuleActive =
+        g_scannerConfig.fileSystemMonitor || g_scannerConfig.graphicsMonitor ||
+        g_scannerConfig.memoryMonitor || g_scannerConfig.modelMonitor ||
+        g_scannerConfig.scriptMonitor || g_scannerConfig.physicsMonitor ||
+        g_scannerConfig.audioMonitor || g_scannerConfig.textureMonitor ||
+        g_scannerConfig.objectCollisionMonitor || g_scannerConfig.cellLoadMonitor ||
+        g_scannerConfig.saveLoadMonitor || g_scannerConfig.mgeFootprintMonitor ||
+        g_scannerConfig.modConflictAnalyzer || g_scannerConfig.correlationEngine;
+    
+    DEEP_SCAN_LOG("Конфигурация загружена: enableScanner=%d, FileSystemMonitor=%d, GraphicsMonitor=%d, MemoryMonitor=%d, ModelMonitor=%d, ScriptMonitor=%d, PhysicsMonitor=%d, AudioMonitor=%d, TextureMonitor=%d, ObjectCollisionMonitor=%d, CellLoadMonitor=%d, SaveLoadMonitor=%d, MgeFootprintMonitor=%d, ModConflictAnalyzer=%d, CorrelationEngine=%d",
+        g_scannerConfig.enableScanner, g_scannerConfig.fileSystemMonitor, g_scannerConfig.graphicsMonitor, g_scannerConfig.memoryMonitor, g_scannerConfig.modelMonitor, g_scannerConfig.scriptMonitor, g_scannerConfig.physicsMonitor, g_scannerConfig.audioMonitor, g_scannerConfig.textureMonitor, g_scannerConfig.objectCollisionMonitor, g_scannerConfig.cellLoadMonitor, g_scannerConfig.saveLoadMonitor, g_scannerConfig.mgeFootprintMonitor, g_scannerConfig.modConflictAnalyzer, g_scannerConfig.correlationEngine);
+    // --- Шаг 2: Инициализируем "Хранителя" EventStream (только при активном модуле, v1.1e) ---
+    if (anyModuleActive)
+    {
+        InitEventStream();
+    }
     // --- Шаг 3: Инициализируем наш хирургический набор MinHook ---
     if (MH_Initialize() != MH_OK)
     {
@@ -162,7 +179,10 @@ void InitCoreScanner()
     { 
         InitSaveLoadMonitor();
     }
-    InitMgeFootprintMonitor();  // passive MGE footprint (no hooks)
+    if (g_scannerConfig.mgeFootprintMonitor)  // v1.1e: только по ключу, default 0
+    {
+        InitMgeFootprintMonitor();  // passive MGE footprint (no hooks)
+    }
     if (g_scannerConfig.modConflictAnalyzer) 
     { 
         InitModConflictAnalyzer();
@@ -239,7 +259,10 @@ void ShutdownCoreScanner()
     {
         ShutdownSaveLoadMonitor();
     }
-    ShutdownMgeFootprintMonitor();
+    if (g_scannerConfig.mgeFootprintMonitor)  // v1.1e: зеркально ключу инициализации
+    {
+        ShutdownMgeFootprintMonitor();
+    }
     if (g_scannerConfig.modConflictAnalyzer)
     {
         ShutdownModConflictAnalyzer();

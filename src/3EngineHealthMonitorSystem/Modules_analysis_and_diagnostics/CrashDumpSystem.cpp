@@ -241,6 +241,12 @@ static void __cdecl Detour_MsvcrtExit2(int code)
 /////////////////////////////////////////////////////////////////////////////
 void InitCrashDumpSystem()
 {
+    // v1.1e: ключ MorrowindEngineDiagnostic=0 означает "выключен = тишина":
+    // фильтр не ставится, отчёт и дампы не пишутся, DEEP_SCAN_LOG не работает.
+    if (GetPrivateProfileInt("Morrowind Engine Diagnostic System", "MorrowindEngineDiagnostic", 0, ".\\Angel.ini") == 0)
+    {
+        return;
+    }
     // Формируем путь отчёта о краше (Фаза 1.3): log_session_crash_<ts>.txt в каталоге игры.
     SetEngineLogPath();
     DEEP_SCAN_LOG("Путь отчёта о краше: %s", g_engineLogPath);
@@ -261,6 +267,13 @@ void InitCrashDumpSystem()
 /////////////////////////////////////////////////////////////////////////////
 void InstallSilentExitTrap()
 {
+    // v1.1e: ловушка тихого выхода ставится только при включённой диагностике
+    // (MorrowindEngineDiagnostic=1). При 0 — тихий выход: ни хуков, ни
+    // log_SilentExit.txt, ни CrashDumps\*.dmp.
+    if (GetPrivateProfileInt("Morrowind Engine Diagnostic System", "MorrowindEngineDiagnostic", 0, ".\\Angel.ini") == 0)
+    {
+        return;
+    }
     static bool s_exitHooksDone = false;
     if (s_exitHooksDone)
         return;
