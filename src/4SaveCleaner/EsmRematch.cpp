@@ -70,13 +70,13 @@ static unsigned int EsmRemIntern(EsmRemDb* rd, const char* s)
         unsigned int newCap = rd->strCap * 2;
         if (newCap < rd->strCap)
         {
-            EsmRemSetErr(rd, "EsmRemScanMaster: переполнение строкового пула.");
+            EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: переполнение строкового пула.", "EsmRemScanMaster: string pool overflow."));
             return 0;
         }
         char* np = (char*)HeapReAlloc(GetProcessHeap(), 0, rd->strPool, newCap);
         if (!np)
         {
-            EsmRemSetErr(rd, "EsmRemScanMaster: нет пам€ти на рост строкового пула.");
+            EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: нет пам€ти на рост строкового пула.", "EsmRemScanMaster: out of memory growing the string pool."));
             return 0;
         }
         rd->strPool = np;
@@ -114,7 +114,7 @@ static unsigned int EsmRemCellGetIdx(EsmRemDb* rd, const char* cellId)
     if (idx != 0xFFFFFFFFu) return idx;
     if (rd->cellCount >= ESM_REM_CELLS)
     {
-        EsmRemSetErr(rd, "EsmRemScanMaster: слишком много клеток (>%u).", ESM_REM_CELLS);
+        EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: слишком много клеток (>%u).", "EsmRemScanMaster: too many cells (>%u)."), ESM_REM_CELLS);
         return 0xFFFFFFFFu;
     }
     unsigned int off = EsmRemIntern(rd, cellId);
@@ -159,7 +159,7 @@ int EsmRemMarkSaveCells(EsmRemDb* rd, const EssFile* ef)
 {
     if (!rd || !ef || !ef->buf || !ef->recs)
     {
-        if (rd) EsmRemSetErr(rd, "EsmRemMarkSaveCells: нет данных сейва дл€ разметки клеток.");
+        if (rd) EsmRemSetErr(rd, TEXT_RUEN("EsmRemMarkSaveCells: нет данных сейва дл€ разметки клеток.", "EsmRemMarkSaveCells: no save data to mark cells."));
         return 0;
     }
     for (DWORD i = 0; i < ef->recCount; ++i)
@@ -200,7 +200,7 @@ int EsmRemMarkSaveCells(EsmRemDb* rd, const EssFile* ef)
         {
             if (!haveName || !cellName[0])
             {
-                EsmRemSetErr(rd, "EsmRemMarkSaveCells: interior CELL без NAME в сейве.");
+                EsmRemSetErr(rd, TEXT_RUEN("EsmRemMarkSaveCells: interior CELL без NAME в сейве.", "EsmRemMarkSaveCells: interior CELL without NAME in the save."));
                 return 0;
             }
             _snprintf_s(cellId, sizeof(cellId), _TRUNCATE, "%s", cellName);
@@ -209,7 +209,7 @@ int EsmRemMarkSaveCells(EsmRemDb* rd, const EssFile* ef)
         {
             if (!haveData)
             {
-                EsmRemSetErr(rd, "EsmRemMarkSaveCells: exterior CELL без DATA в сейве.");
+                EsmRemSetErr(rd, TEXT_RUEN("EsmRemMarkSaveCells: exterior CELL без DATA в сейве.", "EsmRemMarkSaveCells: exterior CELL without DATA in the save."));
                 return 0;
             }
             _snprintf_s(cellId, sizeof(cellId), _TRUNCATE, "[%d,%d]", gridX, gridY);
@@ -219,7 +219,7 @@ int EsmRemMarkSaveCells(EsmRemDb* rd, const EssFile* ef)
     }
     if (rd->interestedCount == 0)
     {
-        EsmRemSetErr(rd, "EsmRemMarkSaveCells: в сейве нет ни одной CELL.");
+        EsmRemSetErr(rd, TEXT_RUEN("EsmRemMarkSaveCells: в сейве нет ни одной CELL.", "EsmRemMarkSaveCells: the save contains no CELL records."));
         return 0;
     }
     return 1;
@@ -238,7 +238,7 @@ static int EsmRemSlotPut(EsmRemDb* rd, unsigned int cellIdx, unsigned int combin
         {
             // v1.1b: таблица заполнена на 100% Ч отказ вместо вечного цикла
             // (именно это вешало игру на MFR при полной базе всех клеток).
-            EsmRemSetErr(rd, "EsmRemScanMaster: переполнение базы ссылок rematch (>%u слотов).",
+            EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: переполнение базы ссылок rematch (>%u слотов).", "EsmRemScanMaster: rematch reference database overflow (>%u slots)."),
                          ESM_REM_SLOTS);
             return 0;
         }
@@ -356,7 +356,7 @@ void EsmRemInit(EsmRemDb* rd, const char* const* saveMast, int saveMastCount)
     if (!rd->slots || !rd->cells || !rd->strPool)
     {
         EsmRemFree(rd);
-        EsmRemSetErr(rd, "EsmRemInit: не хватает пам€ти под базу Rematch (слоты/клетки/пул).");
+        EsmRemSetErr(rd, TEXT_RUEN("EsmRemInit: не хватает пам€ти под базу Rematch (слоты/клетки/пул).", "EsmRemInit: not enough memory for the Rematch database (slots/cells/pool)."));
         return;
     }
 }
@@ -393,7 +393,7 @@ int EsmRemFileMast(EsmRemDb* rd, const char* name)
     if (!rd->valid) return 1; // v1.1b: база невалидна Ч не набиваем имена
     if (s_fileMastCount >= ESM_REM_MAX_MASTS)
     {
-        EsmRemSetErr(rd, "EsmRemScanMaster: слишком много MAST (>%d) в файле.", ESM_REM_MAX_MASTS);
+        EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: слишком много MAST (>%d) в файле.", "EsmRemScanMaster: too many MAST records (>%d) in the file."), ESM_REM_MAX_MASTS);
         return 0;
     }
     lstrcpynA(s_fileMast[s_fileMastCount], name, ESM_FILE_PATH_LEN);
@@ -442,14 +442,14 @@ int EsmRemFileCell(EsmRemDb* rd, HANDLE h, DWORD size, const char* fileName,
         DWORD got = 0;
         if (!ReadFile(h, sub8, 8, &got, NULL) || got != 8)
         {
-            EsmRemSetErr(rd, "EsmRemScanMaster: CELL повреждЄн в '%s' (заголовок подзаписи).", fileName);
+            EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: CELL повреждЄн в '%s' (заголовок подзаписи).", "EsmRemScanMaster: CELL corrupt in '%s' (subrecord header)."), fileName);
             return 0;
         }
         left -= 8;
         DWORD sz = RemU32(sub8 + 4);
         if (sz > left)
         {
-            EsmRemSetErr(rd, "EsmRemScanMaster: CELL повреждЄн в '%s' (подзапись за границей данных).", fileName);
+            EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: CELL повреждЄн в '%s' (подзапись за границей данных).", "EsmRemScanMaster: CELL corrupt in '%s' (subrecord beyond data bounds)."), fileName);
             return 0;
         }
         if (sub8[0] == 'N' && sub8[1] == 'A' && sub8[2] == 'M' && sub8[3] == 'E')
@@ -457,7 +457,7 @@ int EsmRemFileCell(EsmRemDb* rd, HANDLE h, DWORD size, const char* fileName,
             DWORD n = (sz < 127) ? sz : 127;
             if (!ReadFile(h, nameBuf, n, &got, NULL) || got != n)
             {
-                EsmRemSetErr(rd, "EsmRemScanMaster: CELL повреждЄн в '%s' (NAME).", fileName);
+                EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: CELL повреждЄн в '%s' (NAME).", "EsmRemScanMaster: CELL corrupt in '%s' (NAME)."), fileName);
                 return 0;
             }
             nameBuf[n] = 0;
@@ -482,7 +482,7 @@ int EsmRemFileCell(EsmRemDb* rd, HANDLE h, DWORD size, const char* fileName,
                     {
                         if (!haveName || !cellName[0])
                         {
-                            EsmRemSetErr(rd, "EsmRemScanMaster: interior CELL без NAME в '%s'.", fileName);
+                            EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: interior CELL без NAME в '%s'.", "EsmRemScanMaster: interior CELL without NAME in '%s'."), fileName);
                             return 0;
                         }
                         _snprintf_s(cellId, sizeof(cellId), _TRUNCATE, "%s", cellName);
@@ -491,7 +491,7 @@ int EsmRemFileCell(EsmRemDb* rd, HANDLE h, DWORD size, const char* fileName,
                     {
                         if (!haveData)
                         {
-                            EsmRemSetErr(rd, "EsmRemScanMaster: exterior CELL без DATA в '%s'.", fileName);
+                            EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: exterior CELL без DATA в '%s'.", "EsmRemScanMaster: exterior CELL without DATA in '%s'."), fileName);
                             return 0;
                         }
                         _snprintf_s(cellId, sizeof(cellId), _TRUNCATE, "[%d,%d]", gridX, gridY);
@@ -537,7 +537,7 @@ int EsmRemFileCell(EsmRemDb* rd, HANDLE h, DWORD size, const char* fileName,
             DWORD n = (sz < 12) ? sz : 12;
             if (!ReadFile(h, d12, n, &got, NULL) || got != n)
             {
-                EsmRemSetErr(rd, "EsmRemScanMaster: CELL повреждЄн в '%s' (DATA).", fileName);
+                EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: CELL повреждЄн в '%s' (DATA).", "EsmRemScanMaster: CELL corrupt in '%s' (DATA)."), fileName);
                 return 0;
             }
             if (sz > n) SetFilePointer(h, sz - n, NULL, FILE_CURRENT);
@@ -553,13 +553,13 @@ int EsmRemFileCell(EsmRemDb* rd, HANDLE h, DWORD size, const char* fileName,
         {
             if (sz != 4)
             {
-                EsmRemSetErr(rd, "EsmRemScanMaster: FRMR size %u != 4 в '%s'.", sz, fileName);
+                EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: FRMR size %u != 4 в '%s'.", "EsmRemScanMaster: FRMR size %u != 4 in '%s'."), sz, fileName);
                 return 0;
             }
             unsigned char fr4[4];
             if (!ReadFile(h, fr4, 4, &got, NULL) || got != 4)
             {
-                EsmRemSetErr(rd, "EsmRemScanMaster: CELL повреждЄн в '%s' (FRMR).", fileName);
+                EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: CELL повреждЄн в '%s' (FRMR).", "EsmRemScanMaster: CELL corrupt in '%s' (FRMR)."), fileName);
                 return 0;
             }
             iObj = (unsigned int)fr4[0] | ((unsigned int)fr4[1] << 8) | ((unsigned int)fr4[2] << 16);
@@ -574,8 +574,8 @@ int EsmRemFileCell(EsmRemDb* rd, HANDLE h, DWORD size, const char* fileName,
     }
     if (left != 0 || pendingObj)
     {
-        EsmRemSetErr(rd, "EsmRemScanMaster: CELL повреждЄн в '%s' (%s).", fileName,
-                     pendingObj ? "FRMR без NAME" : "данные не сошлись");
+        EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: CELL повреждЄн в '%s' (%s).", "EsmRemScanMaster: CELL corrupt in '%s' (%s)."), fileName,
+                     pendingObj ? TEXT_RUEN("FRMR без NAME", "FRMR without NAME") : TEXT_RUEN("данные не сошлись", "data mismatch"));
         return 0;
     }
     return 1;
@@ -590,7 +590,7 @@ int EsmRemScanMaster(EsmRemDb* rd, const char* fileName, int masterIndex,
     if (!rd || !rd->valid)
     {
         if (errBuf && errSize > 0)
-            _snprintf_s(errBuf, errSize, _TRUNCATE, "EsmRemScanMaster: база не готова.");
+            _snprintf_s(errBuf, errSize, _TRUNCATE, TEXT_RUEN("EsmRemScanMaster: база не готова.", "EsmRemScanMaster: database not ready."));
         return 0;
     }
 
@@ -600,7 +600,7 @@ int EsmRemScanMaster(EsmRemDb* rd, const char* fileName, int masterIndex,
                            NULL, OPEN_EXISTING, 0, NULL);
     if (h == INVALID_HANDLE_VALUE)
     {
-        EsmRemSetErr(rd, "EsmRemScanMaster: не могу открыть '%s'.", fileName);
+        EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: не могу открыть '%s'.", "EsmRemScanMaster: cannot open '%s'."), fileName);
         goto fail;
     }
 
@@ -609,21 +609,21 @@ int EsmRemScanMaster(EsmRemDb* rd, const char* fileName, int masterIndex,
         DWORD got = 0;
         if (!ReadFile(h, head, 16, &got, NULL) || got != 16 || RemU32(head) != 0x33534554u)
         {
-            EsmRemSetErr(rd, "EsmRemScanMaster: '%s' не TES3-файл.", fileName);
+            EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: '%s' не TES3-файл.", "EsmRemScanMaster: '%s' is not a TES3 file."), fileName);
             CloseHandle(h);
             goto fail;
         }
         unsigned char hed[8];
         if (!ReadFile(h, hed, 8, &got, NULL) || got != 8)
         {
-            EsmRemSetErr(rd, "EsmRemScanMaster: '%s' повреждЄн (HEDR).", fileName);
+            EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: '%s' повреждЄн (HEDR).", "EsmRemScanMaster: '%s' is corrupt (HEDR)."), fileName);
             CloseHandle(h);
             goto fail;
         }
         DWORD hedSize = RemU32(hed + 4);
         if (hedSize > 1024)
         {
-            EsmRemSetErr(rd, "EsmRemScanMaster: HEDR слишком большой в '%s'.", fileName);
+            EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: HEDR слишком большой в '%s'.", "EsmRemScanMaster: HEDR too large in '%s'."), fileName);
             CloseHandle(h);
             goto fail;
         }
@@ -638,7 +638,7 @@ int EsmRemScanMaster(EsmRemDb* rd, const char* fileName, int masterIndex,
         if (!r || got != 8)
         {
             if (!r && got == 0) break; // EOF
-            EsmRemSetErr(rd, "EsmRemScanMaster: '%s' повреждЄн (запись оборвана).", fileName);
+            EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: '%s' повреждЄн (запись оборвана).", "EsmRemScanMaster: '%s' is corrupt (truncated record)."), fileName);
             CloseHandle(h);
             goto fail;
         }
@@ -650,7 +650,7 @@ int EsmRemScanMaster(EsmRemDb* rd, const char* fileName, int masterIndex,
             DWORD n = (size < ESM_FILE_PATH_LEN - 1) ? size : ESM_FILE_PATH_LEN - 1;
             if (!ReadFile(h, name, n, &got, NULL) || got != n)
             {
-                EsmRemSetErr(rd, "EsmRemScanMaster: '%s' повреждЄн (MAST).", fileName);
+                EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: '%s' повреждЄн (MAST).", "EsmRemScanMaster: '%s' is corrupt (MAST)."), fileName);
                 CloseHandle(h);
                 goto fail;
             }
@@ -671,7 +671,7 @@ int EsmRemScanMaster(EsmRemDb* rd, const char* fileName, int masterIndex,
         unsigned char extra[8];
         if (!ReadFile(h, extra, 8, &got, NULL) || got != 8)
         {
-            EsmRemSetErr(rd, "EsmRemScanMaster: '%s' повреждЄн (заголовок записи).", fileName);
+            EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: '%s' повреждЄн (заголовок записи).", "EsmRemScanMaster: '%s' is corrupt (record header)."), fileName);
             CloseHandle(h);
             goto fail;
         }

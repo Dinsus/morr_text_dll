@@ -153,31 +153,31 @@ static void ScOnFinalized(DWORD obj)
 // --- Конвейер ---
 static void ScCleanSaveFile(const char* fullPath)
 {
-    ScLog("SAVECLEANER: финализирован сейв \"%s\"", fullPath);
+    ScLog(TEXT_RUEN("SAVECLEANER: финализирован сейв \"%s\"", "SAVECLEANER: finalized save \"%s\""), fullPath);
 
     // 1. Читаем файл целиком.
     HANDLE h = CreateFileA(fullPath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
     if (h == INVALID_HANDLE_VALUE)
     {
-        ScLog("  -> файл не открыт (err %lu), пропускаю.", GetLastError());
+        ScLog(TEXT_RUEN("  -> файл не открыт (err %lu), пропускаю.", "  -> file not opened (err %lu), skipping."), GetLastError());
         return;
     }
     DWORD fsz = GetFileSize(h, NULL);
     if (fsz < 24 || fsz > 64 * 1024 * 1024)
     {
         CloseHandle(h);
-        ScLog("  -> подозрительный размер %u байт, пропускаю.", fsz);
+        ScLog(TEXT_RUEN("  -> подозрительный размер %u байт, пропускаю.", "  -> suspicious size %u bytes, skipping."), fsz);
         return;
     }
     unsigned char* buf = (unsigned char*)HeapAlloc(GetProcessHeap(), 0, fsz);
-    if (!buf) { CloseHandle(h); ScLog("  -> нет памяти, пропускаю."); return; }
+    if (!buf) { CloseHandle(h); ScLog(TEXT_RUEN("  -> нет памяти, пропускаю.", "  -> out of memory, skipping.")); return; }
     DWORD rd = 0;
     BOOL okRead = ReadFile(h, buf, fsz, &rd, NULL);
     CloseHandle(h);
     if (!okRead || rd != fsz || memcmp(buf, "TES3", 4) != 0)
     {
         HeapFree(GetProcessHeap(), 0, buf);
-        ScLog("  -> файл не прочитан или не TES3, пропускаю.");
+        ScLog(TEXT_RUEN("  -> файл не прочитан или не TES3, пропускаю.", "  -> file not read or not TES3, skipping."));
         return;
     }
 
@@ -186,7 +186,7 @@ static void ScCleanSaveFile(const char* fullPath)
     if (!EssParse(&ef, buf, fsz))
     {
         HeapFree(GetProcessHeap(), 0, buf);
-        ScLog("  -> СТОП: парсер не сошёлся, файл НЕ тронут.");
+        ScLog(TEXT_RUEN("  -> СТОП: парсер не сошёлся, файл НЕ тронут.", "  -> STOP: parser mismatch, file NOT touched."));
         return;
     }
 
@@ -212,13 +212,14 @@ static void ScCleanSaveFile(const char* fullPath)
             char errBuf[200] = { 0 };
             int loaded = 0;
             if (EsmDbLoadFromSave(&g_scEsmDb, ef.mastNames, ef.mastCount, errBuf, sizeof(errBuf), &loaded, rules.rematch, &ef))
-                ScLog("  -> мастера: прочитано %d из %d (для правил Debris/OverLists/Rematch).", loaded, ef.mastCount);
+                ScLog(TEXT_RUEN("  -> мастера: прочитано %d из %d (для правил Debris/OverLists/Rematch).", "  -> masters: read %d of %d (for Debris/OverLists/Rematch rules)."), loaded, ef.mastCount);
             else
-                ScLog("  -> мастера НЕ загружены: %s", errBuf[0] ? errBuf : "ошибка");
+                ScLog(TEXT_RUEN("  -> мастера НЕ загружены: %s", "  -> masters NOT loaded: %s"), errBuf[0] ? errBuf : TEXT_RUEN("ошибка", "error"));
             if (loaded > 0) g_scEsmOk = true;
             if (rules.rematch && !g_scEsmDb.rematchValid)
-                ScLog("  -> ВНИМАНИЕ: база Rematch не собрана (%s) — сейв не будет тронут правилом Rematch.",
-                      errBuf[0] ? errBuf : "ошибка скана мастеров");
+                ScLog(TEXT_RUEN("  -> ВНИМАНИЕ: база Rematch не собрана (%s) — сейв не будет тронут правилом Rematch.",
+                               "  -> WARNING: Rematch database not built (%s) — the save will not be touched by the Rematch rule."),
+                      errBuf[0] ? errBuf : TEXT_RUEN("ошибка скана мастеров", "master scan error"));
         }
         if (g_scEsmOk) db = &g_scEsmDb;
     }
@@ -228,7 +229,7 @@ static void ScCleanSaveFile(const char* fullPath)
     {
         HeapFree(GetProcessHeap(), 0, ef.recs);
         HeapFree(GetProcessHeap(), 0, buf);
-        ScLog("  -> СТОП: правила отказали (например, нет данных мастеров), файл НЕ тронут.");
+        ScLog(TEXT_RUEN("  -> СТОП: правила отказали (например, нет данных мастеров), файл НЕ тронут.", "  -> STOP: rules failed (e.g. no master data), file NOT touched."));
         return;
     }
     if (rules.rematch)
@@ -236,18 +237,19 @@ static void ScCleanSaveFile(const char* fullPath)
               plan.cntRepaired, plan.cntNoMaster, plan.cntDoubled, plan.cntDetached);
     if (plan.delRecordCount == 0 && plan.cutCount == 0 && plan.patchCount == 0)
     {
-        ScLog("  -> проблем не найдено, файл уже чист.");
+        ScLog(TEXT_RUEN("  -> проблем не найдено, файл уже чист.", "  -> no problems found, file is already clean."));
         HeapFree(GetProcessHeap(), 0, ef.recs);
         HeapFree(GetProcessHeap(), 0, buf);
         return;
     }
 
-    ScLog("  -> найдено проблем: %d записей целиком + %d вырезов в ячейках + %d байтовых патчей (%u байт).",
+    ScLog(TEXT_RUEN("  -> найдено проблем: %d записей целиком + %d вырезов в ячейках + %d байтовых патчей (%u байт).",
+                   "  -> problems found: %d whole records + %d cell cuts + %d byte patches (%u bytes)."),
           (int)plan.delRecordCount, (int)plan.cutCount, plan.patchCount, (unsigned)plan.totalBytes);
 
     if (g_scDryRun)
     {
-        ScLog("  -> DryRun=1: диагностика, файл НЕ тронут.");
+        ScLog(TEXT_RUEN("  -> DryRun=1: диагностика, файл НЕ тронут.", "  -> DryRun=1: diagnostics only, file NOT touched."));
         HeapFree(GetProcessHeap(), 0, ef.recs);
         HeapFree(GetProcessHeap(), 0, buf);
         return;
@@ -259,9 +261,9 @@ static void ScCleanSaveFile(const char* fullPath)
         char bak[560] = { 0 };
         _snprintf_s(bak, sizeof(bak), _TRUNCATE, "%s.scbak", fullPath);
         if (!CopyFileA(fullPath, bak, FALSE))
-            ScLog("  -> ВНИМАНИЕ: бэкап \"%s\" не создан (err %lu), но продолжаю.", bak, GetLastError());
+            ScLog(TEXT_RUEN("  -> ВНИМАНИЕ: бэкап \"%s\" не создан (err %lu), но продолжаю.", "  -> WARNING: backup \"%s\" not created (err %lu), continuing anyway."), bak, GetLastError());
         else
-            ScLog("  -> бэкап: \"%s\"", bak);
+            ScLog(TEXT_RUEN("  -> бэкап: \"%s\"", "  -> backup: \"%s\""), bak);
     }
 
     // 5. Строим очищенный файл (общий код с self-test — RepairRebuildFile).
@@ -271,7 +273,7 @@ static void ScCleanSaveFile(const char* fullPath)
     {
         HeapFree(GetProcessHeap(), 0, ef.recs);
         HeapFree(GetProcessHeap(), 0, buf);
-        ScLog("  -> СТОП: нет памяти под новый файл, файл НЕ тронут.");
+        ScLog(TEXT_RUEN("  -> СТОП: нет памяти под новый файл, файл НЕ тронут.", "  -> STOP: out of memory for the new file, file NOT touched."));
         return;
     }
     DWORD dstPos = 0;
@@ -280,11 +282,12 @@ static void ScCleanSaveFile(const char* fullPath)
         HeapFree(GetProcessHeap(), 0, out);
         HeapFree(GetProcessHeap(), 0, ef.recs);
         HeapFree(GetProcessHeap(), 0, buf);
-        ScLog("  -> СТОП: пересборка не удалась, файл НЕ тронут.");
+        ScLog(TEXT_RUEN("  -> СТОП: пересборка не удалась, файл НЕ тронут.", "  -> STOP: rebuild failed, file NOT touched."));
         return;
     }
     if (dstPos != outSize)
-        ScLog("  -> ВНИМАНИЕ: расчётный размер %u != фактический %u (не критично, продолжу).",
+        ScLog(TEXT_RUEN("  -> ВНИМАНИЕ: расчётный размер %u != фактический %u (не критично, продолжу).",
+                       "  -> WARNING: expected size %u != actual %u (not critical, continuing)."),
               outSize, dstPos);
 
     // 6. Служебные поля (numRecords) обновлены внутри RepairRebuildFile (EssFixupHeader).
@@ -298,7 +301,7 @@ static void ScCleanSaveFile(const char* fullPath)
         HeapFree(GetProcessHeap(), 0, out);
         HeapFree(GetProcessHeap(), 0, ef.recs);
         HeapFree(GetProcessHeap(), 0, buf);
-        ScLog("  -> СТОП: temp-файл не создан (err %lu), файл НЕ тронут.", GetLastError());
+        ScLog(TEXT_RUEN("  -> СТОП: temp-файл не создан (err %lu), файл НЕ тронут.", "  -> STOP: temp file not created (err %lu), file NOT touched."), GetLastError());
         return;
     }
     DWORD wr = 0;
@@ -310,7 +313,7 @@ static void ScCleanSaveFile(const char* fullPath)
     if (!okWr || wr != dstPos)
     {
         DeleteFileA(tmp);
-        ScLog("  -> СТОП: запись temp-файла не удалась, файл НЕ тронут.");
+        ScLog(TEXT_RUEN("  -> СТОП: запись temp-файла не удалась, файл НЕ тронут.", "  -> STOP: temp file write failed, file NOT touched."));
         return;
     }
 
@@ -318,11 +321,11 @@ static void ScCleanSaveFile(const char* fullPath)
     {
         DWORD e = GetLastError();
         DeleteFileA(tmp);
-        ScLog("  -> СТОП: подмена файла не удалась (err %lu). Сейв остался ПРЕЖНИМ (.scbak существует).", e);
+        ScLog(TEXT_RUEN("  -> СТОП: подмена файла не удалась (err %lu). Сейв остался ПРЕЖНИМ (.scbak существует).", "  -> STOP: file swap failed (err %lu). The save is still the OLD one (.scbak exists)."), e);
         return;
     }
 
-    ScLog("  -> ГОТОВО: сейв перезаписан (%u -> %u байт).", fsz, dstPos);
+    ScLog(TEXT_RUEN("  -> ГОТОВО: сейв перезаписан (%u -> %u байт).", "  -> DONE: save rewritten (%u -> %u bytes)."), fsz, dstPos);
 }
 
 // --- Детур финализации ---
@@ -396,7 +399,7 @@ static bool ScInstallHook(void)
     DWORD rva = FinalizeRva();
     if (rva == 0)
     {
-        ScLog("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук НЕ установлен.", (int)mw_version);
+        ScLog(TEXT_RUEN("  -> ОШИБКА: неизвестная версия движка (mw_version=%d), хук НЕ установлен.", "  -> ERROR: unknown engine version (mw_version=%d), hook NOT installed."), (int)mw_version);
         return false;
     }
     HMODULE base = GetModuleHandleA(NULL);
@@ -405,24 +408,24 @@ static bool ScInstallHook(void)
     {
         if (fn[i] != kFinalizeSig[i])
         {
-            ScLog("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ: RVA 0x%X не совпал с сигнатурой! Хук НЕ установлен.", rva);
+            ScLog(TEXT_RUEN("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ: RVA 0x%X не совпал с сигнатурой! Хук НЕ установлен.", "  -> BYTE VERIFICATION ERROR: RVA 0x%X does not match the signature! Hook NOT installed."), rva);
             return false;
         }
     }
     MH_STATUS status = MH_CreateHook((LPVOID)fn, (LPVOID)&Detour_SaveFinalize, (LPVOID*)&pOriginal_SaveFinalize);
     if (status != MH_OK)
     {
-        ScLog("  -> ОШИБКА: MH_CreateHook = %d", (int)status);
+        ScLog(TEXT_RUEN("  -> ОШИБКА: MH_CreateHook = %d", "  -> ERROR: MH_CreateHook = %d"), (int)status);
         return false;
     }
     g_scRetAddr = (DWORD)base + RetRvaForVersion();
     status = MH_EnableHook((LPVOID)fn);
     if (status != MH_OK)
     {
-        ScLog("  -> ОШИБКА: MH_EnableHook = %d", (int)status);
+        ScLog(TEXT_RUEN("  -> ОШИБКА: MH_EnableHook = %d", "  -> ERROR: MH_EnableHook = %d"), (int)status);
         return false;
     }
-    ScLog("  -> Хук финализации сейва установлен (RVA 0x%X, фильтр записи RVA 0x%X).", rva, RetRvaForVersion());
+    ScLog(TEXT_RUEN("  -> Хук финализации сейва установлен (RVA 0x%X, фильтр записи RVA 0x%X).", "  -> Save finalize hook installed (RVA 0x%X, write filter RVA 0x%X)."), rva, RetRvaForVersion());
     return true;
 }
 
@@ -447,14 +450,15 @@ void InitSaveCleaner()
         g_scLog = false;
         return; // модуль выключен полностью — и лог тоже молчит
     }
-    ScLog("=== SaveCleaner: инициализация (v1.1) ===");
-    ScLog("  Гейты: Backup=%d BadDeletes=%d Orphan=%d Debris=%d OverLists=%d Rematch=%d",
+    ScLog(TEXT_RUEN("=== SaveCleaner: инициализация (v1.1) ===", "=== SaveCleaner: initialization (v1.1) ==="));
+    ScLog(TEXT_RUEN("  Гейты: Backup=%d BadDeletes=%d Orphan=%d Debris=%d OverLists=%d Rematch=%d",
+                   "  Gates: Backup=%d BadDeletes=%d Orphan=%d Debris=%d OverLists=%d Rematch=%d"),
         g_scBackup ? 1 : 0, g_scBadDeletes ? 1 : 0, g_scOrphan ? 1 : 0, g_scDebris ? 1 : 0,
         g_scOverLists ? 1 : 0, g_scRematch ? 1 : 0);
 
     if (g_scInitialized)
     {
-        ScLog("  -> Уже инициализирован, пропускаю.");
+        ScLog(TEXT_RUEN("  -> Уже инициализирован, пропускаю.", "  -> Already initialized, skipping."));
         return;
     }
 
@@ -463,15 +467,15 @@ void InitSaveCleaner()
     {
         if (MH_Initialize() != MH_OK)
         {
-            ScLog("  -> ОШИБКА: MH_Initialize не удался, хук НЕ установлен.");
+            ScLog(TEXT_RUEN("  -> ОШИБКА: MH_Initialize не удался, хук НЕ установлен.", "  -> ERROR: MH_Initialize failed, hook NOT installed."));
             return;
         }
         g_scOwnMinHook = true;
-        ScLog("  -> MinHook поднят самим SaveCleaner (сканер выключен).");
+        ScLog(TEXT_RUEN("  -> MinHook поднят самим SaveCleaner (сканер выключен).", "  -> MinHook initialized by SaveCleaner itself (scanner is off)."));
     }
     else
     {
-        ScLog("  -> Используем MinHook, уже поднятый Глубинным Сканером.");
+        ScLog(TEXT_RUEN("  -> Используем MinHook, уже поднятый Глубинным Сканером.", "  -> Using MinHook already initialized by the Deep Scanner."));
     }
 
     if (!ScInstallHook())
@@ -481,7 +485,7 @@ void InitSaveCleaner()
     }
 
     g_scInitialized = true;
-    ScLog("  SaveCleaner активен: каждый сейв будет проверяться сразу после записи.");
+    ScLog(TEXT_RUEN("  SaveCleaner активен: каждый сейв будет проверяться сразу после записи.", "  SaveCleaner active: every save will be checked right after writing."));
 }
 
 void ShutdownSaveCleaner()
@@ -489,11 +493,11 @@ void ShutdownSaveCleaner()
     if (!g_scLog && !g_scInitialized) return;
     if (!g_scInitialized && g_scLog)
     {
-        ScLog("SaveCleaner: не был инициализирован.");
+        ScLog(TEXT_RUEN("SaveCleaner: не был инициализирован.", "SaveCleaner: was not initialized."));
         return;
     }
 
-    ScLog("ОТКЛЮЧЕНИЕ SAVECLEANER:");
+    ScLog(TEXT_RUEN("ОТКЛЮЧЕНИЕ SAVECLEANER:", "SAVECLEANER SHUTDOWN:"));
 
     g_scInitialized = false;
     HMODULE base = GetModuleHandleA(NULL);
@@ -504,17 +508,18 @@ void ShutdownSaveCleaner()
         MH_RemoveHook(fn);
         pOriginal_SaveFinalize = NULL;
         g_scRetAddr = 0;
-        ScLog("  -> Хук финализации снят.");
+        ScLog(TEXT_RUEN("  -> Хук финализации снят.", "  -> Finalize hook removed."));
     }
     if (g_scOwnMinHook)
     {
         MH_Uninitialize();
         g_scOwnMinHook = false;
-        ScLog("  -> MinHook погашен (был нашим).");
+        ScLog(TEXT_RUEN("  -> MinHook погашен (был нашим).", "  -> MinHook uninitialized (it was ours)."));
     }
-    ScLog("  Диагностика: перехвачено вызовов %d, совпадений с фильтром «запись» %d.",
+    ScLog(TEXT_RUEN("  Диагностика: перехвачено вызовов %d, совпадений с фильтром «запись» %d.",
+                   "  Diagnostics: %d calls intercepted, %d matched the \"write\" filter."),
         (int)g_scCallCount, (int)g_scMatchCount);
     for (int i = 0; i < 64 && g_scSamples[i].ret != 0; ++i)
-        ScLog("    адрес возврата 0x%08X: %d вызов(ов)", (unsigned)g_scSamples[i].ret, (int)g_scSamples[i].cnt);
-    ScLog("SAVECLEANER ОТКЛЮЧЕН.");
+        ScLog(TEXT_RUEN("    адрес возврата 0x%08X: %d вызов(ов)", "    return address 0x%08X: %d call(s)"), (unsigned)g_scSamples[i].ret, (int)g_scSamples[i].cnt);
+    ScLog(TEXT_RUEN("SAVECLEANER ОТКЛЮЧЕН.", "SAVECLEANER SHUT DOWN."));
 }

@@ -240,7 +240,7 @@ static bool RemAddPatch(RepairPlan* plan, DWORD recIdx, DWORD offInRec, BYTE old
 {
     if (plan->patchCount >= MAX_PATCHES)
     {
-        ANGEL_LOG("SAVECLEANER: слишком много патчей (>%d) — отказываюсь чистить.", MAX_PATCHES);
+        ANGEL_LOG(TEXT_RUEN("SAVECLEANER: слишком много патчей (>%d) — отказываюсь чистить.", "SAVECLEANER: too many patches (>%d) — refusing to clean."), MAX_PATCHES);
         return false;
     }
     RepairPatch* p = &s_patches[plan->patchCount++];
@@ -255,7 +255,7 @@ static bool RemAddCut(RepairPlan* plan, DWORD recIdx, DWORD start, DWORD end)
 {
     if (plan->cutCount >= MAX_CUTS)
     {
-        ANGEL_LOG("SAVECLEANER: слишком много вырезов (>%d) — отказываюсь чистить.", MAX_CUTS);
+        ANGEL_LOG(TEXT_RUEN("SAVECLEANER: слишком много вырезов (>%d) — отказываюсь чистить.", "SAVECLEANER: too many cuts (>%d) — refusing to clean."), MAX_CUTS);
         return false;
     }
     RepairCut* cut = &s_cuts[plan->cutCount++];
@@ -318,7 +318,7 @@ static bool RemCollectRefsScpt(const EssFile* ef, RepairPlan* plan)
         }
         if (s_scptRefCount >= MAX_SCPT_REFS)
         {
-            ANGEL_LOG("SAVECLEANER: слишком много SCPT-рефов (>%d) — отказываюсь чистить.", MAX_SCPT_REFS);
+            ANGEL_LOG(TEXT_RUEN("SAVECLEANER: слишком много SCPT-рефов (>%d) — отказываюсь чистить.", "SAVECLEANER: too many SCPT refs (>%d) — refusing to clean."), MAX_SCPT_REFS);
             return false;
         }
         s_scptRefs[s_scptRefCount].recIdx = i;
@@ -367,7 +367,7 @@ static bool RemCollectCell(const EssFile* ef, const EssRecord* r, DWORD recIdx, 
     }
     if (failed)
     {
-        ANGEL_LOG("SAVECLEANER: CELL не разобрана (запись %d) — отказываюсь чистить.", (int)recIdx);
+        ANGEL_LOG(TEXT_RUEN("SAVECLEANER: CELL не разобрана (запись %d) — отказываюсь чистить.", "SAVECLEANER: CELL not parsed (record %d) — refusing to clean."), (int)recIdx);
         return false;
     }
     if (pos + 8 > dataSize) return true; // объектов нет — клетка не интересна
@@ -377,7 +377,7 @@ static bool RemCollectCell(const EssFile* ef, const EssRecord* r, DWORD recIdx, 
     {
         if (!haveName)
         {
-            ANGEL_LOG("SAVECLEANER: interior CELL без NAME (запись %d) — отказываюсь чистить.", (int)recIdx);
+            ANGEL_LOG(TEXT_RUEN("SAVECLEANER: interior CELL без NAME (запись %d) — отказываюсь чистить.", "SAVECLEANER: interior CELL without NAME (record %d) — refusing to clean."), (int)recIdx);
             return false;
         }
         _snprintf_s(cellId, sizeof(cellId), _TRUNCATE, "%s", cellName);
@@ -386,7 +386,7 @@ static bool RemCollectCell(const EssFile* ef, const EssRecord* r, DWORD recIdx, 
     {
         if (!haveData)
         {
-            ANGEL_LOG("SAVECLEANER: exterior CELL без DATA (запись %d) — отказываюсь чистить.", (int)recIdx);
+            ANGEL_LOG(TEXT_RUEN("SAVECLEANER: exterior CELL без DATA (запись %d) — отказываюсь чистить.", "SAVECLEANER: exterior CELL without DATA (record %d) — refusing to clean."), (int)recIdx);
             return false;
         }
         _snprintf_s(cellId, sizeof(cellId), _TRUNCATE, "[%d,%d]", gridX, gridY);
@@ -441,7 +441,7 @@ static bool RemCollectCell(const EssFile* ef, const EssRecord* r, DWORD recIdx, 
         if (failed) break;
         if (objCount >= MAX_CELL_OBJECTS)
         {
-            ANGEL_LOG("SAVECLEANER: слишком много объектов клетки (>%d) — отказываюсь чистить.", MAX_CELL_OBJECTS);
+            ANGEL_LOG(TEXT_RUEN("SAVECLEANER: слишком много объектов клетки (>%d) — отказываюсь чистить.", "SAVECLEANER: too many cell objects (>%d) — refusing to clean."), MAX_CELL_OBJECTS);
             return false;
         }
         RemObj* o = &s_remObjs[objCount++];
@@ -455,7 +455,7 @@ static bool RemCollectCell(const EssFile* ef, const EssRecord* r, DWORD recIdx, 
     }
     if (failed)
     {
-        ANGEL_LOG("SAVECLEANER: CELL не разобрана (запись %d) — отказываюсь чистить.", (int)recIdx);
+        ANGEL_LOG(TEXT_RUEN("SAVECLEANER: CELL не разобрана (запись %d) — отказываюсь чистить.", "SAVECLEANER: CELL not parsed (record %d) — refusing to clean."), (int)recIdx);
         return false;
     }
 
@@ -493,7 +493,7 @@ static bool RemCollectCell(const EssFile* ef, const EssRecord* r, DWORD recIdx, 
         }
         if (badCount >= MAX_CELL_OBJECTS)
         {
-            ANGEL_LOG("SAVECLEANER: слишком много bad-объектов — отказываюсь чистить.");
+            ANGEL_LOG(TEXT_RUEN("SAVECLEANER: слишком много bad-объектов — отказываюсь чистить.", "SAVECLEANER: too many bad objects — refusing to clean."));
             return false;
         }
         s_badIdx[badCount++] = k;
@@ -525,7 +525,7 @@ static bool RemCollectCell(const EssFile* ef, const EssRecord* r, DWORD recIdx, 
             }
             if (modCount >= MAX_REM_REFMODS)
             {
-                ANGEL_LOG("SAVECLEANER: слишком много refMods клетки — отказываюсь чистить.");
+                ANGEL_LOG(TEXT_RUEN("SAVECLEANER: слишком много refMods клетки — отказываюсь чистить.", "SAVECLEANER: too many cell refMods — refusing to clean."));
                 return false;
             }
             RemRefMod* rm = &s_refMods[modCount++];
@@ -621,7 +621,7 @@ bool RepairCollect(const EssFile* ef, const RepairRuleFlags* rules, RepairPlan* 
     {
         if (db == NULL || db->masterLoaded == 0)
         {
-            ANGEL_LOG("SAVECLEANER: включены правила Debris/OverLists, но мастера не прочитаны (loaded=%d) — отказываюсь чистить.",
+            ANGEL_LOG(TEXT_RUEN("SAVECLEANER: включены правила Debris/OverLists, но мастера не прочитаны (loaded=%d) — отказываюсь чистить.", "SAVECLEANER: Debris/OverLists rules enabled but masters not read (loaded=%d) — refusing to clean."),
                 db ? db->masterLoaded : -1);
             return false;
         }
@@ -631,7 +631,7 @@ bool RepairCollect(const EssFile* ef, const RepairRuleFlags* rules, RepairPlan* 
     {
         if (db == NULL || db->masterLoaded == 0 || !db->rematchValid)
         {
-            ANGEL_LOG("SAVECLEANER: включён Rematch, но база Rematch не готова (loaded=%d, valid=%d) — отказываюсь чистить.",
+            ANGEL_LOG(TEXT_RUEN("SAVECLEANER: включён Rematch, но база Rematch не готова (loaded=%d, valid=%d) — отказываюсь чистить.", "SAVECLEANER: Rematch enabled but the Rematch database is not ready (loaded=%d, valid=%d) — refusing to clean."),
                 db ? db->masterLoaded : -1, db ? db->rematchValid : -1);
             return false;
         }
@@ -680,7 +680,7 @@ bool RepairCollect(const EssFile* ef, const RepairRuleFlags* rules, RepairPlan* 
         _snprintf_s(id, sizeof(id), _TRUNCATE, "%s%08X", name, indx);
         if (!ContIdsAdd(id))
         {
-            ANGEL_LOG("SAVECLEANER: слишком много записей содержимого (>%d) — отказываюсь чистить.", MAX_CONT_IDS);
+            ANGEL_LOG(TEXT_RUEN("SAVECLEANER: слишком много записей содержимого (>%d) — отказываюсь чистить.", "SAVECLEANER: too many content records (>%d) — refusing to clean."), MAX_CONT_IDS);
             return false;
         }
     }
@@ -696,7 +696,7 @@ bool RepairCollect(const EssFile* ef, const RepairRuleFlags* rules, RepairPlan* 
         if (r->type != TYPE_CELL) continue;
         if (!ForEachCellObject(ef->buf + r->dataOff, r->size, VisitMatch, &mc))
         {
-            ANGEL_LOG("SAVECLEANER: CELL не разобрана (запись %d) — отказываюсь чистить.", (int)i);
+            ANGEL_LOG(TEXT_RUEN("SAVECLEANER: CELL не разобрана (запись %d) — отказываюсь чистить.", "SAVECLEANER: CELL not parsed (record %d) — refusing to clean."), (int)i);
             return false;
         }
     }
@@ -743,7 +743,7 @@ bool RepairCollect(const EssFile* ef, const RepairRuleFlags* rules, RepairPlan* 
                 {
                     if (plan->cutCount >= MAX_CUTS)
                     {
-                        ANGEL_LOG("SAVECLEANER: слишком много вырезов (>%d) — отказываюсь чистить.", MAX_CUTS);
+                        ANGEL_LOG(TEXT_RUEN("SAVECLEANER: слишком много вырезов (>%d) — отказываюсь чистить.", "SAVECLEANER: too many cuts (>%d) — refusing to clean."), MAX_CUTS);
                         return false;
                     }
                     RepairCut* cut = &s_cuts[plan->cutCount++];
@@ -756,7 +756,7 @@ bool RepairCollect(const EssFile* ef, const RepairRuleFlags* rules, RepairPlan* 
             }
             if (failed)
             {
-                ANGEL_LOG("SAVECLEANER: CELL не разобрана (запись %d) — отказываюсь чистить.", (int)i);
+                ANGEL_LOG(TEXT_RUEN("SAVECLEANER: CELL не разобрана (запись %d) — отказываюсь чистить.", "SAVECLEANER: CELL not parsed (record %d) — refusing to clean."), (int)i);
                 return false;
             }
         }
@@ -820,7 +820,7 @@ bool RepairCollect(const EssFile* ef, const RepairRuleFlags* rules, RepairPlan* 
             {
                 if (plan->delRecordCount >= MAX_DEL_RECORDS)
                 {
-                    ANGEL_LOG("SAVECLEANER: слишком много удалений (>%d) — отказываюсь чистить.", MAX_DEL_RECORDS);
+                    ANGEL_LOG(TEXT_RUEN("SAVECLEANER: слишком много удалений (>%d) — отказываюсь чистить.", "SAVECLEANER: too many deletions (>%d) — refusing to clean."), MAX_DEL_RECORDS);
                     return false;
                 }
                 s_delRecordIdx[plan->delRecordCount++] = i;
@@ -848,7 +848,7 @@ bool RepairCollect(const EssFile* ef, const RepairRuleFlags* rules, RepairPlan* 
             if (EsmDbHasId(db, idLower, typeIdx)) continue;
             if (plan->delRecordCount >= MAX_DEL_RECORDS)
             {
-                ANGEL_LOG("SAVECLEANER: слишком много удалений (>%d) — отказываюсь чистить.", MAX_DEL_RECORDS);
+                ANGEL_LOG(TEXT_RUEN("SAVECLEANER: слишком много удалений (>%d) — отказываюсь чистить.", "SAVECLEANER: too many deletions (>%d) — refusing to clean."), MAX_DEL_RECORDS);
                 return false;
             }
             s_delRecordIdx[plan->delRecordCount++] = i;
@@ -873,7 +873,7 @@ bool RepairCollect(const EssFile* ef, const RepairRuleFlags* rules, RepairPlan* 
             if (EsmDbLevCount(db, idLower) == 1) continue;
             if (plan->delRecordCount >= MAX_DEL_RECORDS)
             {
-                ANGEL_LOG("SAVECLEANER: слишком много удалений (>%d) — отказываюсь чистить.", MAX_DEL_RECORDS);
+                ANGEL_LOG(TEXT_RUEN("SAVECLEANER: слишком много удалений (>%d) — отказываюсь чистить.", "SAVECLEANER: too many deletions (>%d) — refusing to clean."), MAX_DEL_RECORDS);
                 return false;
             }
             s_delRecordIdx[plan->delRecordCount++] = i;
@@ -944,12 +944,12 @@ static bool CopySegWithPatches(const unsigned char* src, DWORD segStart, DWORD s
         if (patchAbs >= segEnd) break; // патч в следующем сегменте
         if (patchAbs < segStart)
         {
-            ANGEL_LOG("SAVECLEANER: патч попал внутрь вырезанного диапазона (запись %d) — отказ.", (int)recIdx);
+            ANGEL_LOG(TEXT_RUEN("SAVECLEANER: патч попал внутрь вырезанного диапазона (запись %d) — отказ.", "SAVECLEANER: patch fell inside a cut range (record %d) — aborting."), (int)recIdx);
             return false; // патч внутри выреза
         }
         if (p->offInRec < 16)
         {
-            ANGEL_LOG("SAVECLEANER: патч в заголовке записи (запись %d) — отказ.", (int)recIdx);
+            ANGEL_LOG(TEXT_RUEN("SAVECLEANER: патч в заголовке записи (запись %d) — отказ.", "SAVECLEANER: patch inside record header (record %d) — aborting."), (int)recIdx);
             return false;
         }
         if (patchAbs > segStart)
@@ -961,7 +961,7 @@ static bool CopySegWithPatches(const unsigned char* src, DWORD segStart, DWORD s
         }
         if (src[patchAbs] != p->oldByte)
         {
-            ANGEL_LOG("SAVECLEANER: патч не сходится (запись %d, смещение %u: %02X != %02X) — отказ.",
+            ANGEL_LOG(TEXT_RUEN("SAVECLEANER: патч не сходится (запись %d, смещение %u: %02X != %02X) — отказ.", "SAVECLEANER: patch mismatch (record %d, offset %u: %02X != %02X) — aborting."),
                 (int)recIdx, p->offInRec, src[patchAbs], p->oldByte);
             return false;
         }
@@ -1025,7 +1025,7 @@ bool RepairRebuildFile(const EssFile* ef, const RepairPlan* plan,
     if (patchScan != (DWORD)plan->patchCount)
     {
         // Патч на удалённой записи или за пределами файла — отказ.
-        ANGEL_LOG("SAVECLEANER: патчи не все применены (%d из %d) — отказ.", patchScan, plan->patchCount);
+        ANGEL_LOG(TEXT_RUEN("SAVECLEANER: патчи не все применены (%d из %d) — отказ.", "SAVECLEANER: not all patches applied (%d of %d) — aborting."), patchScan, plan->patchCount);
         return false;
     }
     // Служебные поля (numRecords в HEDR; TES3.size — размер шапки — не меняется,

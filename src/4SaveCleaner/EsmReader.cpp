@@ -271,12 +271,12 @@ bool EsmDbLoadFromSave(EsmDb* db, const void* mastNames, int mastCount, char* er
     {
         if (!names[i] || !names[i][0])
         {
-            if (rd) EsmRemSetErr(rd, "EsmRemScanMaster: пустое им€ мастера в MAST сейва (индекс %d).", i);
+            if (rd) EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: пустое им€ мастера в MAST сейва (индекс %d).", "EsmRemScanMaster: empty master name in save MAST (index %d)."), i);
             continue;
         }
         if (!EsmIsMasterFileName(names[i]))
         {
-            if (rd) EsmRemSetErr(rd, "EsmRemScanMaster: не-мастер '%s' в MAST сейва.", names[i]);
+            if (rd) EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: не-мастер '%s' в MAST сейва.", "EsmRemScanMaster: non-master '%s' in save MAST."), names[i]);
             continue;
         }
         if (EsmScanMaster(db, names[i], i + 1, rd))
@@ -285,7 +285,7 @@ bool EsmDbLoadFromSave(EsmDb* db, const void* mastNames, int mastCount, char* er
         {
             // ‘айл не открылс€/битый, но rematch-хуки не выставили valid=0 Ч
             // валим базу €вно (RepairCollect при Rematch=1 откажет).
-            EsmRemSetErr(rd, "EsmRemScanMaster: не удалось прочитать '%s'.", names[i]);
+            EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: не удалось прочитать '%s'.", "EsmRemScanMaster: failed to read '%s'."), names[i]);
         }
     }
     if (rd)
