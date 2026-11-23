@@ -1,3 +1,30 @@
+v3.02.3 (SaveCleaner v1.1 — Rematch and silent keys, 2026-11-24)
+
+SaveCleaner now repairs savegame references when the mod order or mod list
+changes (Rematch, [SaveCleaner] section, key Rematch=1; default 0):
+- Every save reference stores the mod number (iMod) and the object number
+  (iObj); after reordering mods the iMod goes stale and the game loses objects
+  ("Missing object", "Failed to load spell"). Rematch compares the actual object
+  id against the masters and delivers a verdict: REMATCHED (rewrite the mod
+  number — the object survives), NO MASTER (no owner — remove) or DOUBLED
+  (duplicate — remove).
+- FRMR/MVRF cell object references and SCPT.RNAM script references are repaired;
+  detached scripts (FF FF FF FF) are only counted, as in Wrye Mash.
+- The database is built once per session and only for the cells of the current
+  save — the first F5 after launch may take a bit longer than usual.
+- Verified in live runs: a 14-mod build via MO2 (mod reorder, 261 stale
+  references cleaned), self-test 89/89, a crash test on a clean M+T+B with every
+  system enabled — no crashes.
+
+Silent keys (v1.1e): with keys off, text.dll no longer writes logs.
+- New master key Logging=0 in [General] mutes all logs completely — the text_DLL
+  folder is never created (only 00_text_dll_first_light.log remains).
+- MgeFootprintMonitor is enabled by its own key MgeFootprintMonitor=1
+  (default 0); CrashDumpSystem now also obeys its key
+  (MorrowindEngineDiagnostic).
+- All key descriptions moved into a separate file what_it_do.txt (RU/EN);
+  angel.ini itself now contains bare keys only.
+
 v3.02.2 (SaveCleaner — savegame cleaner, 2026-11-22)
 
 New SaveCleaner module: saves are cleaned right in the game, without external tools.

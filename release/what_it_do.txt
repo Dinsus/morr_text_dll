@@ -1,0 +1,325 @@
+Text.dll 3.02.3 — what_it_do.txt: полное описание всех ключей angel.ini
+================================================================================
+В этом файле подробно описан КАЖДЫЙ ключ файла angel.ini (на русском и английском).
+Сам angel.ini теперь содержит только голые ключи, чтобы его было легко читать.
+/ This file describes EVERY key of angel.ini (Russian and English).
+angel.ini itself now contains bare keys only, to keep it easy to read.
+
+Содержание / Contents:
+  [General]                              - общие настройки / general settings
+  [Rules]                                - фиксы правил игры / game rule fixes
+  [Hotkeys]                              - горячие клавиши / hotkeys
+  [DeepScanner]                          - Глубинный Сканер / Deep Scanner
+  [Morrowind Engine Diagnostic System]   - обработчик вылетов / crash handler
+  [SaveCleaner]                          - очиститель сейвов / save cleaner
+
+================================================================================
+[General]
+================================================================================
+
+Version
+  RU: Версия игры: M=Чистый Morrowind 1.2.0722, MT=Morrowind+Tribunal 1.3.1029,
+      MB=Morrowind+Bloodmoon 1.6.1820, MTB=Все дополнения (Morrowind+Tribunal+
+      Bloodmoon) 1.6.1820. Можно не указывать — версия определяется
+      автоматически по CRC exe.
+  EN: Game version: M=vanilla Morrowind 1.2.0722, MT=Morrowind+Tribunal 1.3.1029,
+      MB=Morrowind+Bloodmoon 1.6.1820, MTB=all DLCs (Morrowind+Tribunal+
+      Bloodmoon) 1.6.1820. May be omitted — the version is auto-detected by exe CRC.
+
+ProcessPriority
+  RU: Приоритет процесса игры: 1 = обычный (NORMAL, рекомендовано), 2 = высокий
+      (HIGH), 3 = реального времени (REALTIME, не рекомендуется — может
+      «съесть» систему). Любое другое значение = обычный.
+  EN: Game process priority: 1 = NORMAL (recommended), 2 = HIGH,
+      3 = REALTIME (not recommended — can starve the system).
+      Any other value = NORMAL.
+
+EnableRussianLocalization
+  RU: Если включено (1), включается русская локализация с подгрузкой файлов
+      перевода .top/.cel/.mrk, загрузка алфавита, системы топиков и диалогов.
+      Не забудьте положить файлы переводов в папку Data Files!!!
+      (0 = английская локализация.)
+  EN: If 1, enables Russian localization with loading of translation files
+      .top/.cel/.mrk, the alphabet, the topic and dialogue systems. Do not
+      forget to put the translation files into the Data Files folder!!!
+      (0 = English localization.)
+
+LoadTopdataForPlugins / LoadMarkTopicForPlugins / LoadCellsForPlugins
+  RU: Только для русской локализации!!! Даже при значении 1 не будут работать,
+      если отключен EnableRussianLocalization!!!
+  EN: Only for Russian localization!!! Even with value 1 they will not work
+      if EnableRussianLocalization is disabled!!!
+
+EnableConsole
+  RU: Расширение консоли. Новые команды: .help .version .dump .priority .fps
+  EN: Console extension. New commands: .help .version .dump .priority .fps
+
+EnglishInput
+  RU: Язык ввода текста в игре (русский = 0, английский = 1). Только для
+      русской версии. Не будет работать, если отключен
+      EnableRussianLocalization!!!
+  EN: In-game text input language (Russian = 0, English = 1). Only for the
+      Russian localization. Will not work if EnableRussianLocalization
+      is disabled!!!
+
+Logging
+  RU: Мастер-ключ тишины (1 = писать логи, 0 = полная тишина). При 0 через
+      AngelLogger НЕ пишется НИЧЕГО и папка text_DLL\text_DLL_logs\ не
+      создаётся вовсе: молчат и мониторы сканера, и служебные логи
+      (определение версии, патчи exe, фиксы правил). Не отключает только
+      00_text_dll_first_light.log (базовый «лог первого вздоха» DLL).
+  EN: The master silence switch (1 = write logs, 0 = total silence). With 0
+      AngelLogger writes NOTHING and the text_DLL\text_DLL_logs\ folder is
+      never created: scanner monitors and service logs (version detection,
+      exe patches, rule fixes) are all silent. Only 00_text_dll_first_light.log
+      (the basic DLL "first light" log) is not affected.
+
+================================================================================
+[Rules]
+================================================================================
+
+fix_unarmored_bug
+  RU: Фикс бага бездоспешного боя (навык Unarmored не работал как задумано):
+      отключает неверную ветку движка (jz 0F 84 6B 02 00 00 -> NOP). Если этот
+      участок уже пропатчен (например, Morrowind Code Patch) — патч
+      пропускается, конфликт невозможен.
+  EN: Fixes the unarmored combat bug (the Unarmored skill did not work as
+      intended): disables the faulty engine branch (jz 0F 84 6B 02 00 00 -> NOP).
+      If the site is already patched (e.g. by Morrowind Code Patch) the patch
+      is skipped — no conflict is possible.
+
+FixLevelUpMessages
+  RU: Фикс сообщений окна повышения уровня для русских 1С-сборок. Окно уровня
+      собирает имя ini-секции и ключей из GMST-строк; в русских esm они
+      русские («Повышение уровня» / «Уровень») и не совпадают с [Level Up] /
+      Level2..Level20 в Morrowind.ini — поэтому сообщения о повышении не
+      показывались. Патч подставляет английские строки «Level Up» и «Level»
+      — сообщения снова появляются.
+  EN: Fixes the level-up message window for the Russian 1C builds. The level
+      window builds its ini section/key names from GMST strings; in Russian
+      esm files they are Cyrillic and do not match [Level Up] / Level2..Level20
+      in Morrowind.ini — so the level-up messages never showed. The patch
+      substitutes the English "Level Up" and "Level" strings — the messages
+      appear again.
+
+================================================================================
+[Hotkeys]
+================================================================================
+
+ToggleLayout
+  RU: Клавиша смены раскладки клавиатуры (только для русской версии).
+      По умолчанию стоит левый Alt. Возможные значения (скан-коды):
+        Левый Alt 56, Левый Ctrl 29, Caps Lock 58, Правый Alt 184,
+        Правый Ctrl 157, Правый Shift 54, Scroll Lock 70, Insert 210, Home 199.
+      Для другой клавиши найдите её скан-код в интернете. Предупреждение:
+      игра старенькая, понимает не все клавиши.
+  EN: Keyboard layout switch key (only for the Russian version). Default is
+      Left Alt. Possible values (scan codes):
+        Left Alt 56, Left Ctrl 29, Caps Lock 58, Right Alt 184,
+        Right Ctrl 157, Right Shift 54, Scroll Lock 70, Insert 210, Home 199.
+      For another key find its scan code online. Warning: the game is old and
+      does not understand every key.
+
+================================================================================
+[DeepScanner]
+================================================================================
+
+Enable
+  RU: Главный рубильник Глубинного Сканера (CoreScanner): читает конфигурацию,
+      инициализирует MinHook и запускает активные модули. (1 = включить,
+      0 = выключить.)
+  EN: The main switch of the Deep Scanner (CoreScanner): reads the config,
+      initializes MinHook and starts the enabled modules. (1 = on, 0 = off.)
+
+enableScanner
+  RU: Прежний (legacy) ключ-рубильник; работает так же, как Enable. Если заданы
+      оба — действует Enable.
+  EN: The legacy switch key; works like Enable. If both are set, Enable wins.
+
+EnableAll
+  RU: Включить СРАЗУ ВСЕ 14 модулей сканера (1 = все модули, 0 = только
+      выбранные ниже). Не включает сам рубильник Enable.
+  EN: Turn ON all 14 scanner modules at once (1 = all modules, 0 = only the
+      ones below). Does not override the main Enable switch.
+
+--- Модули Глубинного Сканера (1 = включить, 0 = выключить) / Scanner modules ---
+
+FileSystemMonitor
+  RU: «Разведчик»: перехватывает CreateFileA/CreateFileW. Логирует открытие
+      файлов, системные пути пропускает; отдельно отмечает ошибки
+      «ФАЙЛ НЕ НАЙДЕН».
+  EN: "The Scout": hooks CreateFileA/CreateFileW. Logs file opens (system paths
+      are skipped) and reports FILE NOT FOUND errors.
+
+MemoryMonitor
+  RU: «Монитор Дыхания»: перехватывает VirtualAlloc/HeapAlloc/HeapFree/
+      VirtualFree. Считает вызовы и байты без замедления игры; итоги сессии —
+      в лог при выходе.
+  EN: "The Breath Monitor": hooks VirtualAlloc/HeapAlloc/HeapFree/VirtualFree.
+      Counts calls and bytes without slowing the game down; the session summary
+      is written on exit.
+
+HeapHygiene
+  RU: Гигиена куч после загрузки сейва: возвращает ОС память, которую движок
+      освободил, но не отдал сам (HeapCompact + HeapOptimizeResources +
+      EmptyWorkingSet). Безопасно. 0 = выключено.
+  EN: Heap hygiene after each load: returns to the OS the memory the engine
+      freed but did not release (HeapCompact + HeapOptimizeResources +
+      EmptyWorkingSet). Safe. 0 = off.
+
+WatchdogPrivateMB
+  RU: Сторож памяти: порог PrivateBytes (коммита) в МБ; при превышении в игре
+      всплывает предупреждение «Оперативная память забилась, необходимо
+      перезагрузить игру». 0 = выключено; автопорог: 3500 для MCP, 1900 для
+      чистой игры.
+  EN: Memory watchdog: PrivateBytes (commit) threshold in MB; when exceeded an
+      in-game warning pops up. 0 = off; auto threshold: 3500 with MCP, 1900
+      for vanilla.
+
+SaveInspector
+  RU: Сейв-инспектор: разбирает КАЖДОЕ сохранение (F5/меню/автосейв) и пишет
+      его состав: клетки, трупы, скрипты, глобальные, квесты, карта тумана
+      войны. 0 = выключено.
+  EN: Save inspector: parses EVERY save (F5/menu/autosave) and logs its
+      contents: cells, corpses, scripts, globals, quests, fog-of-war map.
+      0 = off.
+
+MgeFootprintMonitor
+  RU: Пассивный след MGE (без хуков): определяет, системная d3d8.dll или от
+      MGE, наличие d3d9.dll (DXVK) и читает mgeXE.log. Раньше работал всегда;
+      теперь только при 1 (по умолчанию 0 — тишина при выключенных ключах).
+  EN: Passive MGE footprint (no hooks): detects whether d3d8.dll is the system
+      one or MGE's, checks for d3d9.dll (DXVK) and reads mgeXE.log. Previously
+      it always ran; now it runs only when set to 1 (default 0 — silence when
+      keys are off).
+
+GraphicsMonitor
+  RU: «Оптический Нерв»: перехватывает Direct3DCreate8 и методы устройства
+      (Present/Reset/CreateTexture...). Считает кадры, ловит DEVICELOST.
+  EN: "The Optic Nerve": hooks Direct3DCreate8 and device methods
+      (Present/Reset/CreateTexture...). Counts frames, catches DEVICELOST.
+
+AudioMonitor
+  RU: «Отоларинголог»: оборачивает IDirectSound/IDirectSoundBuffer в COM-прокси.
+      Логирует создание буферов (частота/каналы/биты) и Play/Stop/Restore.
+  EN: "The ENT doctor": wraps IDirectSound/IDirectSoundBuffer in a COM proxy.
+      Logs buffer creation (rate/channels/bits) and Play/Stop/Restore.
+
+ModelMonitor
+  RU: «Инспектор Качества»: перехватывает валидатор .nif. Логирует версию
+      каждого NIF и ошибки валидации. (Только M/MT/MTB с проверкой байтов exe.)
+  EN: "The Quality Inspector": hooks the .nif validator. Logs each NIF version
+      and validation errors. (M/MT/MTB only, exe bytes are verified.)
+
+TextureMonitor
+  RU: «Дерматолог»: перехватывает парсер .dds. Логирует размеры и формат
+      текстур, ошибки валидации.
+  EN: "The Dermatologist": hooks the .dds parser. Logs texture size/format and
+      validation errors.
+
+ScriptMonitor
+  RU: «Невролог»: перехватывает тик скрипт-машины. Замеряет время прогона
+      скриптов: медленные (>100 мс) и подозрения на зависание (>3000 мс).
+      (Только MTB 1.6.1820; в 1.2/1.3 отключается сам.)
+  EN: "The Neurologist": hooks the script machine tick. Measures script run
+      time: slow (>100 ms) and possible hangs (>3000 ms). (MTB 1.6.1820 only;
+      disables itself on 1.2/1.3.)
+
+PhysicsMonitor
+  RU: «Вестибулярный аппарат»: перехватывает ячейку коллизионной сетки.
+      Логирует позиции ВНЕ сетки — возможное проваливание сквозь мир.
+  EN: "The Vestibular system": hooks the collision grid cell function. Logs
+      positions OUTSIDE the grid — a possible fall through the world.
+
+ModConflictAnalyzer
+  RU: «Дирижёр модов»: читает порядок загрузки из Morrowind.ini, разбирает
+      .esm/.esp (EspParser) и строит карту конфликтов; отчёт в
+      text_DLL\reports\.
+  EN: "The Mod Conductor": reads the load order from Morrowind.ini, parses
+      .esm/.esp (EspParser) and builds a conflict map; the report goes to
+      text_DLL\reports\.
+
+CorrelationEngine
+  RU: «Пророк»: запускает аналитику на базе EventStream: PatternMatcher
+      (повторяющиеся ошибки, шторм открытий, файлы не найдены),
+      TemporalAnalyzer (пульс событий), ConflictReporter (сводный отчёт о
+      конфликтах).
+  EN: "The Prophet": runs EventStream analytics: PatternMatcher (repeated
+      errors, open-storm, files not found), TemporalAnalyzer (event pulse),
+      ConflictReporter (summary conflict report).
+
+================================================================================
+[Morrowind Engine Diagnostic System]
+================================================================================
+
+MorrowindEngineDiagnostic
+  RU: Включает CrashDumpSystem: при вылете игры пишет текстовый отчёт
+      log_session_crash_<дата>.txt и полный дамп памяти
+      text_DLL\CrashDumps\Morrowind_Crash_<дата>.dmp.
+  EN: Enables CrashDumpSystem: on a game crash it writes a text report
+      log_session_crash_<date>.txt and a full memory dump
+      text_DLL\CrashDumps\Morrowind_Crash_<date>.dmp.
+
+MorrowindEngineNotCriticalWarnings
+  RU: Логирует некритические предупреждения самой игры (консоль и всплывающие
+      сообщения) в log_session_Not_Critical_Warnings_<дата>.txt.
+  EN: Logs the game's own non-critical warnings (console and popup messages) to
+      log_session_Not_Critical_Warnings_<date>.txt.
+
+================================================================================
+[SaveCleaner]
+================================================================================
+
+Enabled
+  RU: Включает очиститель: после КАЖДОГО сохранения (F5, меню, автосейв)
+      проверяет сейв и удаляет грязь. Всё выключено по умолчанию.
+  EN: Enables the cleaner: after EVERY save (F5, menu, autosave) it checks the
+      savegame and removes dirt. Everything is OFF by default.
+
+Log
+  RU: Вести журнал savecleaner.log в папке игры.
+  EN: Write the savecleaner.log journal in the game folder.
+
+Backup
+  RU: Перед перезаписью сейва делать резервную копию <имя>.ess.scbak в папке
+      Saves.
+  EN: Before rewriting a save, make a backup copy <name>.ess.scbak in the
+      Saves folder.
+
+BadDeletes
+  RU: Чинить «битые удаления»: «Deleted»-ссылки в ячейках (причина исчезающих
+      дверей/NPC/предметов).
+  EN: Fix "bad deletes": "Deleted" references in cells (the cause of vanishing
+      doors/NPCs/items).
+
+Rematch
+  RU: Чинить ссылки при смене ПОРЯДКА модов: сверяет каждую ссылку (iObj,iMod)
+      с реальным содержимым модов и переписывает/удаляет протухшие. Итоги:
+      REMATCHED/NO MASTER/DOUBLED в savecleaner.log.
+  EN: Fix references when mod ORDER changes: verifies every reference
+      (iObj,iMod) against the actual mod contents and rewrites/removes stale
+      ones. Results: REMATCHED/NO MASTER/DOUBLED in savecleaner.log.
+
+Orphan
+  RU: Удалять осиротевшие контейнеры (содержимое контейнеров и трупов без
+      самого объекта).
+  EN: Remove orphan contents (container/corpse contents without the object
+      itself).
+
+Debris
+  RU: Удалять мусор удалённых модов: записи (глобалы, заклинания и т.п.), чей
+      мод больше не в списке мастеров сейва.
+  EN: Remove debris of removed mods: records (globals, spells, etc.) whose mod
+      is no longer in the save's master list.
+
+OverLists
+  RU: Удалять продублированные списки уровней (levelled lists, изменённые
+      несколькими модами одновременно).
+  EN: Remove overriding leveled lists (levelled lists changed by several mods
+      at once).
+
+DryRun
+  RU: Режим диагностики: показать в логе, ЧТО было бы удалено, но файл
+      НЕ трогать.
+  EN: Diagnostic mode: show in the log WHAT would be removed, but do NOT touch
+      the file.
