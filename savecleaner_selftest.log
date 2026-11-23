@@ -1,9 +1,0 @@
-SAVECLEANER: rematch: overrides=1 (master 'sc_rt_mini2.esm').
-SAVECLEANER: DOUBLED sc_rematch_cell 1 112 sc_y
-SAVECLEANER: SCPT RNAM sc_rem_script 1 17 -> 2
-SAVECLEANER: REMATCHED sc_rematch_cell 1 17 sc_rem_alpha -> 2
-SAVECLEANER: NO MASTER sc_rematch_cell 1 119 sc_rem_nowhere
-SAVECLEANER: REMATCHED sc_rematch_cell 1 96 sc_rem_dup -> 2
-SAVECLEANER: DOUBLED sc_rematch_cell 1 96 sc_rem_dup
-SAVECLEANER: REMATCHED sc_rematch_cell 1 19 sc_rem_mvrf -> 2
-SAVECLEANER: включЄн Rematch, но база Rematch не готова (loaded=0, valid=0) Ч отказываюсь чистить.
