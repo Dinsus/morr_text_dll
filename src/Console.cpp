@@ -66,7 +66,7 @@ void InitConsole()
         const BYTE consoleSig[6] = { 0x0F, 0x84, 0x18, 0x01, 0x00, 0x00 };
         if (hook_addr_console == 0 || !VerifyBytes(hook_addr_console, consoleSig, 6))
         {
-            WarningPrn("Консоль: байты 1.2.0722 по 0x4F3F10 не совпали, хук НЕ установлен.");
+            WarningPrn(TEXT_RUEN("Консоль: байты 1.2.0722 по 0x4F3F10 не совпали, хук НЕ установлен.", "Console: bytes 1.2.0722 at 0x4F3F10 do not match, hook NOT installed."));
             return;
         }
     }

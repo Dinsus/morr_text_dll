@@ -53,27 +53,32 @@ static BOOL APIENTRY DllMain(HANDLE hModule,
     {
     case DLL_PROCESS_ATTACH:
         
+        // Флаг локализации читаем ПЕРВЫМ — до первого лога: иначе при
+        // EnableRussianLocalization=0 ранние строки first_light уйдут по-русски
+        // (default true из FileListInitializer.cpp:15).
+        g_EnableRussianLocalization = GetPrivateProfileInt("General", "EnableRussianLocalization", 0, ".\\angel.ini");
+
         // --- ЭТАП 0: "ЛОГ ПЕРВОГО ВЗДОХА" ---
         remove("00_text_dll_first_light.log"); // Очищаем старый лог при запуске
-        CreateFirstLightLog("DLL_PROCESS_ATTACH: text.dll успешно загружена в процесс Morrowind.exe.");
+        CreateFirstLightLog(TEXT_RUEN("DLL_PROCESS_ATTACH: text.dll успешно загружена в процесс Morrowind.exe.", "DLL_PROCESS_ATTACH: text.dll successfully loaded into the Morrowind.exe process."));
         g_hModule = (HMODULE)hModule; // Запоминаем себя
         DisableThreadLibraryCalls(g_hModule); // Оптимизация
 
         // --- ЭТАП 1: ЗАПУСК ВСЕХ СИСТЕМ ---
         if (!Initialize())
         {
-            CreateFirstLightLog("ОШИБКА: Initialize() вернула FALSE. Показываю отложенное сообщение и завершаю процесс.");
+            CreateFirstLightLog(TEXT_RUEN("ОШИБКА: Initialize() вернула FALSE. Показываю отложенное сообщение и завершаю процесс.", "ERROR: Initialize() returned FALSE. Showing the deferred message and terminating the process."));
             if (!HasFatalError())
-                ReportFatalError("text.dll: инициализация завершилась ошибкой без подробностей.\nПроверьте 00_text_dll_first_light.log и Angel.ini.");
+                ReportFatalError(TEXT_RUEN("text.dll: инициализация завершилась ошибкой без подробностей.\nПроверьте 00_text_dll_first_light.log и Angel.ini.", "text.dll: initialization failed without details.\nCheck 00_text_dll_first_light.log and Angel.ini."));
             // Окно показывается отдельным потоком: под loader lock нельзя.
             ShowFatalErrorDeferred();
         }
         break;
 
     case DLL_PROCESS_DETACH:
-        CreateFirstLightLog("DLL_PROCESS_DETACH: Morrowind.exe выгружает text.dll. Начинаем процедуру отключения.");
+        CreateFirstLightLog(TEXT_RUEN("DLL_PROCESS_DETACH: Morrowind.exe выгружает text.dll. Начинаем процедуру отключения.", "DLL_PROCESS_DETACH: Morrowind.exe is unloading text.dll. Starting shutdown."));
         Unload();
-        CreateFirstLightLog("DLL_PROCESS_DETACH: Процедура отключения завершена.");
+        CreateFirstLightLog(TEXT_RUEN("DLL_PROCESS_DETACH: Процедура отключения завершена.", "DLL_PROCESS_DETACH: Shutdown complete."));
         break;
     }
     return TRUE;
@@ -90,24 +95,24 @@ extern bool g_EnableRussianLocalization; // Флаг для логирования режима локали
 // --- ГЛАВНАЯ ФУНКЦИЯ ИНИЦИАЛИЗАЦИИ ---
 BOOL PRIVATE Initialize(void)
 {
-    CreateFirstLightLog("Initialize: Начало инициализации...");
+    CreateFirstLightLog(TEXT_RUEN("Initialize: Начало инициализации...", "Initialize: Initialization started..."));
 #ifdef ANGEL_TEST_BUILD
     // Тестовый стенд (только для tools-верификатора ординалов):
     // хост-процессом является test.exe, а не Morrowind.exe, поэтому
     // проверки версии exe пропускаются. Режим принудительно M.
-    CreateFirstLightLog("Initialize: ANGEL_TEST_BUILD - версия exe не проверяется (режим M).");
+    CreateFirstLightLog(TEXT_RUEN("Initialize: ANGEL_TEST_BUILD - версия exe не проверяется (режим M).", "Initialize: ANGEL_TEST_BUILD - exe version is not checked (mode M)."));
     mw_version = MW_MORROWIND;
     if (!InitVanillaData())
     {
-        CreateFirstLightLog("Initialize: ОШИБКА! InitVanillaData() не удалось загрузить ванильные словари.");
+        CreateFirstLightLog(TEXT_RUEN("Initialize: ОШИБКА! InitVanillaData() не удалось загрузить ванильные словари.", "Initialize: ERROR! InitVanillaData() failed to load the vanilla dictionaries."));
         return FALSE;
     }
-    CreateFirstLightLog("Initialize: ANGEL_TEST_BUILD - ванильные словари загружены.");
+    CreateFirstLightLog(TEXT_RUEN("Initialize: ANGEL_TEST_BUILD - ванильные словари загружены.", "Initialize: ANGEL_TEST_BUILD - vanilla dictionaries loaded."));
     // Фаза 5.4: стенд не содержит движка. После словарей принудительно ставим
     // неизвестную версию exe, чтобы движковые мониторы (Model/Script/Physics/
     // Texture) вернули rva=0 и НЕ верифицировали память маленького хоста.
     mw_version = MW_UNKNOWN;
-    CreateFirstLightLog("Initialize: ANGEL_TEST_BUILD - mw_version=MW_UNKNOWN: движковые exe-хуки отключены.");
+    CreateFirstLightLog(TEXT_RUEN("Initialize: ANGEL_TEST_BUILD - mw_version=MW_UNKNOWN: движковые exe-хуки отключены.", "Initialize: ANGEL_TEST_BUILD - mw_version=MW_UNKNOWN: engine exe hooks disabled."));
     if (GetPrivateProfileIntA("Test", "CrashNow", 0, ".\\Angel.ini") != 0)
     {
         // Фаза 1.3: харнесс искусственного краша. Устанавливаем фильтр и падаем,
@@ -115,7 +120,7 @@ BOOL PRIVATE Initialize(void)
         // Крашить ВНУТРИ DllMain нельзя: SEH загрузчика проглотит исключение и
         // LoadLibrary вернёт NULL без вызова нашего фильтра. Поэтому здесь мы
         // только ставим фильтр, а падает хост (he_crash_host) ПОСЛЕ LoadLibrary.
-        CreateFirstLightLog("Initialize: ANGEL_TEST_BUILD - [Test] CrashNow=1: фильтр установлен, хост упадёт после LoadLibrary.");
+        CreateFirstLightLog(TEXT_RUEN("Initialize: ANGEL_TEST_BUILD - [Test] CrashNow=1: фильтр установлен, хост упадёт после LoadLibrary.", "Initialize: ANGEL_TEST_BUILD - [Test] CrashNow=1: filter installed, the host will crash after LoadLibrary."));
         InitCrashDumpSystem();
     }
     if (GetPrivateProfileIntA("Test", "ScannerRun", 0, ".\\Angel.ini") != 0)
@@ -123,7 +128,7 @@ BOOL PRIVATE Initialize(void)
         // Фаза 2.2: стенд проверки сканера БЕЗ Morrowind.exe. Хост (he_load_host)
         // грузит DLL, ждёт и выгружает: InitCoreScanner -> модули -> итоги в Shutdown.
         // Боевые exe-хуки не ставятся (ANGEL_TEST_BUILD).
-        CreateFirstLightLog("Initialize: ANGEL_TEST_BUILD - [Test] ScannerRun=1: запускаю InitCoreScanner.");
+        CreateFirstLightLog(TEXT_RUEN("Initialize: ANGEL_TEST_BUILD - [Test] ScannerRun=1: запускаю InitCoreScanner.", "Initialize: ANGEL_TEST_BUILD - [Test] ScannerRun=1: starting InitCoreScanner."));
         InitCoreScanner();
     }
     if (GetPrivateProfileIntA("Test", "TestNcw", 0, ".\\Angel.ini") != 0)
@@ -132,11 +137,11 @@ BOOL PRIVATE Initialize(void)
         // (AngelLogRaw -> очередь логгера -> файл при выгрузке) и события
         // EventStream (sourceModule=NotCriticalWarnings). Используется с
         // ScannerRun=1: InitCoreScanner уже поднял EventStream.
-        CreateFirstLightLog("Initialize: ANGEL_TEST_BUILD - [Test] TestNcw=1: эмулирую некритичные предупреждения.");
+        CreateFirstLightLog(TEXT_RUEN("Initialize: ANGEL_TEST_BUILD - [Test] TestNcw=1: эмулирую некритичные предупреждения.", "Initialize: ANGEL_TEST_BUILD - [Test] TestNcw=1: emulating non-critical warnings."));
         const char* testPath = "test_ncw_53.txt";
-        AngelLogRaw(testPath, "[TEST] [Источник: Игровая консоль] Первое тестовое предупреждение 5.3");
-        AngelLogRaw(testPath, "[TEST] [Источник: Игровая консоль] Второе тестовое предупреждение 5.3");
-        AngelLogRaw(testPath, "[TEST] [Источник: Всплывающее сообщение] Третье тестовое предупреждение 5.3");
+        AngelLogRaw(testPath, TEXT_RUEN("[TEST] [Источник: Игровая консоль] Первое тестовое предупреждение 5.3", "[TEST] [Source: Game console] First test warning 5.3"));
+        AngelLogRaw(testPath, TEXT_RUEN("[TEST] [Источник: Игровая консоль] Второе тестовое предупреждение 5.3", "[TEST] [Source: Game console] Second test warning 5.3"));
+        AngelLogRaw(testPath, TEXT_RUEN("[TEST] [Источник: Всплывающее сообщение] Третье тестовое предупреждение 5.3", "[TEST] [Source: Popup message] Third test warning 5.3"));
         if (g_eventStreamInitialized)
         {
             LogEvent ev;
@@ -145,7 +150,7 @@ BOOL PRIVATE Initialize(void)
             ev.line = 0;
             _snprintf_s(ev.sourceModule, sizeof(ev.sourceModule), _TRUNCATE, "%s", "NotCriticalWarnings");
             _snprintf_s(ev.functionName, sizeof(ev.functionName), _TRUNCATE, "%s", "TestNcw");
-            _snprintf_s(ev.message, sizeof(ev.message), _TRUNCATE, "%s", "Тестовое событие 5.3");
+            _snprintf_s(ev.message, sizeof(ev.message), _TRUNCATE, "%s", TEXT_RUEN("Тестовое событие 5.3", "Test event 5.3"));
             AddEventToStream(ev);
         }
         FlushAngelLogs(false);
@@ -155,12 +160,12 @@ BOOL PRIVATE Initialize(void)
     remove("NewWarnings.txt"); // Удаляем старый лог ошибок (это можно будет убрать позже)
     if (!DetectVersion())
     {
-        CreateFirstLightLog("Initialize: ОШИБКА! DetectVersion() не смогла определить версию morrowind.exe.");
+        CreateFirstLightLog(TEXT_RUEN("Initialize: ОШИБКА! DetectVersion() не смогла определить версию morrowind.exe.", "Initialize: ERROR! DetectVersion() could not determine the morrowind.exe version."));
         if (!HasFatalError())
-            ReportFatalError("Не удалось определить версию Morrowind.exe.\nЗадайте [General] Version в Angel.ini: M, MT, MB или MTB.");
+            ReportFatalError(TEXT_RUEN("Не удалось определить версию Morrowind.exe.\nЗадайте [General] Version в Angel.ini: M, MT, MB или MTB.", "Failed to determine the Morrowind.exe version.\nSet [General] Version in Angel.ini: M, MT, MB or MTB."));
         return FALSE;
     }
-    CreateFirstLightLog("Initialize: Версия morrowind.exe успешно определена.");
+    CreateFirstLightLog(TEXT_RUEN("Initialize: Версия morrowind.exe успешно определена.", "Initialize: morrowind.exe version determined successfully."));
 #ifdef AngelPROTECT
     if (!CD_Check()) return FALSE;
 #else
@@ -172,19 +177,18 @@ BOOL PRIVATE Initialize(void)
     {
         // Режим M (ванильный Morrowind 1.2.0722): exe сам вызывает наши
         // ординалы 1-5, хуки перевода не нужны. Грузим ванильные словари.
-        CreateFirstLightLog("Initialize: Режим M (ванильный 1.2.0722) - хуки перевода пропущены.");
+        CreateFirstLightLog(TEXT_RUEN("Initialize: Режим M (ванильный 1.2.0722) - хуки перевода пропущены.", "Initialize: Mode M (vanilla 1.2.0722) - translation hooks skipped."));
         if (!InitVanillaData())
         {
-            CreateFirstLightLog("Initialize: ОШИБКА! InitVanillaData() не удалось загрузить ванильные словари.");
+            CreateFirstLightLog(TEXT_RUEN("Initialize: ОШИБКА! InitVanillaData() не удалось загрузить ванильные словари.", "Initialize: ERROR! InitVanillaData() failed to load the vanilla dictionaries."));
             return FALSE;
         }
-        CreateFirstLightLog("Initialize: ванильные словари topdata.bin/celldata.bin загружены.");
+        CreateFirstLightLog(TEXT_RUEN("Initialize: ванильные словари topdata.bin/celldata.bin загружены.", "Initialize: vanilla dictionaries topdata.bin/celldata.bin loaded."));
         // Фаза B (HealthEngine2 B.3): LAlt-переключатель раскладки работает и в
         // режиме M — хуки EnterChar/GetKeyData (адреса 1.2.0722 подтверждены IDA,
         // docs/health-engine2/01-feature-map.md §7; EMS-аналога нет, пропускается).
-        // В M InitDialogEngine не вызывается, поэтому флаг локализации (его
-        // читает InitMWKeyboard) выставляем сами из angel.ini.
-        g_EnableRussianLocalization = GetPrivateProfileInt("General", "EnableRussianLocalization", 0, ".\\angel.ini");
+        // В M InitDialogEngine не вызывается, но флаг локализации уже выставлен
+        // в DllMain (ЭТАП 0) — InitMWKeyboard берёт его оттуда.
         InitMWKeyboard();
 
 	// Фаза E (HealthEngine2 E.1): unarmored-фикс M (VerifyBytes 0F 84 6B 02 00 00 по 0x54157D)
@@ -197,18 +201,18 @@ BOOL PRIVATE Initialize(void)
     {
         if (!InitDialogEngine())
         {
-            CreateFirstLightLog("Initialize: ОШИБКА! InitDialogEngine() не удалось запустить.");
+            CreateFirstLightLog(TEXT_RUEN("Initialize: ОШИБКА! InitDialogEngine() не удалось запустить.", "Initialize: ERROR! InitDialogEngine() failed to start."));
             return FALSE;
         }
-        CreateFirstLightLog("Initialize: InitDialogEngine() успешно запущен.");
+        CreateFirstLightLog(TEXT_RUEN("Initialize: InitDialogEngine() успешно запущен.", "Initialize: InitDialogEngine() started successfully."));
         // --- ЛОГИРОВАНИЕ РЕЖИМА ЛОКАЛИ ---
         if (g_EnableRussianLocalization)
         {
-            CreateFirstLightLog("Initialize: Модуль 'EnableRussianLocalization' АКТИВИРОВАН. (Режим 1С)");
+            CreateFirstLightLog(TEXT_RUEN("Initialize: Модуль 'EnableRussianLocalization' АКТИВИРОВАН. (Режим 1С)", "Initialize: 'EnableRussianLocalization' module ENABLED. (1C mode)"));
         }
         else
         {
-            CreateFirstLightLog("Initialize: Модуль 'EnableRussianLocalization' ОТКЛЮЧЕН. (Международный режим)");
+            CreateFirstLightLog(TEXT_RUEN("Initialize: Модуль 'EnableRussianLocalization' ОТКЛЮЧЕН. (Международный режим)", "Initialize: 'EnableRussianLocalization' module DISABLED. (International mode)"));
         }
 
         FixLoadBsa();
@@ -225,14 +229,14 @@ BOOL PRIVATE Initialize(void)
     // 1. Активируем "Патологоанатома", если он включен
     if (GetPrivateProfileInt("Morrowind Engine Diagnostic System", "MorrowindEngineDiagnostic", 1, ".\\Angel.ini"))
     {
-        CreateFirstLightLog("Initialize: Запуск CrashDumpSystem (Патологоанатом)...");
+        CreateFirstLightLog(TEXT_RUEN("Initialize: Запуск CrashDumpSystem (Патологоанатом)...", "Initialize: Starting CrashDumpSystem (Pathologist)..."));
         InitCrashDumpSystem();
     }
 
     // 2. Активируем "Монитор Здоровья", если он включен
     if (GetPrivateProfileInt("Morrowind Engine Diagnostic System", "MorrowindEngineNotCriticalWarnings", 1, ".\\Angel.ini"))
     {
-        CreateFirstLightLog("Initialize: Запуск InitNotCriticalWarnings (Монитор Здоровья)...");
+        CreateFirstLightLog(TEXT_RUEN("Initialize: Запуск InitNotCriticalWarnings (Монитор Здоровья)...", "Initialize: Starting InitNotCriticalWarnings (Health Monitor)..."));
         InitNotCriticalWarnings();
     }
 
@@ -242,7 +246,7 @@ BOOL PRIVATE Initialize(void)
     // InitConsole для M сам проверяет байты VerifyBytes и мягко отступает.
     if (GetPrivateProfileInt("General", "EnableConsole", 1, ".\\Angel.ini") != 0)
     {
-        CreateFirstLightLog("Initialize: Запуск InitConsole (Модульная Консоль)...");
+        CreateFirstLightLog(TEXT_RUEN("Initialize: Запуск InitConsole (Модульная Консоль)...", "Initialize: Starting InitConsole (Modular Console)..."));
         InitConsole();
     }
 
@@ -251,17 +255,17 @@ BOOL PRIVATE Initialize(void)
     // адресов Morrowind.exe, поэтому сканер работает и в режиме M.
     if ((GetPrivateProfileInt("DeepScanner", "Enable", 0, ".\\Angel.ini") != 0) || (GetPrivateProfileInt("DeepScanner", "enableScanner", 0, ".\\Angel.ini") != 0))
     {
-        CreateFirstLightLog("Initialize: Запуск InitCoreScanner (Глубинный Сканер)...");
+        CreateFirstLightLog(TEXT_RUEN("Initialize: Запуск InitCoreScanner (Глубинный Сканер)...", "Initialize: Starting InitCoreScanner (Deep Scanner)..."));
         InitCoreScanner();
     }
     // 5. SaveCleaner (HealthEngine4): пост-обработка сейвов сразу после записи.
     // Гейт [SaveCleaner] Enabled=0 по умолчанию. Работает во ВСЕХ версиях.
     if (GetPrivateProfileInt("SaveCleaner", "Enabled", 0, ".\\Angel.ini") != 0)
     {
-        CreateFirstLightLog("Initialize: Запуск InitSaveCleaner (SaveCleaner)...");
+        CreateFirstLightLog(TEXT_RUEN("Initialize: Запуск InitSaveCleaner (SaveCleaner)...", "Initialize: Starting InitSaveCleaner (SaveCleaner)..."));
         InitSaveCleaner();
     }
-    CreateFirstLightLog("Initialize: Все системы успешно инициализированы.");
+    CreateFirstLightLog(TEXT_RUEN("Initialize: Все системы успешно инициализированы.", "Initialize: All systems initialized successfully."));
     return TRUE;
 }
 

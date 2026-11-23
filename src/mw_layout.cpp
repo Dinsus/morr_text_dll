@@ -414,21 +414,27 @@ static BOOL ValidateCodeAddresses()
 	{
 		if ( !addresses[i].address )
 		{
-			ReportFatalError( "Адрес '%s' не задан (0). Раскладка Morrowind.exe неполная.\n"
-				"Проверьте [General] Version в Angel.ini.", addresses[i].name );
+			ReportFatalError( TEXT_RUEN( "Адрес '%s' не задан (0). Раскладка Morrowind.exe неполная.\n"
+				"Проверьте [General] Version в Angel.ini.",
+				"Address '%s' is not set (0). Morrowind.exe layout is incomplete.\n"
+				"Check [General] Version in Angel.ini." ), addresses[i].name );
 			return FALSE;
 		}
 		if ( !IsAddressInsideMainImage( addresses[i].address ) )
 		{
-			ReportFatalError( "Адрес '%s' = 0x%08X не принадлежит образу Morrowind.exe.\n"
+			ReportFatalError( TEXT_RUEN( "Адрес '%s' = 0x%08X не принадлежит образу Morrowind.exe.\n"
 				"Похоже, в Angel.ini указана версия от другого exe (Version).",
+				"Address '%s' = 0x%08X is not inside the Morrowind.exe image.\n"
+				"Looks like Angel.ini specifies a version of a different exe (Version)." ),
 				addresses[i].name, addresses[i].address );
 			return FALSE;
 		}
 		if ( addresses[i].executable && !IsAddressExecutable( addresses[i].address ) )
 		{
-			ReportFatalError( "Адрес '%s' = 0x%08X не является исполняемой памятью.\n"
+			ReportFatalError( TEXT_RUEN( "Адрес '%s' = 0x%08X не является исполняемой памятью.\n"
 				"Похоже, в Angel.ini указана версия от другого exe (Version).",
+				"Address '%s' = 0x%08X is not executable memory.\n"
+				"Looks like Angel.ini specifies a version of a different exe (Version)." ),
 				addresses[i].name, addresses[i].address );
 			return FALSE;
 		}
@@ -449,18 +455,23 @@ static BOOL CheckCrcMatchesDeclaredVersion( DWORD crc )
 	{
 		if ( crc == TRIBUNAL_CRC )
 		{
-			ANGEL_LOG( "LAYOUT: CRC 0x%08X подтверждает раскладку Tribunal.", crc );
+			ANGEL_LOG( TEXT_RUEN( "LAYOUT: CRC 0x%08X подтверждает раскладку Tribunal.", "LAYOUT: CRC 0x%08X confirms the Tribunal layout." ), crc );
 			return TRUE;
 		}
 		if ( crc == BLOODMOON_CRC )
 		{
-			ReportFatalError( "CRC Morrowind.exe соответствует Bloodmoon, а в Angel.ini указано Version=MT.\n"
-				"Исправьте на Version=MTB." );
+			ReportFatalError( TEXT_RUEN( "CRC Morrowind.exe соответствует Bloodmoon, а в Angel.ini указано Version=MT.\n"
+				"Исправьте на Version=MTB.",
+				"CRC Morrowind.exe matches Bloodmoon, but Angel.ini says Version=MT.\n"
+				"Change it to Version=MTB." ) );
 			return FALSE;
 		}
-		ReportFatalError( "Не удалось подтвердить раскладку Tribunal: CRC секции .text = 0x%08X\n"
+		ReportFatalError( TEXT_RUEN( "Не удалось подтвердить раскладку Tribunal: CRC секции .text = 0x%08X\n"
 			"не совпал с ожидаемым 0x%08X (Morrowind+Tribunal 1.3.1029).\n"
 			"Если у вас Bloodmoon — поставьте Version=MTB; если ванильная 1С-версия — Version=M.",
+			"Failed to confirm the Tribunal layout: .text section CRC = 0x%08X\n"
+			"does not match the expected 0x%08X (Morrowind+Tribunal 1.3.1029).\n"
+			"If you have Bloodmoon — set Version=MTB; if the vanilla 1C version — Version=M." ),
 			crc, (DWORD)TRIBUNAL_CRC );
 		return FALSE;
 	}
@@ -469,8 +480,10 @@ static BOOL CheckCrcMatchesDeclaredVersion( DWORD crc )
 	{
 		if ( crc == TRIBUNAL_CRC )
 		{
-			ReportFatalError( "CRC Morrowind.exe соответствует Tribunal, а в Angel.ini указано Version=MB/MTB.\n"
-				"Исправьте на Version=MT." );
+			ReportFatalError( TEXT_RUEN( "CRC Morrowind.exe соответствует Tribunal, а в Angel.ini указано Version=MB/MTB.\n"
+				"Исправьте на Version=MT.",
+				"CRC Morrowind.exe matches Tribunal, but Angel.ini says Version=MB/MTB.\n"
+				"Change it to Version=MT." ) );
 			return FALSE;
 		}
 		// CRC Bloodmoon или неизвестен (патченный exe) — байтовые сигнатуры
@@ -482,12 +495,15 @@ static BOOL CheckCrcMatchesDeclaredVersion( DWORD crc )
 	{
 		if ( crc == MORROWIND_1C_CRC )
 		{
-			ANGEL_LOG( "LAYOUT: CRC 0x%08X подтверждает ванильную 1С-версию 1.2.0722 (режим M).", crc );
+			ANGEL_LOG( TEXT_RUEN( "LAYOUT: CRC 0x%08X подтверждает ванильную 1С-версию 1.2.0722 (режим M).", "LAYOUT: CRC 0x%08X confirms the vanilla 1C version 1.2.0722 (mode M)." ), crc );
 			return TRUE;
 		}
-		ReportFatalError( "Не удалось подтвердить ванильную версию Morrowind.exe: CRC секции .text = 0x%08X\n"
+		ReportFatalError( TEXT_RUEN( "Не удалось подтвердить ванильную версию Morrowind.exe: CRC секции .text = 0x%08X\n"
 			"не совпал с ожидаемым 0x%08X (1С 1.2.0722).\n"
 			"Если у вас Tribunal или Bloodmoon, укажите Version=MT или Version=MTB в Angel.ini.",
+			"Failed to confirm the vanilla Morrowind.exe: .text section CRC = 0x%08X\n"
+			"does not match the expected 0x%08X (1C 1.2.0722).\n"
+			"If you have Tribunal or Bloodmoon, set Version=MT or Version=MTB in Angel.ini." ),
 			crc, (DWORD)MORROWIND_1C_CRC );
 		return FALSE;
 	}
@@ -506,23 +522,30 @@ static BOOL ValidateLayout()
 {
 	if ( !hook_addr_EnterChar || !hook_addr_GetKeyData || !gamedatap )
 	{
-		ReportFatalError( "Раскладка Morrowind.exe не инициализирована (нет адресов EnterChar/GetKeyData/gamedatap).\n"
-			"Проверьте [General] Version в Angel.ini. Допустимые значения: M, MT, MB, MTB." );
+		ReportFatalError( TEXT_RUEN( "Раскладка Morrowind.exe не инициализирована (нет адресов EnterChar/GetKeyData/gamedatap).\n"
+			"Проверьте [General] Version в Angel.ini. Допустимые значения: M, MT, MB, MTB.",
+			"Morrowind.exe layout is not initialized (no EnterChar/GetKeyData/gamedatap addresses).\n"
+			"Check [General] Version in Angel.ini. Allowed values: M, MT, MB, MTB." ) );
 		return FALSE;
 	}
 
 	if ( !IsAddressInsideMainImage( (DWORD)gamedatap ) )
 	{
-		ReportFatalError( "Указатель gamedatap = 0x%08X не принадлежит образу Morrowind.exe.\n"
-			"Похоже, в Angel.ini задана неверная версия (Version).", (DWORD)gamedatap );
+		ReportFatalError( TEXT_RUEN( "Указатель gamedatap = 0x%08X не принадлежит образу Morrowind.exe.\n"
+			"Похоже, в Angel.ini задана неверная версия (Version).",
+			"Pointer gamedatap = 0x%08X is not inside the Morrowind.exe image.\n"
+			"Looks like Angel.ini specifies a wrong version (Version)." ), (DWORD)gamedatap );
 		return FALSE;
 	}
 
 	if ( mw_version == MW_MORROWIND )
 	{
-		ReportFatalError( "Раскладка Morrowind.exe: mw_version=M, но запрошена проверка адресов хуков.\n"
+		ReportFatalError( TEXT_RUEN( "Раскладка Morrowind.exe: mw_version=M, но запрошена проверка адресов хуков.\n"
 			"В режиме M хуки не используются — это означает внутренний сбой\n"
-			"порядка проверок в DetectVersion()." );
+			"порядка проверок в DetectVersion().",
+			"Morrowind.exe layout: mw_version=M, but hook address validation was requested.\n"
+			"In mode M hooks are not used — this means an internal failure\n"
+			"of the validation order in DetectVersion()." ) );
 		return FALSE;
 	}
 
@@ -540,10 +563,14 @@ static BOOL ValidateLayout()
 
 		if ( mismatches > 0 )
 		{
-			ReportFatalError( "Не удалось подтвердить версию Morrowind.exe: из %d проверок не совпало %d.\n"
+			ReportFatalError( TEXT_RUEN( "Не удалось подтвердить версию Morrowind.exe: из %d проверок не совпало %d.\n"
 				"Похоже, установлен exe другой версии или его сильно правил сторонний патчер.\n"
 				"Проверьте [General] Version в Angel.ini (MB или MTB).\n"
-				"Подробности — в 00_text_dll_error.log.", BLOODMOON_SIGNATURE_COUNT, mismatches );
+				"Подробности — в 00_text_dll_error.log.",
+				"Failed to confirm the Morrowind.exe version: %d of %d checks mismatched.\n"
+				"Looks like a different exe version is installed or a third-party patcher modified it heavily.\n"
+				"Check [General] Version in Angel.ini (MB or MTB).\n"
+				"Details — in 00_text_dll_error.log." ), BLOODMOON_SIGNATURE_COUNT, mismatches );
 			return FALSE;
 		}
 		return TRUE;
@@ -563,9 +590,12 @@ static BOOL ValidateLayout()
 
 		if ( mismatches > 0 )
 		{
-			ReportFatalError( "Не удалось подтвердить версию Morrowind.exe: из %d проверок Tribunal не совпало %d.\n"
+			ReportFatalError( TEXT_RUEN( "Не удалось подтвердить версию Morrowind.exe: из %d проверок Tribunal не совпало %d.\n"
 				"Ожидается Morrowind+Tribunal 1.3.1029. Если у вас Bloodmoon — поставьте Version=MTB.\n"
-				"Подробности — в 00_text_dll_error.log.", TRIBUNAL_SIGNATURE_COUNT, mismatches );
+				"Подробности — в 00_text_dll_error.log.",
+				"Failed to confirm the Morrowind.exe version: %d of %d Tribunal checks mismatched.\n"
+				"Morrowind+Tribunal 1.3.1029 is expected. If you have Bloodmoon — set Version=MTB.\n"
+				"Details — in 00_text_dll_error.log." ), TRIBUNAL_SIGNATURE_COUNT, mismatches );
 			return FALSE;
 		}
 
@@ -573,14 +603,16 @@ static BOOL ValidateLayout()
 		int matched = CountMatchedSignatures( BLOODMOON_SIGNATURES, BLOODMOON_SIGNATURE_COUNT );
 		if ( matched >= ( BLOODMOON_SIGNATURE_COUNT * 8 ) / 10 )
 		{
-			ReportFatalError( "Похоже, у вас Morrowind с Bloodmoon: совпало %d из %d сигнатур Bloodmoon,\n"
-				"а в Angel.ini указано Version=MT. Исправьте на Version=MTB.", matched, BLOODMOON_SIGNATURE_COUNT );
+			ReportFatalError( TEXT_RUEN( "Похоже, у вас Morrowind с Bloodmoon: совпало %d из %d сигнатур Bloodmoon,\n"
+				"а в Angel.ini указано Version=MT. Исправьте на Version=MTB.",
+				"Looks like you have Morrowind with Bloodmoon: %d of %d Bloodmoon signatures matched,\n"
+				"but Angel.ini says Version=MT. Change it to Version=MTB." ), matched, BLOODMOON_SIGNATURE_COUNT );
 			return FALSE;
 		}
 		return TRUE;
 	}
 
-	ReportFatalError( "Неизвестная раскладка Morrowind.exe (mw_version=%d).", (int)mw_version );
+	ReportFatalError( TEXT_RUEN( "Неизвестная раскладка Morrowind.exe (mw_version=%d).", "Unknown Morrowind.exe layout (mw_version=%d)." ), (int)mw_version );
 	return FALSE;
 }
 
@@ -590,7 +622,7 @@ static BOOL ValidateLayout()
 static BOOL TryAutoDetectLayout()
 {
 	DWORD crc = CalcExeCRC();
-	ANGEL_LOG( "LAYOUT: CRC секции .text = 0x%08X.", crc );
+	ANGEL_LOG( TEXT_RUEN( "LAYOUT: CRC секции .text = 0x%08X.", "LAYOUT: .text section CRC = 0x%08X." ), crc );
 
 	if ( crc == TRIBUNAL_CRC )
 	{
@@ -608,7 +640,7 @@ static BOOL TryAutoDetectLayout()
 	{
 		setup_mw_layout();
 		mw_version = MW_MORROWIND;
-		ANGEL_LOG( "LAYOUT: CRC 0x%08X соответствует ванильной 1С-версии 1.2.0722 — режим M (хуки не требуются).", crc );
+		ANGEL_LOG( TEXT_RUEN( "LAYOUT: CRC 0x%08X соответствует ванильной 1С-версии 1.2.0722 — режим M (хуки не требуются).", "LAYOUT: CRC 0x%08X matches the vanilla 1C version 1.2.0722 — mode M (no hooks required)." ), crc );
 		return TRUE;
 	}
 	if ( crc == (DWORD)MORROWIND_CRC )
@@ -624,16 +656,21 @@ static BOOL TryAutoDetectLayout()
 	setup_bloodmoon_layout();
 	mw_version = MW_BLOODMOON;
 	int matched = CountMatchedSignatures( BLOODMOON_SIGNATURES, BLOODMOON_SIGNATURE_COUNT );
-	ANGEL_LOG( "LAYOUT: CRC неизвестен; сигнатуры Bloodmoon совпали: %d из %d.",
+	ANGEL_LOG( TEXT_RUEN( "LAYOUT: CRC неизвестен; сигнатуры Bloodmoon совпали: %d из %d.",
+						  "LAYOUT: CRC unknown; Bloodmoon signatures matched: %d of %d." ),
 			   matched, BLOODMOON_SIGNATURE_COUNT );
 
 	if ( matched == BLOODMOON_SIGNATURE_COUNT )
 		return ValidateLayout();
 
-	ReportFatalError( "Не удалось определить версию Morrowind.exe: CRC не совпал ни с одной известной,\n"
+	ReportFatalError( TEXT_RUEN( "Не удалось определить версию Morrowind.exe: CRC не совпал ни с одной известной,\n"
 		"а сигнатуры Bloodmoon совпали лишь частично (%d из %d).\n"
 		"Задайте версию вручную в Angel.ini: [General] Version=M (ванильный 1.2.0722),\n"
-		"Version=MT (Tribunal) или Version=MTB (Bloodmoon).", matched, BLOODMOON_SIGNATURE_COUNT );
+		"Version=MT (Tribunal) или Version=MTB (Bloodmoon).",
+		"Failed to determine the Morrowind.exe version: CRC matched none of the known ones,\n"
+		"and the Bloodmoon signatures matched only partially (%d of %d).\n"
+		"Set the version manually in Angel.ini: [General] Version=M (vanilla 1.2.0722),\n"
+		"Version=MT (Tribunal) or Version=MTB (Bloodmoon)." ), matched, BLOODMOON_SIGNATURE_COUNT );
 	return FALSE;
 }
 
@@ -662,12 +699,14 @@ BOOL DetectVersion()
 		}
 		else
 		{
-			ReportFatalError( "Angel.ini: неизвестное значение [General] Version=\"%s\".\n"
-				"Допустимые значения: M, MT, MB, MTB.", configVersion );
+			ReportFatalError( TEXT_RUEN( "Angel.ini: неизвестное значение [General] Version=\"%s\".\n"
+				"Допустимые значения: M, MT, MB, MTB.",
+				"Angel.ini: unknown value [General] Version=\"%s\".\n"
+				"Allowed values: M, MT, MB, MTB." ), configVersion );
 			return FALSE;
 		}
 
-		ANGEL_LOG( "LAYOUT: из Angel.ini выбран Version=%s.", configVersion );
+		ANGEL_LOG( TEXT_RUEN( "LAYOUT: из Angel.ini выбран Version=%s.", "LAYOUT: Version=%s selected from Angel.ini." ), configVersion );
 
 		// CRC считаем один раз: он нужен и для лога, и для проверки Tribunal.
 		exe_crc = CalcExeCRC();
@@ -678,22 +717,23 @@ BOOL DetectVersion()
 		{
 			// Режим M: адресов-хуков нет, структурная проверка не требуется —
 			// версию уже подтвердил CRC в CheckCrcMatchesDeclaredVersion().
-			ANGEL_LOG( "LAYOUT: режим M (ванильный 1.2.0722) подтверждён по CRC; хуки не требуются." );
+			ANGEL_LOG( TEXT_RUEN( "LAYOUT: режим M (ванильный 1.2.0722) подтверждён по CRC; хуки не требуются.", "LAYOUT: mode M (vanilla 1.2.0722) confirmed by CRC; no hooks required." ) );
 			return TRUE;
 		}
 
 		if ( !ValidateLayout() )
 			return FALSE;
 
-		ANGEL_LOG( "LAYOUT: раскладка Version=%s подтверждена по байтам Morrowind.exe.", configVersion );
+		ANGEL_LOG( TEXT_RUEN( "LAYOUT: раскладка Version=%s подтверждена по байтам Morrowind.exe.", "LAYOUT: Version=%s layout confirmed by Morrowind.exe bytes." ), configVersion );
 		return TRUE;
 	}
 
-	ANGEL_LOG( "LAYOUT: [General] Version не задан — автоопределение по CRC." );
+	ANGEL_LOG( TEXT_RUEN( "LAYOUT: [General] Version не задан — автоопределение по CRC.", "LAYOUT: [General] Version is not set — auto-detection by CRC." ) );
 	if ( !TryAutoDetectLayout() )
 		return FALSE;
 
-	ANGEL_LOG( "LAYOUT: версия Morrowind.exe определена автоматически (mw_version=%d, exe_crc=0x%08X).",
+	ANGEL_LOG( TEXT_RUEN( "LAYOUT: версия Morrowind.exe определена автоматически (mw_version=%d, exe_crc=0x%08X).",
+						  "LAYOUT: Morrowind.exe version auto-detected (mw_version=%d, exe_crc=0x%08X)." ),
 			   (int)mw_version, exe_crc );
 	return TRUE;
 }
