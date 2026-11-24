@@ -61,91 +61,143 @@ static const char* StrAt(const BYTE* base, DWORD size, DWORD off)
 	return (const char*)(base + off);
 }
 
-BOOL PRIVATE InitVanillaData()
+// ----------------------------------------------------------------------
+// VanillaFileDictsPlan (24.11.2026, docs\VanillaFileDictsPlan.md):
+// исход бинарного словаря при мягкой загрузке. Отсутствие файла — НЕ
+// ошибка (решения D1/D4/D5), словарь просто остаётся пустым.
+// ----------------------------------------------------------------------
+typedef enum {
+	VANILLA_BIN_OK = 0,        // файл есть и разобран
+	VANILLA_BIN_NOT_FOUND = 1, // файла нет
+	VANILLA_BIN_CORRUPT = 2    // файл есть, но битый — игнорируем
+} VanillaBinStatus;
+
+// Мягкая загрузка topdata.bin (линки топиков). Парсим во временную карту;
+// в g_vanilla_topics переносим ТОЛЬКО полностью корректный результат.
+static VanillaBinStatus TryLoadTopdataBin()
 {
 	DWORD size = 0;
-	BOOL ok = FALSE;
-
-	// --- topdata.bin: линки топиков ---
 	BYTE* top = LoadWholeFile("topdata.bin", &size);
-	if (!top)
-	{
-		ReportFatalError(TEXT_RUEN("text.dll (режим M): не удалось открыть topdata.bin.\n"
-			"Этот файл обязателен для ванильного Morrowind 1.2.0722 (лежит в папке игры).",
-			"text.dll (mode M): failed to open topdata.bin.\n"
-			"This file is required for vanilla Morrowind 1.2.0722 (located in the game folder)."));
-		return FALSE;
-	}
+	if (!top) return VANILLA_BIN_NOT_FOUND;
+
+	std::map<std::string, std::string> parsed;
+	VanillaBinStatus status = VANILLA_BIN_OK;
 	do
 	{
-		if (size < 16) break;
+		if (size < 16) { status = VANILLA_BIN_CORRUPT; break; }
 		DWORD n_names   = *(DWORD*)(top + 0);
 		DWORD off_names = *(DWORD*)(top + 4);
 		DWORD n_pairs   = *(DWORD*)(top + 8);
 		DWORD off_pairs = *(DWORD*)(top + 12);
-		if (off_names + 4 * n_names > size) break;
-		if (off_pairs + 8 * n_pairs > size) break;
-		ok = TRUE;
+		if (off_names + 4 * n_names > size) { status = VANILLA_BIN_CORRUPT; break; }
+		if (off_pairs + 8 * n_pairs > size) { status = VANILLA_BIN_CORRUPT; break; }
 		for (DWORD i = 0; i < n_pairs; i++)
 		{
 			DWORD* pair = (DWORD*)(top + off_pairs + 8 * i);
-			if (pair[1] >= n_names) { ok = FALSE; break; }
+			if (pair[1] >= n_names) { status = VANILLA_BIN_CORRUPT; break; }
 			const char* key = StrAt(top, size, pair[0]);
 			const char* val = StrAt(top, size, *(DWORD*)(top + off_names + 4 * pair[1]));
-			if (!key || !val) { ok = FALSE; break; }
-			g_vanilla_topics[std::string(key)] = std::string(val);
+			if (!key || !val) { status = VANILLA_BIN_CORRUPT; break; }
+			parsed[std::string(key)] = std::string(val);
 		}
 	} while (0);
 	free(top);
-	if (!ok)
-	{
-		ReportFatalError(TEXT_RUEN("topdata.bin повреждён или неверного формата (режим M).", "topdata.bin is corrupted or has an invalid format (mode M)."));
-		return FALSE;
-	}
+	if (status == VANILLA_BIN_OK) g_vanilla_topics.swap(parsed);
+	return status;
+}
 
-	// --- celldata.bin: имена ячеек ---
-	ok = FALSE;
+// Мягкая загрузка celldata.bin (имена ячеек) — тот же контракт.
+static VanillaBinStatus TryLoadCelldataBin()
+{
+	DWORD size = 0;
 	BYTE* cell = LoadWholeFile("celldata.bin", &size);
-	if (!cell)
-	{
-		ReportFatalError(TEXT_RUEN("text.dll (режим M): не удалось открыть celldata.bin.\n"
-			"Этот файл обязателен для ванильного Morrowind 1.2.0722 (лежит в папке игры).",
-			"text.dll (mode M): failed to open celldata.bin.\n"
-			"This file is required for vanilla Morrowind 1.2.0722 (located in the game folder)."));
-		return FALSE;
-	}
+	if (!cell) return VANILLA_BIN_NOT_FOUND;
+
+	std::map<std::string, std::string> parsed;
+	VanillaBinStatus status = VANILLA_BIN_OK;
 	do
 	{
-		if (size < 4) break;
+		if (size < 4) { status = VANILLA_BIN_CORRUPT; break; }
 		DWORD count = *(DWORD*)(cell + 0);
-		if (4 + 8 * count > size) break;
-		ok = TRUE;
+		if (4 + 8 * count > size) { status = VANILLA_BIN_CORRUPT; break; }
 		for (DWORD i = 0; i < count; i++)
 		{
 			DWORD* pair = (DWORD*)(cell + 4 + 8 * i);
 			const char* key = StrAt(cell, size, pair[0]);
 			const char* val = StrAt(cell, size, pair[1]);
-			if (!key || !val) { ok = FALSE; break; }
-			g_vanilla_cells[std::string(key)] = std::string(val);
+			if (!key || !val) { status = VANILLA_BIN_CORRUPT; break; }
+			parsed[std::string(key)] = std::string(val);
 		}
 	} while (0);
 	free(cell);
-	if (!ok)
-	{
-		ReportFatalError(TEXT_RUEN("celldata.bin повреждён или неверного формата (режим M).", "celldata.bin is corrupted or has an invalid format (mode M)."));
-		return FALSE;
-	}
+	if (status == VANILLA_BIN_OK) g_vanilla_cells.swap(parsed);
+	return status;
+}
 
-	// Фаза B (HealthEngine2 B.3, гибрид из docs\\phase-m\\1c-vanilla-analysis.md):
-	// файловые словари .cel/.top/.mrk в приоритете, .bin — fallback.
-	// В режиме M файлы могут отсутствовать (чистые сборки без перевода модов) — мягкий режим.
+BOOL PRIVATE InitVanillaData()
+{
+	// Решения D1-D6 (docs\VanillaFileDictsPlan.md, подтверждены пользователем
+	// 24.11.2026): файловые словари .top/.cel/.mrk (мастер + плагины) — в
+	// приоритете; topdata.bin/celldata.bin — фолбэк ПО ТИПУ (вариант A);
+	// отсутствие всех источников — НЕ ошибка: тихое сообщение и продолжение
+	// загрузки. Ни одного ReportFatalError — все три исхода запускают игру.
 	InitFileLists();
 	bool savedStrict = g_FileLoadersStrict;
 	g_FileLoadersStrict = FALSE;
-	LoadCellData();
-	LoadTopicData();
-	LoadMarkTopicData();
+	// Ключи angel.ini теперь послушны и в M (решение пользователя 24.11.2026,
+	// m02092 — D3 пересмотрено): каждый тип файловых словарей грузится только
+	// при своём ключе = 1 (мастер + плагины); при 0 тип пропускается целиком
+	// с логом. LoadTopdataForPlugins > .top, LoadMarkTopicForPlugins > .mrk,
+	// LoadCellsForPlugins > .cel. Поведение MT/MB не меняется.
+	int loadTopics = GetPrivateProfileInt( "General", "LoadTopdataForPlugins", 0, ".\\angel.ini" );
+	int loadMarks  = GetPrivateProfileInt( "General", "LoadMarkTopicForPlugins", 0, ".\\angel.ini" );
+	int loadCells  = GetPrivateProfileInt( "General", "LoadCellsForPlugins", 0, ".\\angel.ini" );
+	if (loadTopics)
+		LoadTopicData();
+	else
+		CreateFirstLightLog(TEXT_RUEN("Initialize: LoadTopdataForPlugins=0 - файловые словари .top пропущены.", "Initialize: LoadTopdataForPlugins=0 - .top file dictionaries skipped."));
+	if (loadMarks)
+		LoadMarkTopicData();
+	else
+		CreateFirstLightLog(TEXT_RUEN("Initialize: LoadMarkTopicForPlugins=0 - файловые словари .mrk пропущены.", "Initialize: LoadMarkTopicForPlugins=0 - .mrk file dictionaries skipped."));
+	if (loadCells)
+		LoadCellData();
+	else
+		CreateFirstLightLog(TEXT_RUEN("Initialize: LoadCellsForPlugins=0 - файловые словари .cel пропущены.", "Initialize: LoadCellsForPlugins=0 - .cel file dictionaries skipped."));
 	g_FileLoadersStrict = savedStrict;
+
+	// D1 (вариант A): .bin подключается только для тех типов, которые
+	// файловые словари не покрыли.
+	VanillaBinStatus topStatus = VANILLA_BIN_NOT_FOUND;
+	if (top_data.empty())
+		topStatus = TryLoadTopdataBin();
+	VanillaBinStatus cellStatus = VANILLA_BIN_NOT_FOUND;
+	if (cells.empty())
+		cellStatus = TryLoadCelldataBin();
+
+	// Логирование источников в 00_text_dll_first_light.log (D6).
+	if (!top_data.empty())
+		CreateFirstLightLog(TEXT_RUEN("Initialize: топики — из файловых словарей .top.", "Initialize: topics - from .top file dictionaries."));
+	else if (topStatus == VANILLA_BIN_OK)
+		CreateFirstLightLog(TEXT_RUEN("Initialize: топики — из topdata.bin.", "Initialize: topics - from topdata.bin."));
+	else if (topStatus == VANILLA_BIN_CORRUPT)
+		CreateFirstLightLog(TEXT_RUEN("Initialize: topdata.bin повреждён, словарь топиков пуст.", "Initialize: topdata.bin is corrupt, the topic dictionary is empty."));
+	else
+		CreateFirstLightLog(TEXT_RUEN("Initialize: источник топиков не найден.", "Initialize: no topic source found."));
+
+	if (!cells.empty())
+		CreateFirstLightLog(TEXT_RUEN("Initialize: ячейки — из файловых словарей .cel.", "Initialize: cells - from .cel file dictionaries."));
+	else if (cellStatus == VANILLA_BIN_OK)
+		CreateFirstLightLog(TEXT_RUEN("Initialize: ячейки — из celldata.bin.", "Initialize: cells - from celldata.bin."));
+	else if (cellStatus == VANILLA_BIN_CORRUPT)
+		CreateFirstLightLog(TEXT_RUEN("Initialize: celldata.bin повреждён, словарь ячеек пуст.", "Initialize: celldata.bin is corrupt, the cell dictionary is empty."));
+	else
+		CreateFirstLightLog(TEXT_RUEN("Initialize: источник ячеек не найден.", "Initialize: no cell source found."));
+
+	// D5: пустые словари — тихое сообщение, игра продолжает работу
+	// (текст останется непереведённым, как у оригинальной 1С-DLL без словарей).
+	if (top_data.empty() && g_vanilla_topics.empty() && cells.empty() && g_vanilla_cells.empty())
+		CreateFirstLightLog(TEXT_RUEN("Initialize: Файлы перевода не найдены. Игра продолжит работу с непереведённым текстом.", "Initialize: Translation files not found. The game will continue with untranslated text."));
 
 	return TRUE;
 }

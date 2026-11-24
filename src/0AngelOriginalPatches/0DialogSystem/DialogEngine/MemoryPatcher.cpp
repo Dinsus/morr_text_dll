@@ -20,6 +20,17 @@ void ApplyBaseCharTables()
 	newmemcpy( addr_page_break_str, ( DWORD ) sPage, 6 );
 }
 
+// ’ук mark_topic дл€ ¬јЌ»Ћ№Ќќ… 1.2.0722 (режим M). ¬ M переводы раздают
+// ординалы text_1..text_5, но mark_topic (поиск имени топика в тексте
+// страницы журнала/диалога) ординалов не зовЄт Ч он сканирует текст сам,
+// поэтому .mrk-словарь грузилс€, но не примен€лс€. ’ук ставитс€ “ќЋ№ ќ
+// при g_EnableRussianLocalization (вызов Ч в M-ветке morr_text_dll.cpp);
+// карта marktopic уже наполнена файловым блоком InitVanillaData.
+void ApplyVanillaMarkTopicHook()
+{
+	Intercept	( INST_CALL, hook_addr_mark_topic, ( DWORD ) &MarkTopicSTUB, 5);
+}
+
 // Ёта функци€ теперь отвечает “ќЋ№ ќ за модификацию пам€ти.
 void ApplyMemoryPatches()
 {
