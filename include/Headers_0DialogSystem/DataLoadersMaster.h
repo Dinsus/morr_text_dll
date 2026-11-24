@@ -16,6 +16,9 @@ extern bool g_FileLoadersStrict;
 
 // Глобальная функция логирования из morr_text_dll.cpp
 extern void WarningPrn(char* s, ...);
+
+// «Лог первого вздоха» из morr_text_dll.cpp (00_text_dll_first_light.log)
+extern void CreateFirstLightLog(const char* message);
 ////////////////////////////////////////////////////////
 // --- Объявления функций-загрузчиков ---
 ////////////////////////////////////////////////////////
