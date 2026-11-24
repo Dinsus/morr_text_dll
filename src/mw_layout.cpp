@@ -95,6 +95,12 @@ static void setup_mw_layout()
 	hook_addr_enter_menu	= 0x586E60;
 	hook_addr_leave_menu	= 0x586C19;
 	addr_update_ac		= 0x5BEC20;
+
+	// ‘аза F (VanillaMarkTopic): хук mark_topic дл€ ванили 1.2.0722.
+	// јдрес подтверждЄн IDA (docs/VanillaMarkTopic.md): 0x4ABD85 в
+	// sub_4ABD50 Ч полный аналог Bloodmoon-сайта 0x4B1FF5 (sub_4B1FC0);
+	// байты те же: 83 C9 FF 8B FE F2 (SIG_HOOK_ADDR_MARK_TOPIC).
+	hook_addr_mark_topic	= 0x4ABD85;
 }
 
 static void setup_tribunal_layout()

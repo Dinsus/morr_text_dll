@@ -33,8 +33,9 @@ HMODULE g_hModule = NULL; // Память для хранения хэндла нашей DLL
 BOOL PRIVATE Initialize(void);
 BOOL PRIVATE Unload( void );
 
-// Функция для создания "лога первого вздоха"
-static void CreateFirstLightLog(const char* message)
+// Функция для создания "лога первого вздоха" (00_text_dll_first_light.log).
+// Общая для morr_text_dll.cpp и VanillaDataLoader.cpp (см. DataLoadersMaster.h).
+void CreateFirstLightLog(const char* message)
 {
     // Этот лог создаётся самым первым, до всего остального.
     // Он не использует наш AngelLogger, чтобы быть абсолютно независимым.
@@ -90,6 +91,7 @@ extern "C" void EXPORT dummy() {};
 void PrioritySet();
 BOOL InitDialogEngine(void);
 void UnloadDialogEngine(void);
+void ApplyVanillaMarkTopicHook(void);
 extern bool g_EnableRussianLocalization; // Флаг для логирования режима локали
 
 // --- ГЛАВНАЯ ФУНКЦИЯ ИНИЦИАЛИЗАЦИИ ---
@@ -107,7 +109,7 @@ BOOL PRIVATE Initialize(void)
         CreateFirstLightLog(TEXT_RUEN("Initialize: ОШИБКА! InitVanillaData() не удалось загрузить ванильные словари.", "Initialize: ERROR! InitVanillaData() failed to load the vanilla dictionaries."));
         return FALSE;
     }
-    CreateFirstLightLog(TEXT_RUEN("Initialize: ANGEL_TEST_BUILD - ванильные словари загружены.", "Initialize: ANGEL_TEST_BUILD - vanilla dictionaries loaded."));
+    CreateFirstLightLog(TEXT_RUEN("Initialize: ANGEL_TEST_BUILD - словари перевода инициализированы.", "Initialize: ANGEL_TEST_BUILD - translation dictionaries initialized."));
     // Фаза 5.4: стенд не содержит движка. После словарей принудительно ставим
     // неизвестную версию exe, чтобы движковые мониторы (Model/Script/Physics/
     // Texture) вернули rva=0 и НЕ верифицировали память маленького хоста.
@@ -183,7 +185,18 @@ BOOL PRIVATE Initialize(void)
             CreateFirstLightLog(TEXT_RUEN("Initialize: ОШИБКА! InitVanillaData() не удалось загрузить ванильные словари.", "Initialize: ERROR! InitVanillaData() failed to load the vanilla dictionaries."));
             return FALSE;
         }
-        CreateFirstLightLog(TEXT_RUEN("Initialize: ванильные словари topdata.bin/celldata.bin загружены.", "Initialize: vanilla dictionaries topdata.bin/celldata.bin loaded."));
+        CreateFirstLightLog(TEXT_RUEN("Initialize: инициализация словарей перевода завершена (источники указаны выше).", "Initialize: translation dictionaries initialized (sources listed above)."));
+        // Фаза F (VanillaMarkTopic): хук mark_topic для ванили 1.2.0722.
+        // Переводы в M раздают ординалы text_1..text_5, но mark_topic ищет
+        // имена топиков прямо в тексте страницы — ординалов он не зовёт.
+        // Хук ставится только когда ключ LoadMarkTopicForPlugins=1 (ключи
+        // angel.ini теперь послушны и в M); пустая карта (нет .mrk) =
+        // безвредный passthrough.
+        if (g_EnableRussianLocalization && GetPrivateProfileInt( "General", "LoadMarkTopicForPlugins", 0, ".\\angel.ini" ))
+        {
+            ApplyVanillaMarkTopicHook();
+            CreateFirstLightLog(TEXT_RUEN("Initialize: хук mark_topic установлен (ваниль 1.2.0722, .mrk-словарь активен).", "Initialize: mark_topic hook installed (vanilla 1.2.0722, .mrk dictionary active)."));
+        }
         // Фаза B (HealthEngine2 B.3): LAlt-переключатель раскладки работает и в
         // режиме M — хуки EnterChar/GetKeyData (адреса 1.2.0722 подтверждены IDA,
         // docs/health-engine2/01-feature-map.md §7; EMS-аналога нет, пропускается).
