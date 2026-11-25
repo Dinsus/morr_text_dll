@@ -74,6 +74,17 @@ static const CallSiteInfo kSitesMT[] = {
     { 0x56093C, "обновление позиции",          "position update",           "sub_560890" },
 };
 
+// Трибунал 1.4.1313 — 6 сайтов (сетка 0x486340).
+// 1.4.1313: 6 call-сайтов GridCell (docs/phase-mt/tribunal-1.4.1313-layout.md).
+static const CallSiteInfo kSitesMT14[] = {
+    { 0x450BD0, "мир: проверка игрока",        "world: player check",       "sub_44E910" },
+    { 0x5209FD, "движение объекта (ячейка)",   "object movement (cell)",    "sub_51E210" },
+    { 0x538317, "коллизия точки",              "point collision",           "sub_535850" },
+    { 0x54F1B0, "поиск пути",                  "pathfinding",               "sub_54C690" },
+    { 0x55AB66, "обновление объекта",          "object update",             "sub_558130" },
+    { 0x56335C, "обновление позиции",          "position update",           "sub_560890" },
+};
+
 // Бладмун 1.6.1820 — 5 сайтов (сетка 0x488830; «проверка игрока» отсутствует).
 static const CallSiteInfo kSitesMB[] = {
     { 0x523E7D, "движение объекта (ячейка)",   "object movement (cell)",    "sub_523DA0" },
@@ -148,6 +159,7 @@ static DWORD GridCellRva(void)
     {
     case MW_MORROWIND: return 0x082FA0;  // VA 0x482FA0
     case MW_TRIBUNAL:  return 0x083FE0;  // VA 0x483FE0
+    case MW_TRIBUNAL14: return 0x086340;  // 1.4.1313 (VA 0x486340)
     case MW_BLOODMOON: return 0x088830;  // VA 0x488830
     default: return 0;
     }
@@ -164,6 +176,10 @@ static void SetupCallSites(void)
     case MW_TRIBUNAL:
         g_callSites = kSitesMT;
         g_callSiteCount = sizeof(kSitesMT) / sizeof(kSitesMT[0]);
+        break;
+    case MW_TRIBUNAL14:
+        g_callSites = kSitesMT14;
+        g_callSiteCount = sizeof(kSitesMT14) / sizeof(kSitesMT14[0]);
         break;
     case MW_BLOODMOON:
         g_callSites = kSitesMB;

@@ -131,6 +131,12 @@ static const unsigned char kScriptTickSigMT[27] = {
     0xF0, 0xF1, 0x71, 0x00, 0x50, 0x64, 0x89, 0x25, 0x00,
     0x00, 0x00, 0x00, 0x83, 0xEC, 0x08, 0x56, 0x8B, 0xF1
 };
+// 1.4.1313 (SEH 0x721F30, docs/phase-mt/tribunal-1.4.1313-layout.md §5)
+static const unsigned char kScriptTickSigMT14[27] = {
+    0x64, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x6A, 0xFF, 0x68,
+    0x30, 0x1F, 0x72, 0x00, 0x50, 0x64, 0x89, 0x25, 0x00,
+    0x00, 0x00, 0x00, 0x83, 0xEC, 0x08, 0x56, 0x8B, 0xF1
+};
 
 // Общая сигнатура входа инициализатора контекста (16 байт, все 3 версии):
 static const unsigned char kScriptInitSig[16] = {
@@ -264,6 +270,13 @@ static const ScriptVersionLayout kScriptLayoutMT = {
     0x039FC48, 0x039FF60, 4530,
     0xCD0, 0x334
 };
+// 1.4.1313 (docs/phase-mt/tribunal-1.4.1313-layout.md)
+static const ScriptVersionLayout kScriptLayoutMT14 = {
+    0x000F630, 0x00FACA0, 0x00FAC20, 0x00FC950,
+    0x03A0CF4, 0x03C6550, 0x03BE11C, 0x03BE120,
+    0x03A0D58, 0x03A1070, 4530,
+    0xCD0, 0x334
+};
 
 static bool VerifyEngineBytes(const unsigned char* addr, const unsigned char* sig, size_t len)
 {
@@ -297,6 +310,11 @@ static void ScriptTickRvaAndSig(DWORD* rvaOut, const unsigned char** sigOut, siz
         *sigOut = kScriptTickSigMT;
         *sigLenOut = sizeof(kScriptTickSigMT);
         break;
+    case MW_TRIBUNAL14:
+        *rvaOut = kScriptLayoutMT14.tickRva;
+        *sigOut = kScriptTickSigMT14;
+        *sigLenOut = sizeof(kScriptTickSigMT14);
+        break;
     default:
         break;
     }
@@ -309,6 +327,7 @@ static const ScriptVersionLayout* CurrentLayout()
     case MW_BLOODMOON:  return &kScriptLayoutMTB;
     case MW_MORROWIND:  return &kScriptLayoutM;
     case MW_TRIBUNAL:   return &kScriptLayoutMT;
+    case MW_TRIBUNAL14: return &kScriptLayoutMT14;
     default:            return NULL;
     }
 }

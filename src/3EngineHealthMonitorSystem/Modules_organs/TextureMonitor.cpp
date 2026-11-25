@@ -41,6 +41,8 @@ static DDS_PARSE_T pOriginal_DdsParse = NULL;
 //   1.6.1820 RVA 0x2F6570: 6a ff 68 88 4a 73 00 64 a1 00 00 00 00 50 64 89
 static const unsigned char kLoadTextureSigM[16]  = { 0x6A, 0xFF, 0x68, 0x48, 0xEC, 0x71, 0x00, 0x64, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x50, 0x64, 0x89 };
 static const unsigned char kLoadTextureSigMT[16] = { 0x6A, 0xFF, 0x68, 0x88, 0xB5, 0x72, 0x00, 0x64, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x50, 0x64, 0x89 };
+// 1.4.1313 (SEH 0x72E408, docs/phase-mt/tribunal-1.4.1313-layout.md §5)
+static const unsigned char kLoadTextureSigMT14[16] = { 0x6A, 0xFF, 0x68, 0x08, 0xE4, 0x72, 0x00, 0x64, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x50, 0x64, 0x89 };
 static const unsigned char kLoadTextureSigMB[16] = { 0x6A, 0xFF, 0x68, 0x88, 0x4A, 0x73, 0x00, 0x64, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x50, 0x64, 0x89 };
 typedef int(__fastcall* LOAD_TEXTURE_T)(void* self, void* edxUnused, LPCSTR lpText, int a3);
 static LOAD_TEXTURE_T pOriginal_LoadTexture = NULL;
@@ -63,6 +65,8 @@ static RELEASE_TEXTURE_T pOriginal_ReleaseTexture = NULL;
 //   1.6.1820 RVA 0x2D5240: 6a ff 68 5e 32 73 00
 static const unsigned char kWrapDtorSigM[7]  = { 0x6A, 0xFF, 0x68, 0x1E, 0xD4, 0x71, 0x00 };
 static const unsigned char kWrapDtorSigMT[7] = { 0x6A, 0xFF, 0x68, 0x5E, 0x9D, 0x72, 0x00 };
+// 1.4.1313 (SEH 0x72CBDE, docs/phase-mt/tribunal-1.4.1313-layout.md §5)
+static const unsigned char kWrapDtorSigMT14[7] = { 0x6A, 0xFF, 0x68, 0xDE, 0xCB, 0x72, 0x00 };
 static const unsigned char kWrapDtorSigMB[7] = { 0x6A, 0xFF, 0x68, 0x5E, 0x32, 0x73, 0x00 };
 typedef void (__fastcall* TEX_WRAP_DTOR_T)(void* self, void* edxUnused);
 static TEX_WRAP_DTOR_T pOriginal_WrapperDtor = NULL;
@@ -289,6 +293,7 @@ static DWORD DdsParseRva(void)
     {
     case MW_MORROWIND: return 0x2F2670;  // 1.2.0722 (VA 0x6F2670)
     case MW_TRIBUNAL:  return 0x2FEF90;  // 1.3.1029 (VA 0x6FEF90)
+    case MW_TRIBUNAL14: return 0x301620;  // 1.4.1313 (VA 0x701620)
     case MW_BLOODMOON: return 0x307C10;  // 1.6.1820 (VA 0x707C10)
     default: return 0;
     }
@@ -300,6 +305,7 @@ static DWORD LoadTextureRva(void)
     {
     case MW_MORROWIND: return 0x2E0FE0;  // 1.2.0722 (VA 0x6E0FE0)
     case MW_TRIBUNAL:  return 0x2ED900;  // 1.3.1029 (VA 0x6ED900)
+    case MW_TRIBUNAL14: return 0x2EFED0;  // 1.4.1313 (VA 0x6EFED0)
     case MW_BLOODMOON: return 0x2F6570;  // 1.6.1820 (VA 0x6F6570)
     default: return 0;
     }
@@ -311,6 +317,7 @@ static DWORD ReleaseTextureRva(void)
     {
     case MW_MORROWIND: return 0x2C95C0;  // 1.2.0722 (VA 0x6C95C0)
     case MW_TRIBUNAL:  return 0x2D5EA0;  // 1.3.1029 (VA 0x6D5EA0)
+    case MW_TRIBUNAL14: return 0x2D85C0;  // 1.4.1313 (VA 0x6D85C0)
     case MW_BLOODMOON: return 0x2DEB80;  // 1.6.1820 (VA 0x6DEB80)
     default: return 0;
     }
@@ -322,6 +329,7 @@ static DWORD WrapperDtorRva(void)
     {
     case MW_MORROWIND: return 0x2BFBF0;  // 1.2.0722 (VA 0x6BFBF0)
     case MW_TRIBUNAL:  return 0x2CC470;  // 1.3.1029 (VA 0x6CC470)
+    case MW_TRIBUNAL14: return 0x2CEB10;  // 1.4.1313 (VA 0x6CEB10)
     case MW_BLOODMOON: return 0x2D5240;  // 1.6.1820 (VA 0x6D5240)
     default: return 0;
     }
@@ -333,6 +341,7 @@ static const unsigned char* WrapDtorSigForVersion(void)
     {
     case MW_MORROWIND: return kWrapDtorSigM;
     case MW_TRIBUNAL:  return kWrapDtorSigMT;
+    case MW_TRIBUNAL14: return kWrapDtorSigMT14;
     case MW_BLOODMOON: return kWrapDtorSigMB;
     default: return NULL;
     }
@@ -344,6 +353,7 @@ static const unsigned char* LoadTextureSigForVersion(void)
     {
     case MW_MORROWIND: return kLoadTextureSigM;
     case MW_TRIBUNAL:  return kLoadTextureSigMT;
+    case MW_TRIBUNAL14: return kLoadTextureSigMT14;
     case MW_BLOODMOON: return kLoadTextureSigMB;
     default: return NULL;
     }

@@ -109,9 +109,12 @@ struct FsBsaLayout
 };
 static const unsigned char kBsaReaderSigM[]  = { 0x64,0xA1,0x00,0x00,0x00,0x00,0x6A,0xFF,0x68,0x6C,0x53,0x71,0x00,0x50,0x64,0x89 };
 static const unsigned char kBsaReaderSigMT[] = { 0x64,0xA1,0x00,0x00,0x00,0x00,0x6A,0xFF,0x68,0x1C,0x1C,0x72,0x00,0x50,0x64,0x89 };
+static const unsigned char kBsaReaderSigMT14[] = { 0x64,0xA1,0x00,0x00,0x00,0x00,0x6A,0xFF,0x68,0x9C,0x4A,0x72,0x00,0x50,0x64,0x89 };
 static const unsigned char kBsaReaderSigMB[] = { 0x64,0xA1,0x00,0x00,0x00,0x00,0x6A,0xFF,0x68,0x6C,0xB0,0x72,0x00,0x50,0x64,0x89 };
 static const FsBsaLayout kBsaLayoutM  = { 0x75B10, 16, kBsaReaderSigM };
 static const FsBsaLayout kBsaLayoutMT = { 0x76140, 16, kBsaReaderSigMT };
+// 1.4.1313: SEH 0x724A9C; старый MT-сиг не матчится
+static const FsBsaLayout kBsaLayoutMT14 = { 0x783D0, 16, kBsaReaderSigMT14 };
 static const FsBsaLayout kBsaLayoutMB = { 0x7A810, 16, kBsaReaderSigMB };
 /////////////////////////////////////////////////////////////////////////////
 // G.2: FsDecodeAccess / FsDispositionName
@@ -620,6 +623,7 @@ void InitFileSystemMonitor()
         {
         case MW_MORROWIND: lay = &kBsaLayoutM; break;
         case MW_TRIBUNAL:  lay = &kBsaLayoutMT; break;
+        case MW_TRIBUNAL14: lay = &kBsaLayoutMT14; break;
         case MW_BLOODMOON: lay = &kBsaLayoutMB; break;
         default:           lay = NULL; break;
         }

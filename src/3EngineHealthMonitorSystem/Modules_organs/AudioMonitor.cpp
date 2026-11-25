@@ -47,6 +47,8 @@ static volatile LONG g_audioLogged = 0;
 /////////////////////////////////////////////////////////////////////////////
 static const unsigned char kSoundLoadSigM[16]  = { 0x6A, 0xFF, 0x68, 0xBC, 0x21, 0x71, 0x00, 0x64, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x50, 0x64, 0x89 };
 static const unsigned char kSoundLoadSigMT[16] = { 0x6A, 0xFF, 0x68, 0x6C, 0xEA, 0x71, 0x00, 0x64, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x50, 0x64, 0x89 };
+// 1.4.1313: тот же пролог, SEH 0x7217AC
+static const unsigned char kSoundLoadSigMT14[16] = { 0x6A, 0xFF, 0x68, 0xAC, 0x17, 0x72, 0x00, 0x64, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x50, 0x64, 0x89 };
 static const unsigned char kSoundLoadSigMB[16] = { 0x6A, 0xFF, 0x68, 0xCC, 0x7C, 0x72, 0x00, 0x64, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x50, 0x64, 0x89 };
 // void* __thiscall (self=ECX, FileName и a3 на стеке) Ч эмулируем fastcall.
 typedef void* (__fastcall* SOUND_LOAD_T)(void* self, void* edxUnused, char* FileName, char a3);
@@ -623,6 +625,7 @@ static DWORD SoundLoadRva(void)
     {
     case MW_MORROWIND: return 0x1DB0;  // 1.2.0722 (VA 0x401DB0)
     case MW_TRIBUNAL:  return 0x1E20;  // 1.3.1029 (VA 0x401E20)
+    case MW_TRIBUNAL14: return 0x1E40;  // 1.4.1313 (VA 0x401E40)
     case MW_BLOODMOON: return 0x1DB0;  // 1.6.1820 (VA 0x401DB0)
     default: return 0;
     }
@@ -633,6 +636,7 @@ static const unsigned char* SoundLoadSigForVersion(void)
     {
     case MW_MORROWIND: return kSoundLoadSigM;
     case MW_TRIBUNAL:  return kSoundLoadSigMT;
+    case MW_TRIBUNAL14: return kSoundLoadSigMT14;
     case MW_BLOODMOON: return kSoundLoadSigMB;
     default: return NULL;
     }

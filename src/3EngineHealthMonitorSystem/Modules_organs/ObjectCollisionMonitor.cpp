@@ -49,6 +49,7 @@ static DWORD ObjCellSwitchRva(void)
     {
     case MW_MORROWIND: return 0x152410;  // VA 0x552410
     case MW_TRIBUNAL:  return 0x158010;  // VA 0x558010
+    case MW_TRIBUNAL14: return 0x15AA00;  // 1.4.1313 (VA 0x55AA00)
     case MW_BLOODMOON: return 0x15ECB0;  // VA 0x55ECB0
     default: return 0;
     }
@@ -60,6 +61,7 @@ static DWORD SphereQueryRva(void)
     {
     case MW_MORROWIND: return 0x12FD60;  // VA 0x52FD60
     case MW_TRIBUNAL:  return 0x135850;  // VA 0x535850
+    case MW_TRIBUNAL14: return 0x1382D0;  // 1.4.1313 (VA 0x5382D0)
     case MW_BLOODMOON: return 0x13BAA0;  // VA 0x53BAA0
     default: return 0;
     }
@@ -72,6 +74,7 @@ static DWORD PhysicsWorldRva(void)
     {
     case MW_MORROWIND: return 0x3B67A0;  // VA 0x7B67A0
     case MW_TRIBUNAL:  return 0x3BCE20;  // VA 0x7BCE20
+    case MW_TRIBUNAL14: return 0x3BE120;  // 1.4.1313 (VA 0x7BE120)
     case MW_BLOODMOON: return 0x3C67E0;  // VA 0x7C67E0
     default: return 0;
     }

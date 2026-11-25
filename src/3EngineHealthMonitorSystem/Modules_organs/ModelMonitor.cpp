@@ -27,9 +27,13 @@ static const unsigned char kNifValidateSig[27] = {
 // G.2: сигнатуры (16 байт, SEH-прологи, rel32-обработчик различается по версиям).
 static const unsigned char kGetModelSigM[16]  = { 0x64,0xA1,0x00,0x00,0x00,0x00,0x6A,0xFF,0x68,0x3B,0x77,0x71,0x00,0x50,0x64,0x89 };
 static const unsigned char kGetModelSigMT[16] = { 0x64,0xA1,0x00,0x00,0x00,0x00,0x6A,0xFF,0x68,0x3B,0x40,0x72,0x00,0x50,0x64,0x89 };
+// 1.4.1313: тот же пролог, SEH 0x726EBB
+static const unsigned char kGetModelSigMT14[16] = { 0x64,0xA1,0x00,0x00,0x00,0x00,0x6A,0xFF,0x68,0xBB,0x6E,0x72,0x00,0x50,0x64,0x89 };
 static const unsigned char kGetModelSigMB[16] = { 0x64,0xA1,0x00,0x00,0x00,0x00,0x6A,0xFF,0x68,0xAB,0xD4,0x72,0x00,0x50,0x64,0x89 };
 static const unsigned char kCreateModelSigM[16]  = { 0x6A,0xFF,0x68,0xE5,0x76,0x71,0x00,0x64,0xA1,0x00,0x00,0x00,0x00,0x50,0x64,0x89 };
 static const unsigned char kCreateModelSigMT[16] = { 0x6A,0xFF,0x68,0xE5,0x3F,0x72,0x00,0x64,0xA1,0x00,0x00,0x00,0x00,0x50,0x64,0x89 };
+// 1.4.1313: тот же пролог, SEH 0x726E65
+static const unsigned char kCreateModelSigMT14[16] = { 0x6A,0xFF,0x68,0x65,0x6E,0x72,0x00,0x64,0xA1,0x00,0x00,0x00,0x00,0x50,0x64,0x89 };
 static const unsigned char kCreateModelSigMB[16] = { 0x6A,0xFF,0x68,0x55,0xD4,0x72,0x00,0x64,0xA1,0x00,0x00,0x00,0x00,0x50,0x64,0x89 };
 
 // G.4 (слепые зоны): сигнатура удаления модели из хэш-мапы (16 байт, общая для трёх версий).
@@ -214,6 +218,7 @@ static DWORD NifValidateRva(void)
     {
     case MW_MORROWIND: return 0x2AE290;  // 1.2.0722 (VA 0x6AE290)
     case MW_TRIBUNAL:  return 0x2BAA60;  // 1.3.1029 (VA 0x6BAA60)
+    case MW_TRIBUNAL14: return 0x2BD250;  // 1.4.1313 (VA 0x6BD250)
     case MW_BLOODMOON: return 0x2C3790;  // 1.6.1820 (VA 0x6C3790)
     default: return 0;
     }
@@ -225,6 +230,7 @@ static DWORD GetModelRva(void)
     {
     case MW_MORROWIND: return 0x0E68D0;  // 1.2.0722 (VA 0x4E68D0)
     case MW_TRIBUNAL:  return 0x0E8BC0;  // 1.3.1029 (VA 0x4E8BC0)
+    case MW_TRIBUNAL14: return 0x0EB2F0;  // 1.4.1313 (VA 0x4EB2F0)
     case MW_BLOODMOON: return 0x0EE0A0;  // 1.6.1820 (VA 0x4EE0A0)
     default: return 0;
     }
@@ -236,6 +242,7 @@ static DWORD CreateModelRva(void)
     {
     case MW_MORROWIND: return 0x0E5F30;  // 1.2.0722 (VA 0x4E5F30)
     case MW_TRIBUNAL:  return 0x0E8200;  // 1.3.1029 (VA 0x4E8200)
+    case MW_TRIBUNAL14: return 0x0EA930;  // 1.4.1313 (VA 0x4EA930)
     case MW_BLOODMOON: return 0x0ED6C0;  // 1.6.1820 (VA 0x4ED6C0)
     default: return 0;
     }
@@ -247,6 +254,7 @@ static DWORD RemoveModelRva(void)
     {
     case MW_MORROWIND: return 0x0EA290;  // 1.2.0722 (VA 0x4EA290)
     case MW_TRIBUNAL:  return 0x0EC780;  // 1.3.1029 (VA 0x4EC780)
+    case MW_TRIBUNAL14: return 0x0EEE10;  // 1.4.1313 (VA 0x4EEE10)
     case MW_BLOODMOON: return 0x0F1BB0;  // 1.6.1820 (VA 0x4F1BB0)
     default: return 0;
     }
@@ -258,6 +266,7 @@ static DWORD ModelReleaseRva(void)
     {
     case MW_MORROWIND: return 0x0E4270;  // 1.2.0722 (VA 0x4E4270)
     case MW_TRIBUNAL:  return 0x0E6540;  // 1.3.1029 (VA 0x4E6540)
+    case MW_TRIBUNAL14: return 0x0E8A60;  // 1.4.1313 (VA 0x4E8A60)
     case MW_BLOODMOON: return 0x0EBA00;  // 1.6.1820 (VA 0x4EBA00)
     default: return 0;
     }
@@ -269,6 +278,7 @@ static const unsigned char* GetModelSig(void)
     {
     case MW_MORROWIND: return kGetModelSigM;
     case MW_TRIBUNAL:  return kGetModelSigMT;
+    case MW_TRIBUNAL14: return kGetModelSigMT14;
     case MW_BLOODMOON: return kGetModelSigMB;
     default: return NULL;
     }
@@ -280,6 +290,7 @@ static const unsigned char* CreateModelSig(void)
     {
     case MW_MORROWIND: return kCreateModelSigM;
     case MW_TRIBUNAL:  return kCreateModelSigMT;
+    case MW_TRIBUNAL14: return kCreateModelSigMT14;
     case MW_BLOODMOON: return kCreateModelSigMB;
     default: return NULL;
     }
