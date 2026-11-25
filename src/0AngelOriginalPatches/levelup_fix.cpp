@@ -65,6 +65,16 @@ void FixLevelUpMessages(void)
 		{ MW_TRIBUNAL, 0x005D114F, (BYTE*)"\xB8\x96\x00\x00\x00", 5, (BYTE*)"\xB8\xB9\x00\x00\x00" },
 		{ MW_TRIBUNAL, 0x005D1596, (BYTE*)"\xB8\x96\x00\x00\x00", 5, (BYTE*)"\xB8\xB9\x00\x00\x00" },
 		{ MW_TRIBUNAL, 0x005D15CE, (BYTE*)"\xC7\x44\x24\x18\x96\x00\x00\x00", 8, (BYTE*)"\xC7\x44\x24\x18\xB9\x00\x00\x00" }, // attr col mov [esp+18h],96h -> B9h
+		// 1.4.1313 (Tribunal, патч 1.4): sub_5D33B0 (окно уровня, +0x2AE0 от 1.3), загрузчик sub_40F950
+		{ MW_TRIBUNAL14, 0x005D358B, (BYTE*)"\x8B\x0D\x1C\xE1\x7B\x00\x68\xA7\x02\x00\x00\xE8\xB5\xC3\xE3\xFF", 16, (BYTE*)"\xB8\x68\x8B\x79\x00\x90\x90\x90\x90\x90\x90\x90\x90\x90\x90\x90" }, // секция: GMST(679) -> mov eax, "Level Up" (0x798B68)
+		{ MW_TRIBUNAL14, 0x005D35A7, (BYTE*)"\x8B\x0D\x1C\xE1\x7B\x00\x68\x98\x03\x00\x00\xE8\x99\xC3\xE3\xFF", 16, (BYTE*)"\xB8\x17\xED\x76\x00\x90\x90\x90\x90\x90\x90\x90\x90\x90\x90\x90" }, // ключ: GMST(920) -> mov eax, "Level" (0x76ED17)
+		{ MW_TRIBUNAL14, 0x005D35D9, (BYTE*)"\xB8\x90\x01\x00\x00", 5, (BYTE*)"\xB8\xD6\x01\x00\x00" }, // maxWidth window 400 -> 470
+		{ MW_TRIBUNAL14, 0x005D35ED, (BYTE*)"\xB8\x90\x01\x00\x00", 5, (BYTE*)"\xB8\xD6\x01\x00\x00" }, // autoWidth window
+		{ MW_TRIBUNAL14, 0x005D385F, (BYTE*)"\xB8\x90\x01\x00\x00", 5, (BYTE*)"\xB8\xD6\x01\x00\x00" }, // autoWidth multiplier row
+		{ MW_TRIBUNAL14, 0x005D3BA0, (BYTE*)"\xB8\x96\x00\x00\x00", 5, (BYTE*)"\xB8\xB9\x00\x00\x00" }, // attr col mov eax,96h -> B9h
+		{ MW_TRIBUNAL14, 0x005D3C2F, (BYTE*)"\xB8\x96\x00\x00\x00", 5, (BYTE*)"\xB8\xB9\x00\x00\x00" },
+		{ MW_TRIBUNAL14, 0x005D4076, (BYTE*)"\xB8\x96\x00\x00\x00", 5, (BYTE*)"\xB8\xB9\x00\x00\x00" },
+		{ MW_TRIBUNAL14, 0x005D40AE, (BYTE*)"\xC7\x44\x24\x18\x96\x00\x00\x00", 8, (BYTE*)"\xC7\x44\x24\x18\xB9\x00\x00\x00" }, // attr col mov [esp+18h],96h -> B9h
 		{ MW_MORROWIND, 0x005C9AA9, (BYTE*)"\xB8\x90\x01\x00\x00", 5, (BYTE*)"\xB8\xD6\x01\x00\x00" }, // maxWidth window 400 -> 470
 		{ MW_MORROWIND, 0x005C9ABD, (BYTE*)"\xB8\x90\x01\x00\x00", 5, (BYTE*)"\xB8\xD6\x01\x00\x00" }, // autoWidth window
 		{ MW_MORROWIND, 0x005C9D2F, (BYTE*)"\xB8\x90\x01\x00\x00", 5, (BYTE*)"\xB8\xD6\x01\x00\x00" }, // autoWidth multiplier row

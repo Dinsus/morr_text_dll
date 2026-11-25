@@ -97,6 +97,30 @@ static void NoCDPatchTribunal()
 	}
 }
 
+// Отключение проверки диска и пропуск роликов с CD в Morrowind+Tribunal 1.4.1313
+// (официальный патч Bethesda 1.4). Найдено через IDA (те же узлы, что в 1.3.1029,
+// сдвиги неравномерные: функция диска 0x416BD0 (+0x80 от 1.3 0x416B50), плеер
+// sub_424580 (+0x40 от 1.3 sub_424540), буква CD byte_7BE6CC).
+// См. docs/phase-mt/tribunal-1.4.1313-layout.md.
+static void NoCDPatchTribunal14()
+{
+	struct { DWORD addr; const BYTE* from; int flen; const BYTE* to; } p[] = {
+		{ 0x00416C2B, (BYTE*)"\x74\x5D", 2, (BYTE*)"\x90\x90" },                        // jz -> nop
+		{ 0x00416C82, (BYTE*)"\x8A\x44\x24\x13", 4, (BYTE*)"\xB0\x01\x90\x90" },    // mov al,1
+		{ 0x00416CFB, (BYTE*)"\xA0\xCC\xE6\x7B\x00", 5, (BYTE*)"\xB0\x01\x90\x90\x90" },
+		{ 0x004245F8, (BYTE*)"\xE8\x73\x02\x05\x00", 5, (BYTE*)"\x90\x90\x90\x90\x90" }, // call sub_474870 -> nop
+		{ 0x00424601, (BYTE*)"\xC7\x46\x4C\x01\x00\x00\x00", 7, (BYTE*)"\xC7\x46\x4C\x05\x00\x00\x00" }, // state 1 -> 5
+		{ 0x00424779, (BYTE*)"\xE8\xF2\x00\x05\x00", 5, (BYTE*)"\x90\x90\x90\x90\x90" }, // call sub_474870 -> nop
+	};
+	for (int i = 0; i < 6; i++)
+	{
+		if (VerifyBytes(p[i].addr, p[i].from, p[i].flen))
+			newmemcpy(p[i].addr, (DWORD)p[i].to, p[i].flen);
+		else
+			ANGEL_LOG(TEXT_RUEN("NoCDPatchTribunal14: байты по 0x%08X не совпали - патч пропущен.", "NoCDPatchTribunal14: bytes at 0x%08X did not match - patch skipped."), p[i].addr);
+	}
+}
+
 // Локальный путь роликов для ванили 1.2.0722 и Tribunal 1.3.1029.
 // Плееры этих exe ищут .bik ТОЛЬКО на CD ("%c:\Video\%s", буква из
 // byte_7B6D4C/byte_7BD3CC); локальную папку Data Files\Video умеет только
@@ -174,6 +198,28 @@ static void MoviePathPatchTribunal()
 		ReplaceCode( INST_CALL, 0x0042471C, ( DWORD ) &MoviePathSTUB, 6 );
 	else
 		ANGEL_LOG( TEXT_RUEN( "MoviePathPatchTribunal: байты по 0x0042471C не совпали - узел пропущен.", "MoviePathPatchTribunal: bytes at 0x0042471C did not match - node skipped." ) );
+}
+
+// Локальный путь роликов для Morrowind+Tribunal 1.4.1313.
+// Те же 4 узла, что в 1.3.1029, но буква CD byte_7BE6CC и sprintf IAT 0x73F274.
+static void MoviePathPatchTribunal14()
+{
+	if ( VerifyBytes( 0x004245C5, (BYTE*)"\xA0\xCC\xE6\x7B\x00", 5 ) )
+		newmemcpy( 0x004245C5, (DWORD)"\xB0\x43\x90\x90\x90", 5 ); // mov al,'C'
+	else
+		ANGEL_LOG( TEXT_RUEN( "MoviePathPatchTribunal14: байты по 0x004245C5 не совпали - узел пропущен.", "MoviePathPatchTribunal14: bytes at 0x004245C5 did not match - node skipped." ) );
+	if ( VerifyBytes( 0x00424746, (BYTE*)"\xA0\xCC\xE6\x7B\x00", 5 ) )
+		newmemcpy( 0x00424746, (DWORD)"\xB0\x43\x90\x90\x90", 5 ); // mov al,'C'
+	else
+		ANGEL_LOG( TEXT_RUEN( "MoviePathPatchTribunal14: байты по 0x00424746 не совпали - узел пропущен.", "MoviePathPatchTribunal14: bytes at 0x00424746 did not match - node skipped." ) );
+	if ( VerifyBytes( 0x004245D9, (BYTE*)"\xFF\x15\x74\xF2\x73\x00", 6 ) )
+		ReplaceCode( INST_CALL, 0x004245D9, ( DWORD ) &MoviePathSTUB, 6 );
+	else
+		ANGEL_LOG( TEXT_RUEN( "MoviePathPatchTribunal14: байты по 0x004245D9 не совпали - узел пропущен.", "MoviePathPatchTribunal14: bytes at 0x004245D9 did not match - node skipped." ) );
+	if ( VerifyBytes( 0x0042475C, (BYTE*)"\xFF\x15\x74\xF2\x73\x00", 6 ) )
+		ReplaceCode( INST_CALL, 0x0042475C, ( DWORD ) &MoviePathSTUB, 6 );
+	else
+		ANGEL_LOG( TEXT_RUEN( "MoviePathPatchTribunal14: байты по 0x0042475C не совпали - узел пропущен.", "MoviePathPatchTribunal14: bytes at 0x0042475C did not match - node skipped." ) );
 }
 
 
@@ -341,6 +387,42 @@ static void VideoPatchTribunal()
 	else
 		ANGEL_LOG(TEXT_RUEN("VideoPatchTribunal: байты по 0x00646C16 не совпали (возможно, уже пропатчено MCP) - узел пропущен.", "VideoPatchTribunal: bytes at 0x00646C16 did not match (possibly already patched by MCP) - node skipped."));
 }
+
+// Поддержка HD-роликов (mw_logo.bik 1280x720 из GOTY-набора 1С) в 1.4.1313.
+// Конвейер видео идентичен 1.3.1029 (те же 14 узлов, все 13 расстояний между
+// узлами совпали — перенос сдвигом +0x2AF0, байты from/to те же; проверены в IDA).
+// Если байты уже изменены (MCP) - узлы пропускаются с логом.
+static void VideoPatchTribunal14()
+{
+	struct { DWORD addr; const BYTE* from; int flen; const BYTE* to; } p[] = {
+		{ 0x006493DF, (BYTE*)"\x68\x00\x01\x00\x00", 5, (BYTE*)"\x68\x00\x04\x00\x00" },
+		{ 0x006493E4, (BYTE*)"\x68\x00\x02\x00\x00", 5, (BYTE*)"\x68\x00\x08\x00\x00" },
+		{ 0x00649548, (BYTE*)"\x68\x00\xC0\x12\x00", 5, (BYTE*)"\x68\x00\x00\x80\x00" },
+		{ 0x0064955C, (BYTE*)"\xB9\x00\xB0\x04\x00", 5, (BYTE*)"\xB9\x00\x00\x20\x00" },
+		{ 0x006495E8, (BYTE*)"\x68\xE0\x01\x00\x00", 5, (BYTE*)"\x68\x00\x04\x00\x00" },
+		{ 0x006495ED, (BYTE*)"\x68\x00\x0A\x00\x00", 5, (BYTE*)"\x68\x00\x20\x00\x00" },
+		{ 0x00649685, (BYTE*)"\xB8\x00\x01\x00\x00", 5, (BYTE*)"\xB8\x00\x04\x00\x00" },
+		{ 0x006496AA, (BYTE*)"\x81\xC6\x00\x08\x00\x00", 6, (BYTE*)"\x81\xC6\x00\x20\x00\x00" },
+		{ 0x006496B2, (BYTE*)"\x81\xC3\x00\x08\x00\x00", 6, (BYTE*)"\x81\xC3\x00\x20\x00\x00" },
+		{ 0x006496BF, (BYTE*)"\x8B\xF3\x8B\xFD\xF3", 5, (BYTE*)"\x48\x75\xC8\xEB\x17" },
+		{ 0x00649A43, (BYTE*)"\x68\x00\x01\x00\x00", 5, (BYTE*)"\x68\x00\x04\x00\x00" },
+		{ 0x00649A48, (BYTE*)"\x68\x00\x02\x00\x00", 5, (BYTE*)"\x68\x00\x08\x00\x00" },
+		{ 0x00649A71, (BYTE*)"\x0F\x85\x94\x01\x00\x00", 6, (BYTE*)"\x90\xE9\x94\x01\x00\x00" },
+	};
+	for (int i = 0; i < 13; i++)
+	{
+		if (VerifyBytes(p[i].addr, p[i].from, p[i].flen))
+			newmemcpy(p[i].addr, (DWORD)p[i].to, p[i].flen);
+		else
+			ANGEL_LOG(TEXT_RUEN("VideoPatchTribunal14: байты по 0x%08X не совпали (возможно, уже пропатчено MCP) - узел пропущен.", "VideoPatchTribunal14: bytes at 0x%08X did not match (possibly already patched by MCP) - node skipped."), p[i].addr);
+	}
+	// Особый случай: jz с rel32=0xF5 (6 байт: 0F 84 F5 00 00 00) -> jmp с rel32=0x2F2
+	// (5 байт: E9 F2 02 00 00); 6-й байт (00) остаётся, он и так был 00.
+	if (VerifyBytes(0x00649706, (BYTE*)"\x0F\x84\xF5\x00\x00\x00", 6))
+		newmemcpy(0x00649706, (DWORD)"\xE9\xF2\x02\x00\x00", 5);
+	else
+		ANGEL_LOG(TEXT_RUEN("VideoPatchTribunal14: байты по 0x00649706 не совпали (возможно, уже пропатчено MCP) - узел пропущен.", "VideoPatchTribunal14: bytes at 0x00649706 did not match (possibly already patched by MCP) - node skipped."));
+}
 void NoCDPatch()
 {
 	if( mw_version == MW_MORROWIND )
@@ -355,6 +437,13 @@ void NoCDPatch()
 		NoCDPatchTribunal();
 		MoviePathPatchTribunal();
 		VideoPatchTribunal();
+		return;
+	}
+	if( mw_version == MW_TRIBUNAL14 )
+	{
+		NoCDPatchTribunal14();
+		MoviePathPatchTribunal14();
+		VideoPatchTribunal14();
 		return;
 	}
 	if( mw_version == MW_BLOODMOON )
