@@ -25,6 +25,18 @@ Silent keys (v1.1e): with keys off, text.dll no longer writes logs.
 - All key descriptions moved into a separate file what_it_do.txt (RU/EN);
   angel.ini itself now contains bare keys only.
 
+3.02.3 update (2026-11-25) — Morrowind+Tribunal 1.4 support:
+
+Added support for the Russian Morrowind+Tribunal with the official 1.4
+patch (exe 1.4.1313, 1C):
+- New angel.ini mode Version=MT14; may be omitted — the version is
+  auto-detected by exe CRC.
+- Full port of all systems: NoCD patch and disc-video skip, dialogue and
+  journal translations, topics, the level-up window fix, SaveCleaner
+  (including Rematch), Deep Scanner.
+- All 25 byte signatures of the new version verified against the exe;
+  accepted in live runs (F5/F9, clean exit).
+
 v3.02.2 (SaveCleaner — savegame cleaner, 2026-11-22)
 
 New SaveCleaner module: saves are cleaned right in the game, without external tools.

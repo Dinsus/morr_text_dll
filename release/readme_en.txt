@@ -18,6 +18,7 @@ Archive contents:
 Supported versions (auto-detected by exe CRC):
   M       - Morrowind 1.2.0722 (vanilla, 1C)
   MT      - Morrowind+Tribunal 1.3.1029 (1C)
+  MT14    - Morrowind+Tribunal 1.4.1313 (1C, official 1.4 patch)
   MB      - Morrowind+Bloodmoon 1.6.1820 (1C)
   MTB     - Morrowind+Tribunal+Bloodmoon 1.6.1820 (1C M+T+B)
   + Morrowind.exe patched with Morrowind Code Patch (MCP)
@@ -32,20 +33,27 @@ HealthEngineSystem.txt reference — it can be placed anywhere (it is just for r
   M (vanilla 1.2.0722)       text.dll, angel.ini, topdata.bin, celldata.bin,
                              binkw32.dll (replace the old 1.5a)
   MT (1.3.1029)              text.dll, angel.ini, binkw32.dll (replace 1.5a)
+  MT14 (1.4.1313)            text.dll, angel.ini, binkw32.dll (replace 1.5a)
   MB (1.6.1820)              text.dll, angel.ini, binkw32.dll (replace 1.5a)
   MTB (1.6.1820)        text.dll, angel.ini, binkw32.dll (replace 1.5a)
-  + MCP (patched exe)        same as for its base version (M/MT/MB/MTB)
+  + MCP (patched exe)        same as for its base version (M/MT/MT14/MB/MTB)
 
 IMPORTANT:
   - topdata.bin and celldata.bin are needed ONLY for vanilla M: in this version
-    the translation works through the vanilla dictionaries. In MT/MB/MTB the
+    the translation works through the vanilla dictionaries. In MT/MT14/MB/MTB the
     Data Files translation files (*.cel/*.top/*.mrk) are used instead — text.dll
     picks them up automatically.
   - binkw32.dll from the archive is version 1.8s: required for high-resolution
     videos (HD patch). If the game folder already contains binkw32.dll 1.5a — replace it.
-  - angel.ini must be UTF-8 WITHOUT BOM; Version=M/MT/MB/MTB may be omitted —
-    the version is auto-detected by exe CRC.
+  - angel.ini must be UTF-8 WITHOUT BOM; Version=M/MT/MT14/MB/MTB may be
+    omitted — the version is auto-detected by exe CRC.
   - All diagnostic systems are OFF by default — the game works as before.
+
+What's new in 3.02.3 (2026-11-25 update — Morrowind+Tribunal 1.4):
+  Added support for the Russian Morrowind+Tribunal with the official 1.4
+  patch (exe 1.4.1313): new Version=MT14 mode (also auto-detected by CRC).
+  Working: NoCD patch and disc-video skip, dialogue and journal translations,
+  topics, the level-up window fix, SaveCleaner and the Deep Scanner.
 
 What's new in 3.02.3 (SaveCleaner v1.1 — Rematch, 2026-11-23):
   New cleaner rule Rematch — reference rebinding when mod ORDER changes.

@@ -18,6 +18,7 @@ Text.dll 3.02.3 HealthEngine + SaveCleaner (Rematch) (2026) — универса
 Поддерживаемые версии (определяются автоматически по CRC exe):
   M       - Morrowind 1.2.0722 (чистая, 1С)
   MT      - Morrowind+Tribunal 1.3.1029 (1С)
+  MT14    - Morrowind+Tribunal 1.4.1313 (1С, официальный патч 1.4)
   MB      - Morrowind+Bloodmoon 1.6.1820 (1С)
   MTB     - Morrowind+Tribunal+Bloodmoon 1.6.1820 (полное издание 1С (M+T+B))
   + Morrowind.exe с Morrowind Code Patch (MCP)
@@ -32,19 +33,27 @@ HealthEngineSystem.txt — её можно положить куда угодн�
   M (чистая 1.2.0722)        text.dll, angel.ini, topdata.bin, celldata.bin,
                              binkw32.dll (заменить старую 1.5a)
   MT (1.3.1029)              text.dll, angel.ini, binkw32.dll (заменить 1.5a)
+  MT14 (1.4.1313)            text.dll, angel.ini, binkw32.dll (заменить 1.5a)
   MB (1.6.1820)              text.dll, angel.ini, binkw32.dll (заменить 1.5a)
   MTB (1.6.1820)        text.dll, angel.ini, binkw32.dll (заменить 1.5a)
-  + MCP (патченный exe)      то же, что для своей базовой версии (M/MT/MB/MTB)
+  + MCP (патченный exe)      то же, что для своей базовой версии (M/MT/MT14/MB/MTB)
 
 ВАЖНО:
   - topdata.bin и celldata.bin нужны ТОЛЬКО чистой M: в этой версии перевод
-    работает через ванильные словари. В MT/MB/MTB вместо них используются
+    работает через ванильные словари. В MT/MT14/MB/MTB вместо них используются
     файлы переводов Data Files (*.cel/*.top/*.mrk) — их text.dll подхватывает сам.
   - binkw32.dll из архива — версия 1.8s: нужна для роликов в высоком разрешении
     (HD-патч). Если в папке игры уже лежит binkw32.dll 1.5a — замените его.
-  - angel.ini должен быть БЕЗ BOM в кодировке UTF-8; Version=M/MT/MB/MTB можно
-    не указывать — версия определяется автоматически по CRC exe.
+  - angel.ini должен быть БЕЗ BOM в кодировке UTF-8; Version=M/MT/MT14/MB/MTB
+    можно не указывать — версия определяется автоматически по CRC exe.
   - Все диагностические системы по умолчанию ВЫКЛЮЧЕНЫ — игра работает как раньше.
+
+Что нового в 3.02.3 (обновление 25.11.2026 — Morrowind+Tribunal 1.4):
+  Добавлена поддержка русской версии Morrowind+Tribunal с официальным
+  патчем 1.4 (exe 1.4.1313): новый режим Version=MT14 (определяется и
+  автоматически по CRC). Работают NoCD-патч и пропуск роликов с диска,
+  переводы диалогов и журнала, топики, фикс окна уровня, SaveCleaner и
+  Глубинный Сканер.
 
 Что нового в 3.02.3 (SaveCleaner v1.1 — Rematch, 23.11.2026):
   Новое правило очистителя Rematch — перепривязка ссылок при смене ПОРЯДКА модов.

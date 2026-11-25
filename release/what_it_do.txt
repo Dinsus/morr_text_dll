@@ -19,10 +19,12 @@ angel.ini itself now contains bare keys only, to keep it easy to read.
 
 Version
   RU: Версия игры: M=Чистый Morrowind 1.2.0722, MT=Morrowind+Tribunal 1.3.1029,
+      MT14=Morrowind+Tribunal 1.4.1313 (официальный патч 1.4),
       MB=Morrowind+Bloodmoon 1.6.1820, MTB=Все дополнения (Morrowind+Tribunal+
       Bloodmoon) 1.6.1820. Можно не указывать — версия определяется
       автоматически по CRC exe.
   EN: Game version: M=vanilla Morrowind 1.2.0722, MT=Morrowind+Tribunal 1.3.1029,
+      MT14=Morrowind+Tribunal 1.4.1313 (official 1.4 patch),
       MB=Morrowind+Bloodmoon 1.6.1820, MTB=all DLCs (Morrowind+Tribunal+
       Bloodmoon) 1.6.1820. May be omitted — the version is auto-detected by exe CRC.
 
@@ -207,9 +209,9 @@ AudioMonitor
 
 ModelMonitor
   RU: «Инспектор Качества»: перехватывает валидатор .nif. Логирует версию
-      каждого NIF и ошибки валидации. (Только M/MT/MTB с проверкой байтов exe.)
+      каждого NIF и ошибки валидации. (M/MT/MT14/MTB с проверкой байтов exe.)
   EN: "The Quality Inspector": hooks the .nif validator. Logs each NIF version
-      and validation errors. (M/MT/MTB only, exe bytes are verified.)
+      and validation errors. (M/MT/MT14/MTB, exe bytes are verified.)
 
 TextureMonitor
   RU: «Дерматолог»: перехватывает парсер .dds. Логирует размеры и формат
@@ -220,10 +222,10 @@ TextureMonitor
 ScriptMonitor
   RU: «Невролог»: перехватывает тик скрипт-машины. Замеряет время прогона
       скриптов: медленные (>100 мс) и подозрения на зависание (>3000 мс).
-      (Только MTB 1.6.1820; в 1.2/1.3 отключается сам.)
+      (MTB 1.6.1820 и MT14 1.4.1313; в 1.2/1.3 отключается сам.)
   EN: "The Neurologist": hooks the script machine tick. Measures script run
-      time: slow (>100 ms) and possible hangs (>3000 ms). (MTB 1.6.1820 only;
-      disables itself on 1.2/1.3.)
+      time: slow (>100 ms) and possible hangs (>3000 ms). (MTB 1.6.1820 and
+      MT14 1.4.1313; disables itself on 1.2/1.3.)
 
 PhysicsMonitor
   RU: «Вестибулярный аппарат»: перехватывает ячейку коллизионной сетки.

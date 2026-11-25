@@ -199,8 +199,9 @@ BadDeletes → Rematch → Orphan → Debris → OverLists). По умолчан
 
 Совместимость
 -------------
-Все русские версии 1С: M (1.2.0722), MT (1.3.1029), MB и MTB (1.6.1820),
-а также Morrowind.exe, пропатченный Morrowind Code Patch (MCP).
+Все русские версии 1С: M (1.2.0722), MT (1.3.1029 и 1.4.1313 с официальным
+патчем 1.4), MB и MTB (1.6.1820), а также Morrowind.exe, пропатченный
+Morrowind Code Patch (MCP).
 Сборки с MGE XE / MWSE / Tamriel Rebuilt проверены.
 
 Безопасность
