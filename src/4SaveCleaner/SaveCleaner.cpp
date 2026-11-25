@@ -82,6 +82,7 @@ static DWORD FinalizeRva(void)
     {
     case MW_MORROWIND: return 0xAE560;
     case MW_TRIBUNAL:  return 0xAFEF0;
+    case MW_TRIBUNAL14: return 0xB2480; // 1.4.1313: единственная копия kFinalizeSig в .text (0x4B2480)
     case MW_BLOODMOON: return 0xB47C0;
     default: return 0;
     }
@@ -389,6 +390,7 @@ static DWORD RetRvaForVersion(void)
     {
     case MW_MORROWIND: return 0xB6E3B;
     case MW_TRIBUNAL:  return 0xB88E6;
+    case MW_TRIBUNAL14: return 0xBAE76; // 1.4.1313: структурный аналог 0x4B88E6 (docs/phase-mt/tribunal-1.4.1313-layout.md)
     case MW_BLOODMOON: return 0xBD236;
     default: return 0;
     }
