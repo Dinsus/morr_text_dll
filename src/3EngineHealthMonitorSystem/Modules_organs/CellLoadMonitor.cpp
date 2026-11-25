@@ -107,16 +107,88 @@ static const unsigned char kCellChangeExtSigMT[24] = {
     0x57, 0x50, 0x8B, 0xF1, 0x6A, 0x02, 0xE8, 0x7B, 0x5D, 0x00,
     0x00, 0xA1, 0x20, 0xCE
 };
-// 1.4.1313 (мир 0x7BE120; в 24-байтном окне виден только хвост imm A1 20 CE -> A1 20 E1, docs/phase-mt/tribunal-1.4.1313-layout.md §5)
+// 1.4.1313 (мир 0x7BE120; хвост imm A1 20 CE -> A1 20 E1 И смещение вызова E8 7B 5D -> E8 FB 5D, docs/phase-mt/tribunal-1.4.1313-layout.md §5)
 static const unsigned char kCellChangeExtSigMT14[24] = {
     0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x14, 0x8B, 0x45, 0x08, 0x56,
-    0x57, 0x50, 0x8B, 0xF1, 0x6A, 0x02, 0xE8, 0x7B, 0x5D, 0x00,
+    0x57, 0x50, 0x8B, 0xF1, 0x6A, 0x02, 0xE8, 0xFB, 0x5D, 0x00,
     0x00, 0xA1, 0x20, 0xE1
 };
 static const unsigned char kCellChangeExtSigMB[24] = {
     0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x14, 0x8B, 0x45, 0x08, 0x56,
     0x57, 0x50, 0x8B, 0xF1, 0x6A, 0x02, 0xE8, 0xFB, 0x5D, 0x00,
     0x00, 0xA1, 0xE0, 0x67
+};
+
+// Сигнатура УНИВЕРСАЛЬНОГО переноса игрока (24 байта, начало функции, per-версия;
+// развилка интерьер>хук A / экстерьер>хук A2 находится ВНУТРИ неё,
+// docs/CellTransitionHookPlan.md §2.4, снято дампом и проверено на уникальность).
+static const unsigned char kCellTransitionSigM[24] = {
+    0x83, 0xEC, 0x7C, 0xA1, 0x9C, 0x67, 0x7B, 0x00, 0x8B, 0x48,
+    0x5C, 0x56, 0xE8, 0xCF, 0xE4, 0x0F, 0x00, 0x8B, 0x0D, 0x9C,
+    0x67, 0x7B, 0x00, 0xE8
+};
+static const unsigned char kCellTransitionSigMT[24] = {
+    0x83, 0xEC, 0x7C, 0xA1, 0x1C, 0xCE, 0x7B, 0x00, 0x8B, 0x48,
+    0x5C, 0x56, 0xE8, 0x6F, 0x3D, 0x10, 0x00, 0x8B, 0x0D, 0x1C,
+    0xCE, 0x7B, 0x00, 0xE8
+};
+// 1.4.1313 (мир 0x7BE120, docs/phase-mt/tribunal-1.4.1313-layout.md §5)
+static const unsigned char kCellTransitionSigMT14[24] = {
+    0x83, 0xEC, 0x7C, 0xA1, 0x1C, 0xE1, 0x7B, 0x00, 0x8B, 0x48,
+    0x5C, 0x56, 0xE8, 0xFF, 0x44, 0x10, 0x00, 0x8B, 0x0D, 0x1C,
+    0xE1, 0x7B, 0x00, 0xE8
+};
+static const unsigned char kCellTransitionSigMB[24] = {
+    0x83, 0xEC, 0x7C, 0x8B, 0x0D, 0xDC, 0x67, 0x7C, 0x00, 0x56,
+    0x6A, 0x01, 0xE8, 0xEF, 0x48, 0xFB, 0xFF, 0xA1, 0xDC, 0x67,
+    0x7C, 0x00, 0x8B, 0x48
+};
+
+// Сигнатуры ДВЕРНОГО переноса (хук D, 24 байта, SEH-пролог): активация дверей
+// идёт мимо C — из скрипт-тика и AI напрямую в D, который внутри зовёт A/A2.
+static const unsigned char kDoorTransferSigM[24] = {
+    0x6A, 0xFF, 0x68, 0x5E, 0x56, 0x71, 0x00, 0x64, 0xA1, 0x00,
+    0x00, 0x00, 0x00, 0x50, 0x64, 0x89, 0x25, 0x00, 0x00, 0x00,
+    0x00, 0x81, 0xEC, 0x4C
+};
+static const unsigned char kDoorTransferSigMT[24] = {
+    0x6A, 0xFF, 0x68, 0x2E, 0x1F, 0x72, 0x00, 0x64, 0xA1, 0x00,
+    0x00, 0x00, 0x00, 0x50, 0x64, 0x89, 0x25, 0x00, 0x00, 0x00,
+    0x00, 0x81, 0xEC, 0x4C
+};
+static const unsigned char kDoorTransferSigMT14[24] = {
+    0x6A, 0xFF, 0x68, 0xAE, 0x4D, 0x72, 0x00, 0x64, 0xA1, 0x00,
+    0x00, 0x00, 0x00, 0x50, 0x64, 0x89, 0x25, 0x00, 0x00, 0x00,
+    0x00, 0x81, 0xEC, 0x4C
+};
+static const unsigned char kDoorTransferSigMB[24] = {
+    0x6A, 0xFF, 0x68, 0x7E, 0xB3, 0x72, 0x00, 0x64, 0xA1, 0x00,
+    0x00, 0x00, 0x00, 0x50, 0x64, 0x89, 0x25, 0x00, 0x00, 0x00,
+    0x00, 0x81, 0xEC, 0x4C
+};
+
+// Сигнатуры ПЕРЕНОСА-БЛИЗНЕЦА (хук E, 24 байта): тот же перенос игрока, но с
+// PPL-предзагрузкой. Движок выбирает его при >1 ядра (fast travel, скриптовые
+// телепорты) — на многоядерных машинах C для этих путей НЕ вызывается.
+static const unsigned char kTwinTransferSigM[24] = {
+    0xA1, 0x9C, 0x67, 0x7B, 0x00, 0x8B, 0x48, 0x5C, 0x81, 0xEC,
+    0x84, 0x00, 0x00, 0x00, 0x53, 0x55, 0x56, 0x57, 0xE8, 0x69,
+    0xE9, 0x0F, 0x00, 0x8B
+};
+static const unsigned char kTwinTransferSigMT[24] = {
+    0xA1, 0x1C, 0xCE, 0x7B, 0x00, 0x8B, 0x48, 0x5C, 0x81, 0xEC,
+    0x90, 0x00, 0x00, 0x00, 0x53, 0x55, 0x56, 0x57, 0xE8, 0x99,
+    0x42, 0x10, 0x00, 0x8B
+};
+static const unsigned char kTwinTransferSigMT14[24] = {
+    0xA1, 0x1C, 0xE1, 0x7B, 0x00, 0x8B, 0x48, 0x5C, 0x81, 0xEC,
+    0x90, 0x00, 0x00, 0x00, 0x53, 0x55, 0x56, 0x57, 0xE8, 0x29,
+    0x4A, 0x10, 0x00, 0x8B
+};
+static const unsigned char kTwinTransferSigMB[24] = {
+    0xA1, 0xDC, 0x67, 0x7C, 0x00, 0x8B, 0x48, 0x5C, 0x81, 0xEC,
+    0x90, 0x00, 0x00, 0x00, 0x53, 0x55, 0x56, 0x57, 0xE8, 0xD9,
+    0x6F, 0x10, 0x00, 0x8B
 };
 
 // ---------------------------------------------------------------------------
@@ -133,6 +205,16 @@ struct CellLoadLayout
     DWORD changeExtRva;         // хук A2: смена ВНЕШНЕЙ активной клетки (телепорт по экстерьерам)
     DWORD changeExtSigLen;      // 24
     const unsigned char* changeExtSig;
+    DWORD transitionRva;        // хук C: универсальный перенос игрока (развилка A/A2 внутри)
+    DWORD transitionSigLen;     // 24
+    const unsigned char* transitionSig;
+    DWORD worldDwordRva;        // RVA глобала world (активная клетка = *(world) + 0xAC)
+    DWORD doorTransferRva;      // хук D: дверной перенос (скрипт-тик/AI, мимо C)
+    DWORD doorTransferSigLen;   // 24
+    const unsigned char* doorTransferSig;
+    DWORD twinTransferRva;      // хук E: перенос-близнец C (PPL, >1 ядра)
+    DWORD twinTransferSigLen;   // 24
+    const unsigned char* twinTransferSig;
     DWORD cacheDwordOff;        // кэш 3D-узла в клетке (dword-индекс: 11 = байт 0x2C, 44 = байт 0xB0)
     DWORD refsOff1;             // байт-смещение первого реф-листа клетки (0 = неизвестно)
     DWORD refsOff2;             // байт-смещение второго реф-листа клетки (0 = неизвестно)
@@ -142,12 +224,20 @@ static const CellLoadLayout kLayoutM = {
     0x837A0, 24, kCellChangeSigM,
     0xDB330, 24, kCell3dSigM,
     0x83EC0, 24, kCellChangeExtSigM,
+    0x58B90, 24, kCellTransitionSigM,
+    0x3B67A0,
+    0x87600, 24, kDoorTransferSigM,
+    0x586F0, 24, kTwinTransferSigM,
     11, 0, 0
 };
 static const CellLoadLayout kLayoutMT = {
     0x84800, 24, kCellChangeSigMT,
     0xDD4F0, 24, kCell3dSigMT,
     0x84F90, 24, kCellChangeExtSigMT,
+    0x58F20, 24, kCellTransitionSigMT,
+    0x3BCE20,
+    0x886E0, 24, kDoorTransferSigMT,
+    0x589F0, 24, kTwinTransferSigMT,
     11, 0, 0
 };
 // 1.4.1313 (docs/phase-mt/tribunal-1.4.1313-layout.md §5)
@@ -155,12 +245,20 @@ static const CellLoadLayout kLayoutMT14 = {
     0x86B60, 24, kCellChangeSigMT14,
     0xDFA10, 24, kCell3dSigMT14,
     0x872F0, 24, kCellChangeExtSigMT14,
+    0x5B150, 24, kCellTransitionSigMT14,
+    0x3BE120,
+    0x8AAA0, 24, kDoorTransferSigMT14,
+    0x5AC20, 24, kTwinTransferSigMT14,
     11, 0, 0
 };
 static const CellLoadLayout kLayoutMB = {
     0x89050, 24, kCellChangeSigMB,
     0xE2330, 24, kCell3dSigMB,
     0x897E0, 24, kCellChangeExtSigMB,
+    0x5CEF0, 24, kCellTransitionSigMB,
+    0x3C67E0,
+    0x8CFB0, 24, kDoorTransferSigMB,
+    0x5C9B0, 24, kTwinTransferSigMB,
     44, 48, 64
 };
 
@@ -173,6 +271,19 @@ static CELL_CHANGE_T pOriginal_CellChange = NULL;
 static CELL_3D_T    pOriginal_Cell3D = NULL;
 typedef int(__fastcall* CELL_CHANGE_EXT_T)(void* self, void* edxUnused, float* pos);
 static CELL_CHANGE_EXT_T pOriginal_CellChangeExt = NULL;
+// Универсальный перенос игрока: int __cdecl C(int a1, int a2, int a3, int a4,
+// float a5, int a6, int a7, char a8); a1 = &pos, a7 = новая клетка (0 = экстерьер).
+// Развилка интерьер>A / экстерьер>A2 находится ВНУТРИ функции.
+typedef int(__cdecl* CELL_TRANSITION_T)(int a1, int a2, int a3, int a4, float a5, int a6, int a7, char a8);
+static CELL_TRANSITION_T pOriginal_CellTransition = NULL;
+// Дверной перенос: char __thiscall D(void* self, int a2, int a3); self = активатор
+// (дверь), вызывается из скрипт-тика и AI; внутри зовёт A/A2.
+typedef char(__thiscall* DOOR_TRANSFER_T)(void* self, int a2, int a3);
+static DOOR_TRANSFER_T pOriginal_CellDoorTransfer = NULL;
+// Перенос-близнец C: int __cdecl E(int a1, int a2, float a3, float a4, float a5,
+// int a6, int a7) — тот же перенос, но с PPL-предзагрузкой (выбор движка при >1 ядра).
+typedef int(__cdecl* TWIN_TRANSFER_T)(int a1, int a2, float a3, float a4, float a5, int a6, int a7);
+static TWIN_TRANSFER_T pOriginal_CellTwinTransfer = NULL;
 
 // ---------------------------------------------------------------------------
 // Состояние монитора.
@@ -181,6 +292,25 @@ static volatile bool  g_cellMonitorInitialized = false;
 static volatile bool  g_inCellChangeDetour = false;
 static volatile bool  g_inCell3dDetour = false;
 static volatile bool  g_inCellChangeExtDetour = false;
+static volatile bool  g_inCellTransitionDetour = false;
+static volatile bool  g_inCellDoorTransferDetour = false;
+static volatile bool  g_inCellTwinTransferDetour = false;
+
+// Хук C: универсальный перенос игрока (docs/CellTransitionHookPlan.md).
+static volatile LONG g_allCellTransitions = 0;   // настоящих смен активной клетки (old != new)
+static volatile LONG g_transNested = 0;          // вложенных повторных входов C (old == new)
+static volatile LONG g_transInteriorBranch = 0;  // ветка интерьер (a7 != 0 && (*(a7+24) & 1))
+static volatile LONG g_transExteriorBranch = 0;  // ветка экстерьер (иначе)
+static volatile LONG g_transUnclassified = 0;    // C сработал, а A/A2 внутри — нет (диагностика D3)
+static volatile LONG g_transLogged = 0;
+static volatile LONG g_pendingCClassified = 0;   // D3: 1 = A или A2 сработал внутри текущего C
+// Хук D: дверной перенос (активация дверей мимо C).
+static volatile LONG g_doorTransfers = 0;        // реальные переходы (со сменой world+0xAC)
+static volatile LONG g_doorInitCalls = 0;        // шум: инициализация дверных объектов без смены клетки
+static volatile LONG g_doorTransfersLogged = 0;
+// Хук E: перенос-близнец (fast travel и скриптовые телепорты на многоядерных).
+static volatile LONG g_twinTransfers = 0;
+static volatile LONG g_twinTransfersLogged = 0;
 
 static volatile LONG g_cellChanges = 0;      // вызовов смены клетки (хук A, интерьер)
 static volatile LONG g_extCellChanges = 0; // вызовов смены ВНЕШНЕЙ клетки (хук A2, экстерьер)
@@ -221,6 +351,9 @@ static volatile LONG g_nativeEvictTooYoung = 0;    // пропущено — клетка ещё «св
 
 static const LONG kCellChangeLogLimit = 100;
 static const LONG kCell3dLogLimit = 100;
+static const LONG kCellTransitionLogLimit = 100; // подробный лог первых 100 настоящих смен (хук C)
+static const LONG kCellDoorTransferLogLimit = 100; // подробный лог первых 100 дверных переносов (хук D)
+static const LONG kCellTwinTransferLogLimit = 100; // подробный лог первых 100 переносов-близнецов (хук E)
 
 // ---------------------------------------------------------------------------
 // Счётчики загрузок 3D ПО САЙТАМ (частота и время на источник). Только
@@ -561,6 +694,9 @@ static long CountRefNodes(DWORD head)
 
 static int __fastcall Detour_CellChange(void* self, void* edxUnused, int newCellArg, float* pos)
 {
+    // D3: отметили для хука C, что A сработал внутри универсального переноса.
+    InterlockedExchange(&g_pendingCClassified, 1);
+
     if (g_inCellChangeDetour)
     {
         if (pOriginal_CellChange) return pOriginal_CellChange(self, NULL, newCellArg, pos);
@@ -832,6 +968,9 @@ static int CellIsInGrids(DWORD* world, DWORD cell)
 // ---------------------------------------------------------------------------
 static int __fastcall Detour_CellChangeExt(void* self, void* edxUnused, float* pos)
 {
+    // D3: отметили для хука C, что A2 сработал внутри универсального переноса.
+    InterlockedExchange(&g_pendingCClassified, 1);
+
     if (g_inCellChangeExtDetour)
     {
         if (pOriginal_CellChangeExt) return pOriginal_CellChangeExt(self, NULL, pos);
@@ -936,6 +1075,394 @@ int result = 0;
 }
 
 // ---------------------------------------------------------------------------
+// Детур C: УНИВЕРСАЛЬНЫЙ перенос игрока (docs/CellTransitionHookPlan.md).
+// Единственная точка, через которую идут ВСЕ смены активной клетки —
+// интерьер (ветка внутри вызывает хук A), экстерьер (вызывает хук A2),
+// загрузка сейва, телепорты. Схема G.6: старую клетку читаем ДО оригинала
+// из world+0xAC, новую — ПОСЛЕ, единообразно для обеих веток (параметру a7
+// не доверяем, как и в Detour_CellChange). Вложенный повторный вход
+// (цепочка из A при AI/ресинке — смена уже идёт) переходом НЕ считаем:
+// только счётчик g_transNested и вызов оригинала как есть.
+// ---------------------------------------------------------------------------
+static int __cdecl Detour_CellTransition(int a1, int a2, int a3, int a4, float a5, int a6, int a7, char a8)
+{
+    if (g_inCellTransitionDetour)
+    {
+        // Вложенный повторный вход (цепочка из A): новый переход не считаем,
+        // оригинал зовём как есть — движку он нужен для своей логики.
+        InterlockedIncrement(&g_transNested);
+        if (pOriginal_CellTransition) return pOriginal_CellTransition(a1, a2, a3, a4, a5, a6, a7, a8);
+        return 0;
+    }
+    g_inCellTransitionDetour = true;
+
+    // D3: внутри оригинала детуры A/A2 взведут этот флаг.
+    InterlockedExchange(&g_pendingCClassified, 0);
+
+    // G.6: старая активная клетка ДО оригинала — только world+0xAC.
+    DWORD worldPtr = 0;
+    DWORD oldCell = 0;
+    HMODULE base = GetModuleHandleA(NULL);
+    if (base != NULL)
+    {
+        __try
+        {
+            DWORD* worldDword = (DWORD*)((unsigned char*)base + g_layout.worldDwordRva);
+            worldPtr = *worldDword;
+            if (worldPtr != 0)
+            {
+                oldCell = *(DWORD*)(worldPtr + 0xAC);
+            }
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+            worldPtr = 0;
+            oldCell = 0;
+        }
+    }
+
+    double t0 = NowMs();
+    int result = 0;
+    if (pOriginal_CellTransition) result = pOriginal_CellTransition(a1, a2, a3, a4, a5, a6, a7, a8);
+    double t1 = NowMs();
+
+    // Новая активная клетка ПОСЛЕ оригинала (тот же источник, что у детура A).
+    DWORD newCell = 0;
+    if (worldPtr != 0)
+    {
+        __try
+        {
+            newCell = *(DWORD*)(worldPtr + 0xAC);
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+            newCell = 0;
+        }
+    }
+
+    // Ветка C: как в движке — a7 != 0 && (*(a7 + 24) & 1) > интерьер (внутри A),
+    // иначе экстерьер (A2). Чтение байта типа клетки под __try.
+    bool interiorBranch = false;
+    if (a7 != 0)
+    {
+        __try
+        {
+            interiorBranch = (*(unsigned char*)(a7 + 24) & 1) != 0;
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+            interiorBranch = false;
+        }
+    }
+    if (interiorBranch) InterlockedIncrement(&g_transInteriorBranch);
+    else                InterlockedIncrement(&g_transExteriorBranch);
+
+    if (oldCell == newCell && newCell != 0)
+    {
+        // Повторный вход в ту же клетку на верхнем уровне (coc в текущую и т.п.):
+        // сменой не считаем, g_allCellTransitions не трогаем.
+        InterlockedIncrement(&g_transNested);
+        if (g_transNested <= 10)
+        {
+            DEEP_SCAN_LOG(TEXT_RUEN("Универсальный перенос: повторный вход в ту же клетку #%d (сменой не считаю), %.2f мс.",
+                "Universal transfer: re-entry into the same cell #%d (not counted as a change), %.2f ms."),
+                (int)g_transNested, t1 - t0);
+        }
+    }
+    else
+    {
+        LONG callNo = InterlockedIncrement(&g_allCellTransitions);
+
+        char oldName[128] = { 0 };
+        char newName[128] = { 0 };
+        int oldInt = 0, newInt = 0, oldCx = 0, oldCy = 0, newCx = 0, newCy = 0;
+        if (g_useNames)
+        {
+            if (oldCell == 0)
+            {
+                SafeCopyStr(oldName, sizeof(oldName), TEXT_RUEN("(нет активной клетки)", "(no active cell)"));
+            }
+            else
+            {
+                GetCellInfoSafe(oldCell, oldName, sizeof(oldName), &oldInt, &oldCx, &oldCy);
+            }
+            if (newCell != 0)
+            {
+                GetCellInfoSafe(newCell, newName, sizeof(newName), &newInt, &newCx, &newCy);
+            }
+            else if (a7 != 0)
+            {
+                // D4: world+0xAC ещё не обновился (старт игры, загрузка сейва) —
+                // берём имя из аргумента переноса a7 (та клетка, в которую летим).
+                GetCellInfoSafe(a7, newName, sizeof(newName), &newInt, &newCx, &newCy);
+            }
+            else
+            {
+                SafeCopyStr(newName, sizeof(newName), TEXT_RUEN("(клетка недоступна)", "(cell unavailable)"));
+            }
+        }
+        else
+        {
+            SafeCopyStr(oldName, sizeof(oldName), TEXT_RUEN("(имена не читаем)", "(names not read)"));
+            SafeCopyStr(newName, sizeof(newName), TEXT_RUEN("(имена не читаем)", "(names not read)"));
+        }
+
+        if (callNo <= kCellTransitionLogLimit)
+        {
+            InterlockedIncrement(&g_transLogged);
+            char oldLoc[64] = { 0 };
+            char newLoc[64] = { 0 };
+            if (oldInt) wsprintfA(oldLoc, "(Interior)");
+            else        wsprintfA(oldLoc, "(%d, %d, Exterior)", oldCx, oldCy);
+            if (newInt) wsprintfA(newLoc, "(Interior)");
+            else        wsprintfA(newLoc, "(%d, %d, Exterior)", newCx, newCy);
+            DEEP_SCAN_LOG(TEXT_RUEN("Любая смена активной клетки #%d: \"%s\" %s -> \"%s\" %s (ветка %s), %.2f мс.",
+                "Any active cell change #%d: \"%s\" %s -> \"%s\" %s (branch %s), %.2f ms."),
+                (int)callNo, oldName, oldLoc, newName, newLoc,
+                TEXT_RUEN(interiorBranch ? "интерьер" : "экстерьер", interiorBranch ? "interior" : "exterior"), t1 - t0);
+        }
+    }
+
+    // D3: если внутри оригинала не сработали ни A, ни A2 — хук C «повис»
+    // без классификации: предупреждение + счётчик (наблюдение за живостью A/A2).
+    if (g_pendingCClassified == 0)
+    {
+        InterlockedIncrement(&g_transUnclassified);
+        if (g_transUnclassified <= 10)
+        {
+            DEEP_SCAN_LOG(TEXT_RUEN("ВНИМАНИЕ: найден неклассифицированный путь смены клетки (хуки A/A2 не сработали внутри C).",
+                "WARNING: unclassified cell change path found (hooks A/A2 did not fire inside C)."));
+        }
+    }
+
+    g_inCellTransitionDetour = false;
+    return result;
+}
+
+// ---------------------------------------------------------------------------
+// Хук D: «дверной перенос» — sub_487600 (M 1.2.0722), sub_4886E0 (MT 1.3.1029),
+// sub_48AAA0 (MT14 1.4.1313), sub_48CFB0 (MB 1.6.1820). ПРИЁМКА 25.11.2026
+// (стенд 1) показала: это НЕ переход игрока в дверь. Движок зовёт эту функцию
+// из скрипт-тика/AI для инициализации/обновления дверных объектов загруженных
+// клеток (13152 вызова на старте, все 0.00 мс, ни одной смены world+0xAC).
+// Реальные дверные переходы на многоядерных идут через близнеца E, на
+// одноядерных — через C (движок выбирает по числу ядер, как в консольном
+// быстром переносе: <=1 ядра > C, иначе > E). Поэтому здесь стоит фильтр:
+// переходом считаем только вызов, в котором активная клетка world+0xAC
+// реально сменилась; остальное — g_doorInitCalls (шум).
+// ---------------------------------------------------------------------------
+static char __fastcall Detour_CellDoorTransfer(void* self, void* edxUnused, int a2, int a3)
+{
+    if (g_inCellDoorTransferDetour)
+    {
+        if (pOriginal_CellDoorTransfer) return pOriginal_CellDoorTransfer(self, a2, a3);
+        return 0;
+    }
+    g_inCellDoorTransferDetour = true;
+
+    DWORD worldPtr = 0;
+    DWORD oldCell = 0;
+    HMODULE base = GetModuleHandleA(NULL);
+    if (base != NULL)
+    {
+        __try
+        {
+            DWORD* worldDword = (DWORD*)((unsigned char*)base + g_layout.worldDwordRva);
+            worldPtr = *worldDword;
+            if (worldPtr != 0)
+            {
+                oldCell = *(DWORD*)(worldPtr + 0xAC);
+            }
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+            worldPtr = 0;
+            oldCell = 0;
+        }
+    }
+
+    double t0 = NowMs();
+    char result = 0;
+    if (pOriginal_CellDoorTransfer) result = pOriginal_CellDoorTransfer(self, a2, a3);
+    double t1 = NowMs();
+
+    DWORD newCell = 0;
+    if (worldPtr != 0)
+    {
+        __try
+        {
+            newCell = *(DWORD*)(worldPtr + 0xAC);
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+            newCell = 0;
+        }
+    }
+
+    // Фильтр шума (приёмка 25.11.2026): движок гоняет через D все дверные
+    // объекты загруженных клеток (13152 вызова на старте, смена world+0xAC
+    // не происходит) — переходом считаем только реальную смену клетки.
+    if (oldCell == newCell)
+    {
+        InterlockedIncrement(&g_doorInitCalls);
+        if (g_doorInitCalls <= 5)
+        {
+            DEEP_SCAN_LOG(TEXT_RUEN("Дверной перенос: вызов без смены клетки #%d (инициализация дверных объектов, пропущен).",
+                "Door transfer: call without cell change #%d (door object initialization, skipped)."),
+                (int)g_doorInitCalls);
+        }
+        g_inCellDoorTransferDetour = false;
+        return result;
+    }
+
+    LONG callNo = InterlockedIncrement(&g_doorTransfers);
+    if (callNo <= kCellDoorTransferLogLimit)
+    {
+        InterlockedIncrement(&g_doorTransfersLogged);
+        char oldName[128] = { 0 };
+        char newName[128] = { 0 };
+        int oldInt = 0, newInt = 0, oldCx = 0, oldCy = 0, newCx = 0, newCy = 0;
+        if (g_useNames)
+        {
+            if (oldCell == 0)
+            {
+                SafeCopyStr(oldName, sizeof(oldName), TEXT_RUEN("(нет активной клетки)", "(no active cell)"));
+            }
+            else
+            {
+                GetCellInfoSafe(oldCell, oldName, sizeof(oldName), &oldInt, &oldCx, &oldCy);
+            }
+            if (newCell != 0)
+            {
+                GetCellInfoSafe(newCell, newName, sizeof(newName), &newInt, &newCx, &newCy);
+            }
+            else
+            {
+                SafeCopyStr(newName, sizeof(newName), TEXT_RUEN("(клетка недоступна)", "(cell unavailable)"));
+            }
+        }
+        else
+        {
+            SafeCopyStr(oldName, sizeof(oldName), TEXT_RUEN("(имена не читаем)", "(names not read)"));
+            SafeCopyStr(newName, sizeof(newName), TEXT_RUEN("(имена не читаем)", "(names not read)"));
+        }
+        char oldLoc[64] = { 0 };
+        char newLoc[64] = { 0 };
+        if (oldInt) wsprintfA(oldLoc, "(Interior)");
+        else        wsprintfA(oldLoc, "(%d, %d, Exterior)", oldCx, oldCy);
+        if (newInt) wsprintfA(newLoc, "(Interior)");
+        else        wsprintfA(newLoc, "(%d, %d, Exterior)", newCx, newCy);
+        DEEP_SCAN_LOG(TEXT_RUEN("Дверной перенос #%d: \"%s\" %s -> \"%s\" %s, %.2f мс.",
+            "Door transfer #%d: \"%s\" %s -> \"%s\" %s, %.2f ms."),
+            (int)callNo, oldName, oldLoc, newName, newLoc, t1 - t0);
+    }
+
+    g_inCellDoorTransferDetour = false;
+    return result;
+}
+
+// ---------------------------------------------------------------------------
+// Хук E: перенос-близнец C (int __cdecl E(int a1, int a2, float a3, float a4,
+// float a5, int a6, int a7)). Движок выбирает его при >1 ядра для fast travel
+// и скриптовых телепортов — на многоядерных машинах C эти пути пропускает.
+// ПРИЁМКА 25.11.2026 (стенд 1): через E прошли ВСЕ дверные переходы игрока,
+// гильд-гид и силтстрайдер (6/6), C получил только старт игры и F9-загрузку.
+// ---------------------------------------------------------------------------
+static int __cdecl Detour_CellTwinTransfer(int a1, int a2, float a3, float a4, float a5, int a6, int a7)
+{
+    if (g_inCellTwinTransferDetour)
+    {
+        if (pOriginal_CellTwinTransfer) return pOriginal_CellTwinTransfer(a1, a2, a3, a4, a5, a6, a7);
+        return 0;
+    }
+    g_inCellTwinTransferDetour = true;
+
+    DWORD worldPtr = 0;
+    DWORD oldCell = 0;
+    HMODULE base = GetModuleHandleA(NULL);
+    if (base != NULL)
+    {
+        __try
+        {
+            DWORD* worldDword = (DWORD*)((unsigned char*)base + g_layout.worldDwordRva);
+            worldPtr = *worldDword;
+            if (worldPtr != 0)
+            {
+                oldCell = *(DWORD*)(worldPtr + 0xAC);
+            }
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+            worldPtr = 0;
+            oldCell = 0;
+        }
+    }
+
+    double t0 = NowMs();
+    int result = 0;
+    if (pOriginal_CellTwinTransfer) result = pOriginal_CellTwinTransfer(a1, a2, a3, a4, a5, a6, a7);
+    double t1 = NowMs();
+
+    DWORD newCell = 0;
+    if (worldPtr != 0)
+    {
+        __try
+        {
+            newCell = *(DWORD*)(worldPtr + 0xAC);
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+            newCell = 0;
+        }
+    }
+
+    LONG callNo = InterlockedIncrement(&g_twinTransfers);
+    if (callNo <= kCellTwinTransferLogLimit)
+    {
+        InterlockedIncrement(&g_twinTransfersLogged);
+        char oldName[128] = { 0 };
+        char newName[128] = { 0 };
+        int oldInt = 0, newInt = 0, oldCx = 0, oldCy = 0, newCx = 0, newCy = 0;
+        if (g_useNames)
+        {
+            if (oldCell == 0)
+            {
+                SafeCopyStr(oldName, sizeof(oldName), TEXT_RUEN("(нет активной клетки)", "(no active cell)"));
+            }
+            else
+            {
+                GetCellInfoSafe(oldCell, oldName, sizeof(oldName), &oldInt, &oldCx, &oldCy);
+            }
+            if (newCell != 0)
+            {
+                GetCellInfoSafe(newCell, newName, sizeof(newName), &newInt, &newCx, &newCy);
+            }
+            else
+            {
+                SafeCopyStr(newName, sizeof(newName), TEXT_RUEN("(клетка недоступна)", "(cell unavailable)"));
+            }
+        }
+        else
+        {
+            SafeCopyStr(oldName, sizeof(oldName), TEXT_RUEN("(имена не читаем)", "(names not read)"));
+            SafeCopyStr(newName, sizeof(newName), TEXT_RUEN("(имена не читаем)", "(names not read)"));
+        }
+        char oldLoc[64] = { 0 };
+        char newLoc[64] = { 0 };
+        if (oldInt) wsprintfA(oldLoc, "(Interior)");
+        else        wsprintfA(oldLoc, "(%d, %d, Exterior)", oldCx, oldCy);
+        if (newInt) wsprintfA(newLoc, "(Interior)");
+        else        wsprintfA(newLoc, "(%d, %d, Exterior)", newCx, newCy);
+        DEEP_SCAN_LOG(TEXT_RUEN("Перенос-близнец #%d: \"%s\" %s -> \"%s\" %s, %.2f мс.",
+            "Twin transfer #%d: \"%s\" %s -> \"%s\" %s, %.2f ms."),
+            (int)callNo, oldName, oldLoc, newName, newLoc, t1 - t0);
+    }
+
+    g_inCellTwinTransferDetour = false;
+    return result;
+}
+
+// ---------------------------------------------------------------------------
 // SetupLayout
 // ---------------------------------------------------------------------------
 static bool SetupLayout(void)
@@ -992,7 +1519,7 @@ static void __stdcall Detour_NativeUnloadS8(void* cell)
 void InitCellLoadMonitor()
 {
     DEEP_SCAN_LOG(TEXT_RUEN("Инициализация Монитора Загрузки Клеток...", "Initializing Cell Load Monitor..."));
-    if (g_cellMonitorInitialized || pOriginal_CellChange != NULL || pOriginal_Cell3D != NULL || pOriginal_CellChangeExt != NULL)
+    if (g_cellMonitorInitialized || pOriginal_CellChange != NULL || pOriginal_Cell3D != NULL || pOriginal_CellChangeExt != NULL || pOriginal_CellTransition != NULL)
     {
         DEEP_SCAN_LOG(TEXT_RUEN("  -> Уже инициализирован, пропускаю.", "  -> Already initialized, skipping."));
         return;
@@ -1047,6 +1574,9 @@ void InitCellLoadMonitor()
     unsigned char* fnChange = (unsigned char*)base + g_layout.changeRva;
     unsigned char* fn3d = (unsigned char*)base + g_layout.cell3dRva;
     unsigned char* fnChangeExt = (unsigned char*)base + g_layout.changeExtRva;
+    unsigned char* fnTransition = (unsigned char*)base + g_layout.transitionRva;
+    unsigned char* fnDoorTransfer = (unsigned char*)base + g_layout.doorTransferRva;
+    unsigned char* fnTwinTransfer = (unsigned char*)base + g_layout.twinTransferRva;
 
     if (!VerifyEngineBytes(fnChange, g_layout.changeSig, g_layout.changeSigLen))
     {
@@ -1069,6 +1599,27 @@ void InitCellLoadMonitor()
     }
     DEEP_SCAN_LOG(TEXT_RUEN("  -> Верификация байтов пройдена (смена ВНЕШНЕЙ клетки, RVA 0x%X).", "  -> Byte verification passed (EXTERIOR cell change, RVA 0x%X)."), g_layout.changeExtRva);
 
+    if (!VerifyEngineBytes(fnTransition, g_layout.transitionSig, g_layout.transitionSigLen))
+    {
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ (универсальный перенос): адрес 0x%p (RVA 0x%X) не совпал с сигнатурой! Хук НЕ установлен.", "  -> BYTE VERIFICATION ERROR (universal transfer): address 0x%p (RVA 0x%X) did not match the signature! Hook NOT installed."), (void*)fnTransition, g_layout.transitionRva);
+        return;
+    }
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> Верификация байтов пройдена (универсальный перенос, RVA 0x%X).", "  -> Byte verification passed (universal transfer, RVA 0x%X)."), g_layout.transitionRva);
+
+    if (!VerifyEngineBytes(fnDoorTransfer, g_layout.doorTransferSig, g_layout.doorTransferSigLen))
+    {
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ (дверной перенос): адрес 0x%p (RVA 0x%X) не совпал с сигнатурой! Хук НЕ установлен.", "  -> BYTE VERIFICATION ERROR (door transfer): address 0x%p (RVA 0x%X) did not match the signature! Hook NOT installed."), (void*)fnDoorTransfer, g_layout.doorTransferRva);
+        return;
+    }
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> Верификация байтов пройдена (дверной перенос, RVA 0x%X).", "  -> Byte verification passed (door transfer, RVA 0x%X)."), g_layout.doorTransferRva);
+
+    if (!VerifyEngineBytes(fnTwinTransfer, g_layout.twinTransferSig, g_layout.twinTransferSigLen))
+    {
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА ВЕРИФИКАЦИИ БАЙТОВ (перенос-близнец): адрес 0x%p (RVA 0x%X) не совпал с сигнатурой! Хук НЕ установлен.", "  -> BYTE VERIFICATION ERROR (twin transfer): address 0x%p (RVA 0x%X) did not match the signature! Hook NOT installed."), (void*)fnTwinTransfer, g_layout.twinTransferRva);
+        return;
+    }
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> Верификация байтов пройдена (перенос-близнец, RVA 0x%X).", "  -> Byte verification passed (twin transfer, RVA 0x%X)."), g_layout.twinTransferRva);
+
     MH_STATUS st1 = MH_CreateHook((LPVOID)fnChange, (LPVOID)&Detour_CellChange, (LPVOID*)&pOriginal_CellChange);
     if (st1 != MH_OK)
     {
@@ -1087,12 +1638,33 @@ void InitCellLoadMonitor()
         DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MH_CreateHook (смена ВНЕШНЕЙ клетки) = %d", "  -> ERROR: MH_CreateHook (EXTERIOR cell change) = %d"), (int)st3);
         return;
     }
+    MH_STATUS st4 = MH_CreateHook((LPVOID)fnTransition, (LPVOID)&Detour_CellTransition, (LPVOID*)&pOriginal_CellTransition);
+    if (st4 != MH_OK)
+    {
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MH_CreateHook (универсальный перенос) = %d", "  -> ERROR: MH_CreateHook (universal transfer) = %d"), (int)st4);
+        return;
+    }
+    MH_STATUS st5 = MH_CreateHook((LPVOID)fnDoorTransfer, (LPVOID)&Detour_CellDoorTransfer, (LPVOID*)&pOriginal_CellDoorTransfer);
+    if (st5 != MH_OK)
+    {
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MH_CreateHook (дверной перенос) = %d", "  -> ERROR: MH_CreateHook (door transfer) = %d"), (int)st5);
+        return;
+    }
+    MH_STATUS st6 = MH_CreateHook((LPVOID)fnTwinTransfer, (LPVOID)&Detour_CellTwinTransfer, (LPVOID*)&pOriginal_CellTwinTransfer);
+    if (st6 != MH_OK)
+    {
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MH_CreateHook (перенос-близнец) = %d", "  -> ERROR: MH_CreateHook (twin transfer) = %d"), (int)st6);
+        return;
+    }
     st1 = MH_EnableHook((LPVOID)fnChange);
     st2 = MH_EnableHook((LPVOID)fn3d);
     st3 = MH_EnableHook((LPVOID)fnChangeExt);
-    if (st1 != MH_OK || st2 != MH_OK || st3 != MH_OK)
+    st4 = MH_EnableHook((LPVOID)fnTransition);
+    st5 = MH_EnableHook((LPVOID)fnDoorTransfer);
+    st6 = MH_EnableHook((LPVOID)fnTwinTransfer);
+    if (st1 != MH_OK || st2 != MH_OK || st3 != MH_OK || st4 != MH_OK || st5 != MH_OK || st6 != MH_OK)
     {
-        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MH_EnableHook = %d / %d / %d", "  -> ERROR: MH_EnableHook = %d / %d / %d"), (int)st1, (int)st2, (int)st3);
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MH_EnableHook = %d / %d / %d / %d / %d / %d", "  -> ERROR: MH_EnableHook = %d / %d / %d / %d / %d / %d"), (int)st1, (int)st2, (int)st3, (int)st4, (int)st5, (int)st6);
         return;
     }
 
@@ -1112,6 +1684,18 @@ void InitCellLoadMonitor()
     InterlockedExchange(&g_cellChangeLogged, 0);
     InterlockedExchange(&g_cellRefsTotal, 0);
     InterlockedExchange(&g_cellPtrReuse, 0);
+    InterlockedExchange(&g_allCellTransitions, 0);
+    InterlockedExchange(&g_transNested, 0);
+    InterlockedExchange(&g_transInteriorBranch, 0);
+    InterlockedExchange(&g_transExteriorBranch, 0);
+    InterlockedExchange(&g_transUnclassified, 0);
+    InterlockedExchange(&g_transLogged, 0);
+    InterlockedExchange(&g_pendingCClassified, 0);
+    InterlockedExchange(&g_doorTransfers, 0);
+    InterlockedExchange(&g_doorInitCalls, 0);
+    InterlockedExchange(&g_doorTransfersLogged, 0);
+    InterlockedExchange(&g_twinTransfers, 0);
+    InterlockedExchange(&g_twinTransfersLogged, 0);
     InterlockedExchange(&g_nativeEvictCalls, 0);
     InterlockedExchange(&g_nativeEvictedCells, 0);
     InterlockedExchange(&g_nativeEvictSkipped, 0);
@@ -1159,7 +1743,7 @@ void InitCellLoadMonitor()
         }
     }
 
-    DEEP_SCAN_LOG(TEXT_RUEN("  -> 3 хука установлены (смена клетки 0x%X, загрузка 3D 0x%X, смена ВНЕШНЕЙ клетки 0x%X). Монитор Загрузки Клеток активен.", "  -> 3 hooks installed (cell change 0x%X, 3D load 0x%X, EXTERIOR cell change 0x%X). Cell Load Monitor active."), g_layout.changeRva, g_layout.cell3dRva, g_layout.changeExtRva);
+    DEEP_SCAN_LOG(TEXT_RUEN("  -> 6 хуков установлены (смена клетки 0x%X, загрузка 3D 0x%X, смена ВНЕШНЕЙ клетки 0x%X, универсальный перенос 0x%X, дверной перенос 0x%X, перенос-близнец 0x%X). Монитор Загрузки Клеток активен.", "  -> 6 hooks installed (cell change 0x%X, 3D load 0x%X, EXTERIOR cell change 0x%X, universal transfer 0x%X, door transfer 0x%X, twin transfer 0x%X). Cell Load Monitor active."), g_layout.changeRva, g_layout.cell3dRva, g_layout.changeExtRva, g_layout.transitionRva, g_layout.doorTransferRva, g_layout.twinTransferRva);
 }
 
 // ---------------------------------------------------------------------------
@@ -1176,12 +1760,21 @@ void ShutdownCellLoadMonitor()
             LPVOID fnChange = (LPVOID)((unsigned char*)base + g_layout.changeRva);
             LPVOID fn3d = (LPVOID)((unsigned char*)base + g_layout.cell3dRva);
             LPVOID fnChangeExt = (LPVOID)((unsigned char*)base + g_layout.changeExtRva);
+            LPVOID fnTransition = (LPVOID)((unsigned char*)base + g_layout.transitionRva);
+            LPVOID fnDoorTransfer = (LPVOID)((unsigned char*)base + g_layout.doorTransferRva);
+            LPVOID fnTwinTransfer = (LPVOID)((unsigned char*)base + g_layout.twinTransferRva);
             MH_DisableHook(fnChange);
             MH_RemoveHook(fnChange);
             MH_DisableHook(fn3d);
             MH_RemoveHook(fn3d);
             MH_DisableHook(fnChangeExt);
             MH_RemoveHook(fnChangeExt);
+            MH_DisableHook(fnTransition);
+            MH_RemoveHook(fnTransition);
+            MH_DisableHook(fnDoorTransfer);
+            MH_RemoveHook(fnDoorTransfer);
+            MH_DisableHook(fnTwinTransfer);
+            MH_RemoveHook(fnTwinTransfer);
             if (pOriginal_Registrar != NULL)
             {
                 MH_DisableHook((LPVOID)((unsigned char*)base + 0x89EC0));
@@ -1198,6 +1791,9 @@ void ShutdownCellLoadMonitor()
         pOriginal_CellChange = NULL;
         pOriginal_Cell3D = NULL;
         pOriginal_CellChangeExt = NULL;
+        pOriginal_CellTransition = NULL;
+        pOriginal_CellDoorTransfer = NULL;
+        pOriginal_CellTwinTransfer = NULL;
         pNativeCellUnload = NULL;
         g_cellMonitorInitialized = false;
     }
@@ -1209,6 +1805,20 @@ void ShutdownCellLoadMonitor()
         (int)g_cellCount, (int)g_cellPtrReuse, (int)g_cellRefsTotal,
         (int)g_nativeEvictCalls, (int)g_nativeEvictedCells, (int)g_nativeEvictSkipped,
         (int)g_nativeEvictTooYoung, (int)g_nativeEvictSkippedLoad);
+    DEEP_SCAN_LOG(TEXT_RUEN("ИТОГИ УНИВЕРСАЛЬНОГО ПЕРЕНОСА (хук C): всего смен клетки = %d (ветка интерьер = %d, ветка экстерьер = %d), вложенных/повторных входов = %d, неклассифицированных = %d.",
+        "UNIVERSAL TRANSITION SUMMARY (hook C): total cell changes = %d (interior branch = %d, exterior branch = %d), nested/re-entry calls = %d, unclassified = %d."),
+        (int)g_allCellTransitions, (int)g_transInteriorBranch, (int)g_transExteriorBranch,
+        (int)g_transNested, (int)g_transUnclassified);
+    DEEP_SCAN_LOG(TEXT_RUEN("ИТОГИ ДВЕРНОГО ПЕРЕНОСА (хук D): переходов = %d, инициализаций дверных объектов (шум) = %d, залогировано = %d.",
+        "DOOR TRANSFER SUMMARY (hook D): transitions = %d, door object initializations (noise) = %d, logged = %d."),
+        (int)g_doorTransfers, (int)g_doorInitCalls, (int)g_doorTransfersLogged);
+    DEEP_SCAN_LOG(TEXT_RUEN("ИТОГИ ПЕРЕНОСА-БЛИЗНЕЦА (хук E): всего = %d, залогировано = %d.",
+        "TWIN TRANSFER SUMMARY (hook E): total = %d, logged = %d."),
+        (int)g_twinTransfers, (int)g_twinTransfersLogged);
+    DEEP_SCAN_LOG(TEXT_RUEN("ИТОГО ПЕРЕХОДОВ (C+D+E): %d (C = %d, D = %d, E = %d).",
+        "TOTAL TRANSITIONS (C+D+E): %d (C = %d, D = %d, E = %d)."),
+        (int)(g_allCellTransitions + g_doorTransfers + g_twinTransfers),
+        (int)g_allCellTransitions, (int)g_doorTransfers, (int)g_twinTransfers);
     DEEP_SCAN_LOG(TEXT_RUEN("S8-диагностика: регистратор вызовов = %d, родных сносов = %d (из регистратора = %d, из прочих путей = %d).",
         "S8 diagnostics: registrar calls = %d, native unloads = %d (from registrar = %d, from other paths = %d)."),
         (int)g_s8RegistrarCalls, (int)g_s8NativeUnloads, (int)g_s8UnloadFromRegistrar, (int)g_s8UnloadFromOther);
@@ -1308,4 +1918,9 @@ long CellLoadMonitor_GetChangeCount()
 long CellLoadMonitor_Get3dLoadCount()
 {
     return (long)g_cell3dLoads;
+}
+
+long CellLoadMonitor_GetAllTransitionCount()
+{
+    return (long)(g_allCellTransitions + g_doorTransfers + g_twinTransfers);
 }

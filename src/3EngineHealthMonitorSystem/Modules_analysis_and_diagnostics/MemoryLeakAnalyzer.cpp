@@ -36,6 +36,7 @@ static long g_lastCellChanges = 0;
 static long g_lastCell3d = 0;
 static long g_lastTexReq = 0;
 static long g_lastTexRel = 0;
+static long g_lastAllTransitions = 0;
 
 static DWORD WINAPI MemoryLeakAnalyzerThread(LPVOID /*param*/)
 {
@@ -51,6 +52,7 @@ static DWORD WINAPI MemoryLeakAnalyzerThread(LPVOID /*param*/)
     g_lastCell3d = CellLoadMonitor_Get3dLoadCount();
     g_lastTexReq = TextureMonitor_GetLoadRequests();
     g_lastTexRel = TextureMonitor_GetReleased();
+    g_lastAllTransitions = CellLoadMonitor_GetAllTransitionCount();
 
     while (!g_bStopLeak)
     {
@@ -72,14 +74,17 @@ static DWORD WINAPI MemoryLeakAnalyzerThread(LPVOID /*param*/)
         long curCell3d = CellLoadMonitor_Get3dLoadCount();
         long curTexReq = TextureMonitor_GetLoadRequests();
         long curTexRel = TextureMonitor_GetReleased();
+        long curAllTransitions = CellLoadMonitor_GetAllTransitionCount();
         int nCells = (int)(curCellChanges - g_lastCellChanges);
         int nCell3d = (int)(curCell3d - g_lastCell3d);
         int nTex = (int)(curTexReq - g_lastTexReq);
         int nTexRel = (int)(curTexRel - g_lastTexRel);
+        int nTransitions = (int)(curAllTransitions - g_lastAllTransitions);
         g_lastCellChanges = curCellChanges;
         g_lastCell3d = curCell3d;
         g_lastTexReq = curTexReq;
         g_lastTexRel = curTexRel;
+        g_lastAllTransitions = curAllTransitions;
 
         // 3. Save/load Ч по рингу EventStream (их там достаточно).
         int nLoad = 0, nSave = 0;
@@ -105,8 +110,8 @@ static DWORD WINAPI MemoryLeakAnalyzerThread(LPVOID /*param*/)
         // 4. ¬ердикт: всплеск?
         if (delta >= kSpikeKb)
         {
-            DEEP_SCAN_LOG(TEXT_RUEN("¬—ѕЋ≈—  ѕјћя“»: WorkingSet %+lld  Ѕ за %d с | клеток %d (3D %d), текстур %d (выгружено %d), LOAD %d, SAVE %d", "MEMORY SPIKE: WorkingSet %+lld KB in %d s | cells %d (3D %d), textures %d (released %d), LOAD %d, SAVE %d"),
-                delta, kWindowSec, nCells, nCell3d, nTex, nTexRel, nLoad, nSave);
+            DEEP_SCAN_LOG(TEXT_RUEN("¬—ѕЋ≈—  ѕјћя“»: WorkingSet %+lld  Ѕ за %d с | клеток %d (3D %d), универсальных %d, текстур %d (выгружено %d), LOAD %d, SAVE %d", "MEMORY SPIKE: WorkingSet %+lld KB in %d s | cells %d (3D %d), universal %d, textures %d (released %d), LOAD %d, SAVE %d"),
+                delta, kWindowSec, nCells, nCell3d, nTransitions, nTex, nTexRel, nLoad, nSave);
             if (g_lastSL[0])   DEEP_SCAN_LOG(TEXT_RUEN("   -> последнее save/load: %.180s", "   -> last save/load: %.180s"), g_lastSL);
         }
 
