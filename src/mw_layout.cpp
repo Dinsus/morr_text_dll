@@ -110,8 +110,9 @@ static void setup_tribunal_layout()
     // (CRC .text = 0x84938628) и сверены с таблицей хуков оригинальной
     // 1С-DLL (Text.dll Tribunal, FileVer 2.050). См. docs/phase-mt/.
     //
-    // Старая таблица (CRC 0x6E8390C1) относилась к неизвестной сборке
-    // (гипотеза: GOTY 1.6.1629); эталонного exe нет — оставлена справкой:
+    // Старая таблица (CRC 0x6E8390C1) — РАСШИФРОВАНА: это Morrowind+Tribunal
+    // 1.4.1313 (официальный патч Bethesda 1.4). Эталонный exe найден (стенд 5),
+    // таблица реализована в setup_tribunal14_layout() ниже:
     //   gamedatap=0x7BE11C, console=0x4F9F80 (exit 0x4FA09E/normal 0x4F9F86),
     //   game_con_printf=0x40F990, game_popup_print=0x5F30E0,
     //   dictstr=0x5768fe, travel_printf=0x613476, prn1=0x5D1B3C,
@@ -161,6 +162,53 @@ static void setup_tribunal_layout()
         addr_item_info_normal_exit	= 0x5889DB;
         addr_item_info_my_exit		= 0x588C6A;
         hook_addr_gameframe         = 0x416F67;
+}
+
+static void setup_tribunal14_layout()
+{
+    // Раскладка Morrowind+Tribunal 1.4.1313 (официальный патч Bethesda 1.4, от 03.02.2003).
+    // Адреса сняты из exe D:\Games\Morrowind_versions\5Morrowind+Tribunal v1.4\Morrowind.exe
+    // (CRC .text = 0x6E8390C1) и верифицированы в IDA — это и есть "legacy-таблица"
+    // Angel Death (ранее лежала в комментарии setup_tribunal_layout()).
+    // См. docs/phase-mt/tribunal-1.4.1313-layout.md.
+    gamedatap = (DWORD*)0x7BE11C;
+        con_hook_error_exit = 0x4FA09E;
+        con_hook_normal_exit = 0x4F9F86;
+        hook_addr_console = 0x4F9F80;
+
+        game_con_printf     =   (void (__cdecl *)(DWORD,char *,...))0x40F990;
+        game_popup_print    =   (void (__cdecl *)(char *,DWORD ,DWORD ))0x5F30E0;
+
+        //Движок диалогов
+        hook_addr_dictstr			= 0x5768FE;
+        hook_addr_travel_printf		= 0x613476;
+        hook_addr_alphavit_prn1		= 0x5D1B3C;
+        hook_addr_alphavit_prn2		= 0x5D1C8E;
+        hook_addr_alphavit_cmp		= 0x5D18A8;
+        hook_addr_checktopic		= 0x40B8D2;
+        hook_addr_mark_topic		= 0x4AFC85;
+        addr_char_convert_tbl1		= 0x76EAFC;
+        addr_char_convert_tbl2		= 0x78BB88;
+        addr_page_break_str		    = 0x76FC48;
+
+        //конвертация журнала: только Tribunal и Bloodmoon
+        hook_addr_QuestsParse		= 0x431D91; 
+        addr_journal_parse			= 0x4B0910;
+
+        //клавиатура
+        hook_addr_EnterChar			    = 0x645119;
+        hook_addr_EnterCharMultiString  = 0x63EB72;
+        hook_addr_GetKeyData			= 0x406754;
+        unarmored_fix_addr			    = 0x549B4D;
+        hook_addr_enter_menu            = 0x58F4D0;
+        hook_addr_leave_menu            = 0x58F660;
+        addr_update_ac                  = 0x5C7F30;
+
+        //информация о предметах
+        hook_addr_item_info			= 0x58B676;
+        addr_item_info_normal_exit	= 0x58B67B;
+        addr_item_info_my_exit		= 0x58B90A;
+        hook_addr_gameframe         = 0x416FE7;
 }
 static void setup_bloodmoon_layout()
 {
@@ -306,6 +354,25 @@ static const BYTE SIG_MT_GAME_CON_PRINTF[] = { 0x33, 0xC0, 0x66, 0xA1, 0x84, 0x9
 static const BYTE SIG_MT_GAME_POPUP_PRINT[] = { 0x83, 0xEC, 0x08, 0x55, 0x56, 0x57 };
 static const BYTE SIG_MT_HOOK_ADDR_GAMEFRAME[] = { 0x8B, 0x0D, 0x1C, 0xD3, 0x7B, 0x00 };
 
+//////////////////////////////////////////////////////////////////////////
+// ЭТАЛОННЫЕ СИГНАТУРЫ MORROWIND.EXE (Tribunal 1.4, 1.4.1313)
+// ---------------------------------------------------------------------
+// Сняты с exe стенда 5 (D:\Games\Morrowind_versions\5Morrowind+Tribunal v1.4,
+// CRC .text = 0x6E8390C1) и верифицированы в IDA. Здесь только сигнатуры,
+// ОТЛИЧАЮЩИЕСЯ от 1.3.1029; одинаковые переиспользуются из SIG_MT_*.
+// mark_topic в 1.4.1313 имеет форму Bloodmoon (SIG_HOOK_ADDR_MARK_TOPIC).
+//////////////////////////////////////////////////////////////////////////
+static const BYTE SIG_MT14_HOOK_ADDR_TRAVEL_PRINTF[] = { 0xFF, 0x15, 0x74, 0xF2, 0x73, 0x00 };
+static const BYTE SIG_MT14_HOOK_ADDR_ALPHAVIT_PRN1[] = { 0xFF, 0x15, 0x74, 0xF2, 0x73, 0x00 };
+static const BYTE SIG_MT14_HOOK_ADDR_ALPHAVIT_PRN2[] = { 0xFF, 0x15, 0x74, 0xF2, 0x73, 0x00 };
+static const BYTE SIG_MT14_HOOK_ADDR_ALPHAVIT_CMP[] = { 0xFF, 0x15, 0xB0, 0xF2, 0x73, 0x00 };
+static const BYTE SIG_MT14_HOOK_ADDR_ENTERCHAR_MULTISTRING[] = { 0xA1, 0x70, 0xF8, 0x7C, 0x00 };
+static const BYTE SIG_MT14_HOOK_ADDR_ENTER_MENU[] = { 0x8B, 0x15, 0x1C, 0xE1, 0x7B, 0x00 };
+static const BYTE SIG_MT14_HOOK_ADDR_LEAVE_MENU[] = { 0x8B, 0x0D, 0x1C, 0xE1, 0x7B, 0x00 };
+static const BYTE SIG_MT14_ADDR_UPDATE_AC[] = { 0x8B, 0x0D, 0x1C, 0xE1, 0x7B, 0x00 };
+static const BYTE SIG_MT14_GAME_CON_PRINTF[] = { 0x33, 0xC0, 0x66, 0xA1, 0x14, 0xA8, 0x7C };
+static const BYTE SIG_MT14_HOOK_ADDR_GAMEFRAME[] = { 0x8B, 0x0D, 0x1C, 0xE6, 0x7B, 0x00 };
+
 // Таблица сигнатур Bloodmoon-раскладки (Version=MB/MTB)
 static const CodeSignature BLOODMOON_SIGNATURES[] = {
 	{ "hook_addr_dictstr", 0x0057C6DE, SIG_HOOK_ADDR_DICTSTR, 7 },
@@ -366,6 +433,36 @@ static const CodeSignature TRIBUNAL_SIGNATURES[] = {
 	{ "hook_addr_gameframe", 0x00416F67, SIG_MT_HOOK_ADDR_GAMEFRAME, 6 },
 };
 static const int TRIBUNAL_SIGNATURE_COUNT = ( int )( sizeof( TRIBUNAL_SIGNATURES ) / sizeof( TRIBUNAL_SIGNATURES[0] ) );
+
+// Таблица сигнатур Tribunal-раскладки (Version=MT14, 1.4.1313)
+static const CodeSignature TRIBUNAL14_SIGNATURES[] = {
+	{ "hook_addr_dictstr", 0x005768FE, SIG_MT_HOOK_ADDR_DICTSTR, 7 },
+	{ "hook_addr_travel_printf", 0x00613476, SIG_MT14_HOOK_ADDR_TRAVEL_PRINTF, 6 },
+	{ "hook_addr_alphavit_prn1", 0x005D1B3C, SIG_MT14_HOOK_ADDR_ALPHAVIT_PRN1, 6 },
+	{ "hook_addr_alphavit_prn2", 0x005D1C8E, SIG_MT14_HOOK_ADDR_ALPHAVIT_PRN2, 6 },
+	{ "hook_addr_alphavit_cmp", 0x005D18A8, SIG_MT14_HOOK_ADDR_ALPHAVIT_CMP, 6 },
+	{ "hook_addr_checktopic", 0x0040B8D2, SIG_MT_HOOK_ADDR_CHECKTOPIC, 6 },
+	{ "hook_addr_mark_topic", 0x004AFC85, SIG_HOOK_ADDR_MARK_TOPIC, 6 },
+	{ "addr_char_convert_tbl1", 0x0076EAFC, SIG_MT_ADDR_CHAR_CONVERT_TBL1, 8 },
+	{ "addr_char_convert_tbl2", 0x0078BB88, SIG_MT_ADDR_CHAR_CONVERT_TBL2, 8 },
+	{ "addr_page_break_str", 0x0076FC48, SIG_MT_ADDR_PAGE_BREAK_STR, 6 },
+	{ "hook_addr_questsparse", 0x00431D91, SIG_MT_HOOK_ADDR_QUESTSPARSE, 6 },
+	{ "addr_journal_parse", 0x004B0910, SIG_MT_ADDR_JOURNAL_PARSE, 6 },
+	{ "hook_addr_enterchar", 0x00645119, SIG_MT_HOOK_ADDR_ENTERCHAR, 7 },
+	{ "hook_addr_enterchar_multistring", 0x0063EB72, SIG_MT14_HOOK_ADDR_ENTERCHAR_MULTISTRING, 5 },
+	{ "hook_addr_getkeydata", 0x00406754, SIG_MT_HOOK_ADDR_GETKEYDATA, 6 },
+	{ "hook_addr_enter_menu", 0x0058F4D0, SIG_MT14_HOOK_ADDR_ENTER_MENU, 6 },
+	{ "hook_addr_leave_menu", 0x0058F660, SIG_MT14_HOOK_ADDR_LEAVE_MENU, 6 },
+	{ "addr_update_ac", 0x005C7F30, SIG_MT14_ADDR_UPDATE_AC, 6 },
+	{ "hook_addr_item_info", 0x0058B676, SIG_MT_HOOK_ADDR_ITEM_INFO, 5 },
+	{ "addr_item_info_normal_exit", 0x0058B67B, SIG_MT_ADDR_ITEM_INFO_NORMAL_EXIT, 6 },
+	{ "addr_item_info_my_exit", 0x0058B90A, SIG_MT_ADDR_ITEM_INFO_MY_EXIT, 5 },
+	{ "hook_addr_console", 0x004F9F80, SIG_MT_HOOK_ADDR_CONSOLE, 6 },
+	{ "game_con_printf", 0x0040F990, SIG_MT14_GAME_CON_PRINTF, 7 },
+	{ "game_popup_print", 0x005F30E0, SIG_MT_GAME_POPUP_PRINT, 6 },
+	{ "hook_addr_gameframe", 0x00416FE7, SIG_MT14_HOOK_ADDR_GAMEFRAME, 6 },
+};
+static const int TRIBUNAL14_SIGNATURE_COUNT = ( int )( sizeof( TRIBUNAL14_SIGNATURES ) / sizeof( TRIBUNAL14_SIGNATURES[0] ) );
 
 //////////////////////////////////////////////////////////////////////////
 // Структурная проверка адресов
@@ -482,6 +579,23 @@ static BOOL CheckCrcMatchesDeclaredVersion( DWORD crc )
 		return FALSE;
 	}
 
+	if ( mw_version == MW_TRIBUNAL14 )
+	{
+		if ( crc == TRIBUNAL14_CRC )
+		{
+			ANGEL_LOG( TEXT_RUEN( "LAYOUT: CRC 0x%08X подтверждает раскладку Tribunal 1.4.1313.", "LAYOUT: CRC 0x%08X confirms the Tribunal 1.4.1313 layout." ), crc );
+			return TRUE;
+		}
+		ReportFatalError( TEXT_RUEN( "Не удалось подтвердить раскладку Tribunal 1.4.1313: CRC секции .text = 0x%08X\n"
+			"не совпал с ожидаемым 0x%08X (Morrowind+Tribunal 1.4.1313).\n"
+			"Если у вас 1.3.1029 — поставьте Version=MT; если Bloodmoon — Version=MTB; если ванильная 1С-версия — Version=M.",
+			"Failed to confirm the Tribunal 1.4.1313 layout: .text section CRC = 0x%08X\n"
+			"does not match the expected 0x%08X (Morrowind+Tribunal 1.4.1313).\n"
+			"If you have 1.3.1029 — set Version=MT; if Bloodmoon — Version=MTB; if the vanilla 1C version — Version=M." ),
+			crc, (DWORD)TRIBUNAL14_CRC );
+		return FALSE;
+	}
+
 	if ( mw_version == MW_BLOODMOON )
 	{
 		if ( crc == TRIBUNAL_CRC )
@@ -529,9 +643,9 @@ static BOOL ValidateLayout()
 	if ( !hook_addr_EnterChar || !hook_addr_GetKeyData || !gamedatap )
 	{
 		ReportFatalError( TEXT_RUEN( "Раскладка Morrowind.exe не инициализирована (нет адресов EnterChar/GetKeyData/gamedatap).\n"
-			"Проверьте [General] Version в Angel.ini. Допустимые значения: M, MT, MB, MTB.",
+			"Проверьте [General] Version в Angel.ini. Допустимые значения: M, MT, MT14, MB, MTB.",
 			"Morrowind.exe layout is not initialized (no EnterChar/GetKeyData/gamedatap addresses).\n"
-			"Check [General] Version in Angel.ini. Allowed values: M, MT, MB, MTB." ) );
+			"Check [General] Version in Angel.ini. Allowed values: M, MT, MT14, MB, MTB." ) );
 		return FALSE;
 	}
 
@@ -618,6 +732,42 @@ static BOOL ValidateLayout()
 		return TRUE;
 	}
 
+	if ( mw_version == MW_TRIBUNAL14 )
+	{
+		// CRC уже подтверждён в CheckCrcMatchesDeclaredVersion(). Байтовые
+		// сигнатуры 1.4.1313 (сняты с exe стенда 5) — дополнительная защита
+		// от сторонних патчей, невидимых для CRC.
+		int mismatches = 0;
+		for ( int i = 0; i < TRIBUNAL14_SIGNATURE_COUNT; i++ )
+		{
+			if ( !VerifySignature( TRIBUNAL14_SIGNATURES[i] ) )
+				mismatches++;
+		}
+
+		if ( mismatches > 0 )
+		{
+			ReportFatalError( TEXT_RUEN( "Не удалось подтвердить версию Morrowind.exe: из %d проверок Tribunal 1.4.1313 не совпало %d.\n"
+				"Ожидается Morrowind+Tribunal 1.4.1313 (патч 1.4). Если у вас 1.3.1029 — поставьте Version=MT, Bloodmoon — Version=MTB.\n"
+				"Подробности — в 00_text_dll_error.log.",
+				"Failed to confirm the Morrowind.exe version: %d of %d Tribunal 1.4.1313 checks mismatched.\n"
+				"Morrowind+Tribunal 1.4.1313 (patch 1.4) is expected. If you have 1.3.1029 — set Version=MT, Bloodmoon — Version=MTB.\n"
+				"Details — in 00_text_dll_error.log." ), TRIBUNAL14_SIGNATURE_COUNT, mismatches );
+			return FALSE;
+		}
+
+		// Ловим грубую ошибку "MT14 на Bloodmoon-exe" по совпадению сигнатур Bloodmoon.
+		int matched = CountMatchedSignatures( BLOODMOON_SIGNATURES, BLOODMOON_SIGNATURE_COUNT );
+		if ( matched >= ( BLOODMOON_SIGNATURE_COUNT * 8 ) / 10 )
+		{
+			ReportFatalError( TEXT_RUEN( "Похоже, у вас Morrowind с Bloodmoon: совпало %d из %d сигнатур Bloodmoon,\n"
+				"а в Angel.ini указано Version=MT14. Исправьте на Version=MTB.",
+				"Looks like you have Morrowind with Bloodmoon: %d of %d Bloodmoon signatures matched,\n"
+				"but Angel.ini says Version=MT14. Change it to Version=MTB." ), matched, BLOODMOON_SIGNATURE_COUNT );
+			return FALSE;
+		}
+		return TRUE;
+	}
+
 	ReportFatalError( TEXT_RUEN( "Неизвестная раскладка Morrowind.exe (mw_version=%d).", "Unknown Morrowind.exe layout (mw_version=%d)." ), (int)mw_version );
 	return FALSE;
 }
@@ -634,6 +784,12 @@ static BOOL TryAutoDetectLayout()
 	{
 		setup_tribunal_layout();
 		mw_version = MW_TRIBUNAL;
+		return ValidateLayout();
+	}
+	if ( crc == TRIBUNAL14_CRC )
+	{
+		setup_tribunal14_layout();
+		mw_version = MW_TRIBUNAL14;
 		return ValidateLayout();
 	}
 	if ( crc == BLOODMOON_CRC )
@@ -672,11 +828,11 @@ static BOOL TryAutoDetectLayout()
 	ReportFatalError( TEXT_RUEN( "Не удалось определить версию Morrowind.exe: CRC не совпал ни с одной известной,\n"
 		"а сигнатуры Bloodmoon совпали лишь частично (%d из %d).\n"
 		"Задайте версию вручную в Angel.ini: [General] Version=M (ванильный 1.2.0722),\n"
-		"Version=MT (Tribunal) или Version=MTB (Bloodmoon).",
+		"Version=MT (Tribunal), Version=MT14 (Tribunal 1.4.1313) или Version=MTB (Bloodmoon).",
 		"Failed to determine the Morrowind.exe version: CRC matched none of the known ones,\n"
 		"and the Bloodmoon signatures matched only partially (%d of %d).\n"
 		"Set the version manually in Angel.ini: [General] Version=M (vanilla 1.2.0722),\n"
-		"Version=MT (Tribunal) or Version=MTB (Bloodmoon)." ), matched, BLOODMOON_SIGNATURE_COUNT );
+		"Version=MT (Tribunal), Version=MT14 (Tribunal 1.4.1313) or Version=MTB (Bloodmoon)." ), matched, BLOODMOON_SIGNATURE_COUNT );
 	return FALSE;
 }
 
@@ -698,6 +854,11 @@ BOOL DetectVersion()
 			setup_tribunal_layout();
 			mw_version = MW_TRIBUNAL;
 		}
+		else if ( !stricmp( configVersion, "MT14" ) )
+		{
+			setup_tribunal14_layout();
+			mw_version = MW_TRIBUNAL14;
+		}
 		else if ( !stricmp( configVersion, "MB" ) || !stricmp( configVersion, "MTB" ) )
 		{
 			setup_bloodmoon_layout();
@@ -706,9 +867,9 @@ BOOL DetectVersion()
 		else
 		{
 			ReportFatalError( TEXT_RUEN( "Angel.ini: неизвестное значение [General] Version=\"%s\".\n"
-				"Допустимые значения: M, MT, MB, MTB.",
+				"Допустимые значения: M, MT, MT14, MB, MTB.",
 				"Angel.ini: unknown value [General] Version=\"%s\".\n"
-				"Allowed values: M, MT, MB, MTB." ), configVersion );
+				"Allowed values: M, MT, MT14, MB, MTB." ), configVersion );
 			return FALSE;
 		}
 

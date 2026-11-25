@@ -164,7 +164,7 @@ BOOL PRIVATE Initialize(void)
     {
         CreateFirstLightLog(TEXT_RUEN("Initialize: ОШИБКА! DetectVersion() не смогла определить версию morrowind.exe.", "Initialize: ERROR! DetectVersion() could not determine the morrowind.exe version."));
         if (!HasFatalError())
-            ReportFatalError(TEXT_RUEN("Не удалось определить версию Morrowind.exe.\nЗадайте [General] Version в Angel.ini: M, MT, MB или MTB.", "Failed to determine the Morrowind.exe version.\nSet [General] Version in Angel.ini: M, MT, MB or MTB."));
+            ReportFatalError(TEXT_RUEN("Не удалось определить версию Morrowind.exe.\nЗадайте [General] Version в Angel.ini: M, MT, MT14, MB или MTB.", "Failed to determine the Morrowind.exe version.\nSet [General] Version in Angel.ini: M, MT, MT14, MB or MTB."));
         return FALSE;
     }
     CreateFirstLightLog(TEXT_RUEN("Initialize: Версия morrowind.exe успешно определена.", "Initialize: morrowind.exe version determined successfully."));
