@@ -8,8 +8,8 @@
 
 // Блок информации о версии
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 3,2,2,0
- PRODUCTVERSION 3,2,2,0
+ FILEVERSION 3,2,3,0
+ PRODUCTVERSION 3,2,3,0
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS 0x1L
@@ -28,12 +28,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Akella Games"
             VALUE "FileDescription", "Russian dialog engine"
-            VALUE "FileVersion", "3.02.2"
+            VALUE "FileVersion", "3.02.3"
             VALUE "InternalName", "text.dll"
             VALUE "LegalCopyright", "Copyright (C) 2005, Angel"
             VALUE "OriginalFilename", "text.dll"
             VALUE "ProductName", "Russian dialog engine"
-            VALUE "ProductVersion", "3.02.2"
+            VALUE "ProductVersion", "3.02.3"
         END
             // --- Блок для Английской (США) локализации ---
         // Кодовая страница: 1252 для английского (латиница)
@@ -41,12 +41,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Akella Games"
             VALUE "FileDescription", "Morrowind Dialog Engine"
-            VALUE "FileVersion", "3.02.2"
+            VALUE "FileVersion", "3.02.3"
             VALUE "InternalName", "text.dll"
             VALUE "LegalCopyright", "Copyright (C) 2005, Angel"
             VALUE "OriginalFilename", "text.dll"
             VALUE "ProductName", "Morrowind Dialog Engine"
-            VALUE "ProductVersion", "3.02.2"
+            VALUE "ProductVersion", "3.02.3"
         END
     END
     BLOCK "VarFileInfo"
