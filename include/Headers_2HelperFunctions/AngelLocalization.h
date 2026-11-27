@@ -1,5 +1,5 @@
 // include/Headers_2HelperFunctions/AngelLocalization.h
-// Билингвальный стандарт Text.dll (см. docs\BilingualPlan.md)
+// Билингвальный стандарт Text.dll (см. UNIVERSAL_BilingualPlan.md)
 #pragma once
 
 // ЕДИНЫЙ ФЛАГ ЯЗЫКА ДЛЯ ВСЕХ МОДУЛЕЙ text.dll

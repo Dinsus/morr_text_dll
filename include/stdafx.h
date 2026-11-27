@@ -38,7 +38,7 @@
 #include "Headers_1ConsoleEngine/ConsoleCommands.h"
 
 // --- 3.3. Универсальная диагностика движка и работа с памятью (Helper Functions) ---
-#include "Headers_2HelperFunctions/AngelLocalization.h"   // Билингвальный стандарт RU/EN (docs\BilingualPlan.md)
+#include "Headers_2HelperFunctions/AngelLocalization.h"   // Билингвальный стандарт RU/EN (UNIVERSAL_BilingualPlan.md)
 #include "Headers_2HelperFunctions/AngelLogger.h"
 #include "Headers_2HelperFunctions/ErrorUtils.h"
 #include "Headers_2HelperFunctions/MemorySafeOps.h"
