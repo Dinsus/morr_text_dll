@@ -1,8 +1,8 @@
 // include/Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/MemoryLeakAnalyzer.h
 #pragma once
 
-// "РС‰РµР№РєР°" (MemoryLeakAnalyzer): С„РѕРЅРѕРІС‹Р№ РїРѕС‚РѕРє, СЃР»РµРґСЏС‰РёР№ Р·Р° WorkingSet
-// Рё СЃРІСЏР·С‹РІР°СЋС‰РёР№ РІСЃРїР»РµСЃРєРё РїР°РјСЏС‚Рё СЃ СЃРѕР±С‹С‚РёСЏРјРё Р·Р°РіСЂСѓР·РєРё РєР»РµС‚РѕРє/С‚РµРєСЃС‚СѓСЂ/СЃРµР№РІРѕРІ.
+// "Ищейка" (MemoryLeakAnalyzer): фоновый поток, следящий за WorkingSet
+// и связывающий всплески памяти с событиями загрузки клеток/текстур/сейвов.
 
 void InitMemoryLeakAnalyzer();
 void ShutdownMemoryLeakAnalyzer();
