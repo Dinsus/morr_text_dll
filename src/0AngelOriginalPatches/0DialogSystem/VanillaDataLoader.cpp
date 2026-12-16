@@ -217,18 +217,15 @@ const char* PRIVATE VanillaLookupTopic(const char* key)
 {
 	if (!key) return NULL;
 	// Фаза B: файловые .top в приоритете, .bin — fallback.
-	// Нормализация ключа — как в CopyTopicFromDialog (Topic.cpp):
-	// '*'->0x7F, Ё->Е, A-Z->a-z, 0xE0-0xFF->-0x20, \\n->' '.
+	// Нормализация — как в 1С checktopic (sub_10004FB0): только ASCII A-Z->a-z,
+	// '*'->0x7F, '\n'->' '; кириллица остаётся как есть (ключи .top смешанного регистра).
 	char norm[1024];
 	int i = 0;
 	for (; i < 1023 && key[i]; i++)
 	{
 		unsigned char c = (unsigned char)key[i];
 		if (c == '*') c = 0x7F;
-		else if (c == 168) c = 0xC5;			// Ё->Е
-		else if (c == 184) c = 0xE5;			// ё->е
 		else if (c >= 'A' && c <= 'Z') c += 0x20;
-		else if (c >= 0xE0 && c <= 0xFF) c -= 0x20;
 		else if (c == 0x0A) c = ' ';
 		norm[i] = (char)c;
 	}

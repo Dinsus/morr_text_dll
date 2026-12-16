@@ -57,18 +57,11 @@ static int PRIVATE CopyTopicFromDialog( unsigned char *text, char *buff )
     {
         if (c == '*')
             c = 0x7F; // как в загрузчике .top: ключи с '*' ищем как с 0x7F
-        // ПРЕОБРАЗОВАНИЕ Ё В Е
-        if (c == 168) // прописная Ё
-            c = 0xC5; // прописная Е (код в Windows-1251)
-        else if (c == 184) // строчная ё  
-            c = 0xE5; // строчная е (код в Windows-1251)
-        
+        // G.10.101: как в 1С checktopic (sub_10004FB0) — в нижний регистр
+        // переводится только латиница A-Z, кириллица не меняется.
         if ( c >= 'A' && c <= 'Z' )
             c += 0x20;
-        
-        if (c >= 0xE0 && c <= 0xFF)
-            c -= 0x20;
-        
+
         if ( c == 0xa )
         {
             buff[edi_len] = 0x20;
@@ -79,7 +72,6 @@ static int PRIVATE CopyTopicFromDialog( unsigned char *text, char *buff )
         }
         edi_len++;
     }
-
 	buff[edi_len] = 0;
 	map < string, string >::iterator cur = top_data.find( buff );
 #ifdef AngelPROTECT
