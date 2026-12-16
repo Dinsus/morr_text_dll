@@ -313,7 +313,7 @@ static int EsmRemBuildMasterMap(EsmRemDb* rd, const char* fileName)
         }
         if (!found)
         {
-            EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: мастер '%s' из '%s' отсутствует в списке MAST сейва (неверный порядок).", "EsmRemScanMaster: master '%s' of '%s' not in save MAST list (misordered)."),
+            EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: мастер '%s' из '%s' отсутствует в списке MAST сейва (неверный порядок, misordered).", "EsmRemScanMaster: master '%s' of '%s' not in save MAST list (misordered)."),
                          s_fileMast[k], fileName);
             return 0;
         }
