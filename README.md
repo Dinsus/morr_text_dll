@@ -1,0 +1,139 @@
+# Text.dll 2025
+
+**Современный неофициальный апдейт `text.dll` для русских версий The Elder Scrolls III: Morrowind (локализация 1С/Акелла).**
+
+Проект основан на открытой реализации [angeld29/morr_text_dll](https://github.com/angeld29/morr_text_dll) (Angel Death, 2004–2005) и с 2025 года развивается как **Text.dll 2025**: поддержка всех русских изданий игры, «Глубинный Сканер» (HealthEngine), очиститель сейвов SaveCleaner, диагностика и исправления движковых хуков.
+
+[Русский](#русский) · [English](#english)
+
+---
+
+## Русский
+
+### Поддерживаемые версии
+
+Версия игры определяется автоматически по CRC `Morrowind.exe`. Поддерживается и exe с Morrowind Code Patch (MCP).
+
+| Код в `angel.ini` | Игра | EXE |
+|---|---|---|
+| `M` | Morrowind (чистая, 1С) | 1.2.0722 |
+| `MT` | Morrowind + Tribunal (1С) | 1.3.1029 |
+| `MT14` | Morrowind + Tribunal (1С, официальный патч 1.4) | 1.4.1313 |
+| `MB` | Morrowind + Bloodmoon (1С) | 1.6.1820 |
+| `MTB` | Morrowind + Tribunal + Bloodmoon (1С, полное издание) | 1.6.1820 |
+| `+ MCP` | любая из версий с MCP-патченным exe | — |
+
+### Возможности
+
+- **Глубинный Сканер (HealthEngine3):** мониторы файловой системы, памяти, графики (D3D8), звука (DirectSound), моделей (`.nif`), текстур (`.dds`), скриптов (VM), физики, коллизий предметов, загрузки клеток, сохранений/загрузок, отпечатка MGE XE; анализаторы конфликтов модов, шаблонов и корреляций; CrashDumpSystem; поток событий EventStream.
+- **SaveCleaner v1.1:** чистка сейвов прямо в игре — битые удаления, осиротевшие контейнеры, мусор удалённых модов, дубли списков уровней, а также **Rematch** — починка ссылок при смене порядка модов.
+- **HeapHygiene, SaveInspector, Watchdog:** гигиена куч после загрузки, инспектор состава сейва и сторож памяти с внутриигровым предупреждением.
+- **Диалоги и переводы:** совместимость с русской 1С-локализацией, загрузка `.cel`/`.top`/`.mrk`, `.top`-словари для чистой M.
+- **NoCD и ролики:** запуск без диска и пропуск роликов с CD; `binkw32.dll` 1.8s для HD-роликов.
+- **Настройка в `angel.ini`:** все ключи описаны в `what_it_do RU-EN.txt`.
+
+### Установка
+
+1. Скачайте `text_dll_3.02.3.zip` со страницы [Releases](https://github.com/Dinsus/morr_text_dll/releases).
+2. Распакуйте и положите файлы в **корень игры** (папка с `Morrowind.exe`):
+   - `text.dll`, `angel.ini`, `binkw32.dll` (1.8s — заменить прежнюю 1.5a);
+   - для чистой **M (1.2.0722)** — ещё `topdata.bin` и `celldata.bin`; для MT/MT14/MB/MTB они не нужны;
+   - остальные `*.txt` — справка (можно положить куда угодно).
+3. Настройка — в `angel.ini`; подробное описание каждого ключа — в `what_it_do RU-EN.txt`. Полная тишина в логах — `Logging=0` в секции `[General]`.
+
+### Сборка из исходников
+
+Инструкция — в [ReadMe.txt](ReadMe.txt). Коротко: Visual Studio 2022 (C++), Windows SDK и CMake; платформа **Win32**; интернет не нужен — d3d8 и MinHook лежат в `libs\`.
+
+```bat
+cmake -S . -B _build -G "Visual Studio 17 2022" -A Win32
+cmake --build _build --config Release --parallel
+```
+
+Готовый файл: `_build\Release\text.dll` (версия 3.02.3).
+
+### Структура репозитория
+
+- `src\` — исходный код, `include\` — заголовки, `libs\` — d3d8 и MinHook
+- `CMakeLists.txt`, `morr_text_dll.def`, `morr_text_dll.rc` — сборка DLL
+- `ReadMe.txt` — инструкция по сборке, `LICENSE.txt` — GPL-2.0, `AUTHORS.md` — авторы
+- Самотест SaveCleaner (`tools\SaveCleanerSelfTest`) входит в архив исходников на странице релиза
+
+### Ссылки
+
+- [Тема на Fullrest: Text.dll 2025](https://www.fullrest.ru/forum/topic/43879-textdll-2025-moj-neofficialnyj-apdejt-na-sovremennyj-lad/)
+- [Оригинальный проект angeld29/morr_text_dll](https://github.com/angeld29/morr_text_dll)
+- [Releases — архивы text.dll и исходников](https://github.com/Dinsus/morr_text_dll/releases)
+- [AUTHORS.md — авторы](AUTHORS.md)
+
+### Лицензия
+
+**GPL-2.0** — как у оригинала. Отдельные унаследованные файлы (Copyright (C) 2004–2005 Angel Death: `src\0AngelOriginalPatches\0DialogSystem\DictStr.cpp`, `Topic.cpp`) распространяются по GPL-2.0-or-later.
+
+---
+
+## English
+
+**A modern unofficial update of `text.dll` for the Russian versions of The Elder Scrolls III: Morrowind (1C/Akella localization).**
+
+Based on the original open-source [angeld29/morr_text_dll](https://github.com/angeld29/morr_text_dll) (Angel Death, 2004–2005), **Text.dll 2025** has been developed since 2025: support for every Russian edition, the Deep Scanner (HealthEngine), the SaveCleaner save-file cleaner, diagnostics and engine-hook fixes.
+
+### Supported versions
+
+The game version is detected automatically from the CRC of `Morrowind.exe`. An MCP-patched exe is supported too.
+
+| Code in `angel.ini` | Game | EXE |
+|---|---|---|
+| `M` | Morrowind (1C) | 1.2.0722 |
+| `MT` | Morrowind + Tribunal (1C) | 1.3.1029 |
+| `MT14` | Morrowind + Tribunal (1C, official patch 1.4) | 1.4.1313 |
+| `MB` | Morrowind + Bloodmoon (1C) | 1.6.1820 |
+| `MTB` | Morrowind + Tribunal + Bloodmoon (1C, GOTY) | 1.6.1820 |
+| `+ MCP` | any of the above with an MCP-patched exe | — |
+
+### Features
+
+- **Deep Scanner (HealthEngine3):** monitors for the file system, memory, graphics (D3D8), audio (DirectSound), models (`.nif`), textures (`.dds`), scripts (VM), physics, object collisions, cell loading, saves/loads and the MGE XE footprint; mod-conflict, pattern and correlation analyzers; CrashDumpSystem; EventStream.
+- **SaveCleaner v1.1:** in-game save cleaning — bad deletes, orphan contents, debris records, overriding leveled lists, plus **Rematch** (relinks references after mod order changes).
+- **HeapHygiene, SaveInspector, Watchdog:** post-load heap hygiene, save-composition inspector and memory watchdog with an in-game warning.
+- **Dialogue and localization:** compatible with the Russian 1C localization, loads `.cel`/`.top`/`.mrk`, includes `.top` dictionaries for plain M.
+- **NoCD and movies:** disc-free launch and skipping CD movies; `binkw32.dll` 1.8s for HD movies.
+- **Configured via `angel.ini`:** every key is documented in `what_it_do RU-EN.txt`.
+
+### Installation
+
+1. Download `text_dll_3.02.3.zip` from the [Releases](https://github.com/Dinsus/morr_text_dll/releases) page.
+2. Unpack and put the files into the **game root** (the folder with `Morrowind.exe`):
+   - `text.dll`, `angel.ini`, `binkw32.dll` (1.8s — replace the old 1.5a);
+   - plain **M (1.2.0722)** also needs `topdata.bin` and `celldata.bin`; MT/MT14/MB/MTB do not;
+   - the remaining `*.txt` files are documentation (any location will do).
+3. Configure in `angel.ini`; every key is documented in `what_it_do RU-EN.txt`. Full log silence: `Logging=0` under `[General]`.
+
+### Building from source
+
+See [ReadMe.txt](ReadMe.txt). In short: Visual Studio 2022 (C++), Windows SDK and CMake; **Win32** only; no internet needed — d3d8 and MinHook ship in `libs\`.
+
+```bat
+cmake -S . -B _build -G "Visual Studio 17 2022" -A Win32
+cmake --build _build --config Release --parallel
+```
+
+Output: `_build\Release\text.dll` (version 3.02.3).
+
+### Repository layout
+
+- `src\` — sources, `include\` — headers, `libs\` — d3d8 and MinHook
+- `CMakeLists.txt`, `morr_text_dll.def`, `morr_text_dll.rc` — DLL build files
+- `ReadMe.txt` — build instructions, `LICENSE.txt` — GPL-2.0, `AUTHORS.md` — authors
+- The SaveCleaner self-test (`tools\SaveCleanerSelfTest`) is included in the source archive on the release page
+
+### Links
+
+- [Fullrest thread: Text.dll 2025 (Russian)](https://www.fullrest.ru/forum/topic/43879-textdll-2025-moj-neofficialnyj-apdejt-na-sovremennyj-lad/)
+- [Original project angeld29/morr_text_dll](https://github.com/angeld29/morr_text_dll)
+- [Releases — text.dll and source archives](https://github.com/Dinsus/morr_text_dll/releases)
+- [AUTHORS.md — authors](AUTHORS.md)
+
+### License
+
+**GPL-2.0** — same as the original. Individual inherited files (Copyright (C) 2004–2005 Angel Death: `src\0AngelOriginalPatches\0DialogSystem\DictStr.cpp`, `Topic.cpp`) are licensed under GPL-2.0-or-later.
