@@ -8,8 +8,6 @@
 #include <string>
 #include "Headers_2HelperFunctions/AngelLogger.h"
 #include "Headers_3EngineHealthMonitorSystem/Core/EventStream.h"
-#include "Headers_2HelperFunctions/AngelLogger.h"
-#include "Headers_3EngineHealthMonitorSystem/Core/EventStream.h"
 // --- Глобальные переменные для хранения оригинальных функций ---
 // Нам нужно "запомнить" оригинальные функции, чтобы вызывать их после нашей работы.
 void (*pOriginal_game_con_printf) (DWORD,char*,...);
@@ -62,7 +60,7 @@ static void Angel_ConsolePrintf_Hook(DWORD data, char* format, ...)
     // --- 2. ВЫЗЫВАЕМ ОРИГИНАЛЬНУЮ ФУНКЦИЮ ---
     // Это критически важно! Мы передаём сообщение дальше, чтобы оно всё равно
     // появилось в игровой консоли. Мы лишь "подслушали" его.
-    // В игровой консоли покажем только короткую заметку, чтобы не перегружать её большими блоками текста.
+    // Передаём в игровую консоль уже отформатированное сообщение целиком.
     if (pOriginal_game_con_printf) {
         pOriginal_game_con_printf(data, "%s", messageBuffer);
     }

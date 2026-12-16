@@ -182,12 +182,15 @@ bool EsmScanMaster(EsmDb* db, const char* fileName, int masterIndex, EsmRemDb* r
         if (typeIdx >= 0)
         {
             // data записи: NAME(4) + size(4) + строка id. Читаем заголовок подзаписи.
+            if (size < 8) { ok = false; break; } // G.10.76: заголовок подзаписи не влезает в data
             BYTE subHead[8];
             DWORD gotSub = 0;
             if (!ReadFile(h, subHead, 8, &gotSub, NULL) || gotSub != 8) { ok = false; break; }
             if (*(unsigned int*)subHead == 0x454D414E) // 'NAME' LE
             {
                 DWORD idLen = *(unsigned int*)(subHead + 4);
+                DWORD maxId = size > 8 ? size - 8 : 0; // G.10.76: id не может выходить за data записи
+                if (idLen > maxId) idLen = maxId;
                 if (idLen > ESM_ID_LEN - 1) idLen = ESM_ID_LEN - 1;
                 DWORD idGot = 0;
                 if (!ReadFile(h, id, idLen, &idGot, NULL)) { ok = false; break; }
@@ -204,7 +207,7 @@ bool EsmScanMaster(EsmDb* db, const char* fileName, int masterIndex, EsmRemDb* r
                     }
                 }
                 // остаток data пропускаем
-                DWORD rest = size - 8 - idGot;
+                DWORD rest = (size >= 8 + idGot) ? (size - 8 - idGot) : 0;
                 if (rest > 0) SetFilePointer(h, rest, NULL, FILE_CURRENT);
             }
             else

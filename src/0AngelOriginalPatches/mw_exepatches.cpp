@@ -17,7 +17,6 @@
  * вместе с этой программой; если нет, напишите в Free Software
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  */
-// $Id: mw_exepatches.cpp,v 1.1 2005-09-06 19:02:30 AngelD Exp $ 
 //////////////////////////////////////////////////////////////////////
 // src/0AngelOriginalPatches/mw_exepatches.cpp
 // -------------------------------------------------------------------
@@ -264,7 +263,7 @@ static void NoCDPatchBloodmoon()
 //   - BinkCopyToBuffer вызывается с destheight=480 и destpitch=2560 (640*4).
 // Для ролика 1280x720 bink пишет 5120 байт на строку и переполняет буфер ->
 // краш 0xC0000005 внутри binkw32.dll (проверено по WER: binkw32.dll+0x1D35E/0x20DF3).
-// Morrowind Code Patch решает это теми же четырьмя узлами (сверено с MCP-exe):
+// Morrowind Code Patch решает это теми же 14 узлами (сверено с MCP-exe; ключевые из них):
 //   - 0x64F748: malloc 0x12C000 -> 0x800000 (8 МБ);
 //   - 0x64F75C: memset 0x4B000 -> 0x200000 DWORD;
 //   - 0x64F7E8: destheight 0x1E0 -> 0x400 (1024);

@@ -1,8 +1,7 @@
-// src/1ConsoleCore/ConsoleEngine.cpp
+// src/1ConsoleEngine/ConsoleEngine.cpp
 //////////////////////////////////////////////////////////////////////
 // ConsoleEngine.cpp
 // -------------------------------------------------------------------
-// $Id: ConsoleEngine.cpp,v 1.1 2025-10-13 20:55: ksteel 
 // ЯДРО КОНСОЛИ - только парсинг и диспетчеризация команд
 //////////////////////////////////////////////////////////////////////
 #include "stdafx.h"
@@ -67,14 +66,14 @@ BOOL PRIVATE GameCommandLine(char* raw)
     size_t raw_len = strlen(raw);
     if (raw_len >= sizeof(normal_buf) - 1) {
         // Для длинных скриптов - динамический буфер
-        buf = (char*)malloc(4096);
+        buf = (char*)malloc(raw_len + 1);
         if (!buf) {
             buf = normal_buf;  // Fallback на случай ошибки
         }
     }
 
     // БЕЗОПАСНОЕ КОПИРОВАНИЕ
-    size_t buf_size = (buf == normal_buf) ? sizeof(normal_buf) : 4096;
+    size_t buf_size = (buf == normal_buf) ? sizeof(normal_buf) : (raw_len + 1);
     strncpy(buf, raw, buf_size - 1);
     buf[buf_size - 1] = '\0';  // Гарантируем завершение строки
     // Инициализация указателей

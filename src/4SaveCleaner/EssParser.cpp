@@ -93,7 +93,7 @@ bool EssParse(EssFile* ef, unsigned char* buf, DWORD fsz)
 
     // Data-записи до конца файла.
     ef->recStart = pos;
-    DWORD capacity = (fsz - pos) / 24 + 1; // минимум 16 б заголовка + 8 б данных
+    DWORD capacity = (fsz - pos) / 16 + 1; // G.10.73: запись может занимать ровно 16 б (пустые данные)
     if (capacity > 30000) capacity = 30000;
     EssRecord* recs = (EssRecord*)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(EssRecord) * capacity);
     if (!recs) return false;

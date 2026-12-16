@@ -72,7 +72,7 @@ static void PRIVATE EnterChar( int ch )
 	return;
 }
 ///////////////////////////////////////////////////
-// ebx - string
+// ebx - char
 ///////////////////////////////////////////////////
 void __declspec(naked) EnterCharSTUB()
 {
@@ -203,7 +203,7 @@ if (mw_version == MW_MORROWIND)
 	{
 		WarningPrn(TEXT_RUEN("M: GetKeyData-хук пропущен (адрес/сигнатура не совпали: 0x%08X).", "M: GetKeyData hook skipped (address/signature mismatch: 0x%08X)."), hook_addr_GetKeyData);
 	}
-	WarningPrn(TEXT_RUEN("M: EnterCharMultiString-хук пропущен (в 1.2.0722 аналога сайта нет).", "M: EnterCharMultiString hook skipped (no counterpart in 1.2.0722)."));
+	WarningPrn(TEXT_RUEN("M: EnterCharMultiString-хук пропущен (в 1.2.0722 аналога нет).", "M: EnterCharMultiString hook skipped (no counterpart in 1.2.0722)."));
 	return;
 }
 

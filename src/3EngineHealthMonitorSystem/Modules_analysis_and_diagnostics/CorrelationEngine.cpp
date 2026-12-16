@@ -9,7 +9,7 @@
 #include "Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/PatternMatcher.h"     // Подключаем "Детектива"
 #include "Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/TemporalAnalyzer.h"   // Подключаем "Аналитика Ритма"
 #include "Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/ModConflictAnalyzer.h"
-#include "Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/MemoryLeakAnalyzer.h" // Фаза 3.3: порядок загрузки модов
+#include "Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/MemoryLeakAnalyzer.h" // Анализ утечек памяти
 /////////////////////////////////////////////////////////////////////////////
 // Фаза 3.3: "Пророк" — связки «мод X > событие Y».
 // --------------------------------------------------------------------------

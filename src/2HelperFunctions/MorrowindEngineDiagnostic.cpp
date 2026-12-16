@@ -2,6 +2,7 @@
 #include "stdafx.h"
 #include <windows.h>
 #include <string.h>
+#include <string>
 #include "Headers_2HelperFunctions/MorrowindEngineDiagnostic.h"
 #include <shlwapi.h>
 #include <stdio.h>
@@ -87,14 +88,14 @@ LONG WINAPI GenerateTextualCrashReport(LPEXCEPTION_POINTERS pExceptionInfo)
                 break;
         }
 
-        // --- 2. Состояние регистров (без изменений) ---
+        // --- 2. Состояние регистров ---
         PCONTEXT context = pExceptionInfo->ContextRecord;
         fprintf(logFile, TEXT_RUEN("\n--- Состояние процессора (Регистры) ---\n", "\n--- CPU state (Registers) ---\n"));
         fprintf(logFile, "EAX: 0x%08X | EBX: 0x%08X | ECX: 0x%08X | EDX: 0x%08X\n", context->Eax, context->Ebx, context->Ecx, context->Edx);
         fprintf(logFile, "ESI: 0x%08X | EDI: 0x%08X | ESP: 0x%08X | EBP: 0x%08X\n", context->Esi, context->Edi, context->Esp, context->Ebp);
         fprintf(logFile, TEXT_RUEN("EIP (Адрес сбоя): 0x%08X\n", "EIP (Fault address): 0x%08X\n"), context->Eip);
 
-        // --- 3. Дамп стека (без изменений) ---
+        // --- 3. Дамп стека ---
         std::string stackTrace = GetStackTrace(pExceptionInfo->ContextRecord);
             fprintf(logFile, "%s", stackTrace.c_str());
             fprintf(logFile, "\n============================================================\n");

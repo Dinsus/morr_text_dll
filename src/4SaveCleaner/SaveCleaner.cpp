@@ -1,5 +1,5 @@
 // src/4SaveCleaner/SaveCleaner.cpp
-// HealthEngine4 SaveCleaner (v1.0): пост-обработка .ess сразу после сохранения.
+// HealthEngine4 SaveCleaner (v1.1): пост-обработка .ess сразу после сохранения.
 //
 // ИДЕЯ (пользователь, 22.11.2026): сейвы должны быть УЖЕ чистыми из самой игры —
 // без внешних клинеров (Wrye Mash и т.п.). Правила очистки — паритет с
@@ -42,7 +42,7 @@ static volatile bool g_scInitialized = false;
 static volatile bool g_scOwnMinHook = false;   // SaveCleaner сам поднял MinHook (сканер выключен)
 static volatile bool g_scBusy = false;         // реентерабельность
 
-static char (__fastcall* pOriginal_SaveFinalize)(void* self, void* edx) = NULL; // выходной параметр MH_CreateHook (в naked-детуре не используется)
+static char (__fastcall* pOriginal_SaveFinalize)(void* self, void* edx) = NULL; // выходной параметр MH_CreateHook (вызывается из __fastcall-детура)
 static DWORD g_scRetAddr = 0;               // return-адрес В СЕРИАЛИЗАТОРЕ (запись), полный VA
 
 // --- Гейты (angel.ini, секция [SaveCleaner]) ---
@@ -234,7 +234,8 @@ static void ScCleanSaveFile(const char* fullPath)
         return;
     }
     if (rules.rematch)
-        ScLog("  -> Rematch: repaired=%d deleted=%d doubled=%d detached=%d",
+        ScLog(TEXT_RUEN("  -> Rematch: исправлено=%d удалено=%d дублей=%d отвязано=%d",
+                        "  -> Rematch: repaired=%d deleted=%d doubled=%d detached=%d"),
               plan.cntRepaired, plan.cntNoMaster, plan.cntDoubled, plan.cntDetached);
     if (plan.delRecordCount == 0 && plan.cutCount == 0 && plan.patchCount == 0)
     {

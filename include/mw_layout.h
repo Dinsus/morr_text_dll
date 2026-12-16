@@ -28,7 +28,7 @@
 #include "define.h"
 
 typedef enum { MW_UNKNOWN = 0, MW_MORROWIND = 1, MW_TRIBUNAL, MW_TRIBUNAL14, MW_BLOODMOON }mw_version_t;
-#define MORROWIND_CRC -1
+#define MORROWIND_CRC -1 // G.10.88: легаси-заглушка (не реальный CRC); ветка в TryAutoDetectLayout удалена
 #define MORROWIND_1C_CRC 0x9FAE64F6
 // CRC секции .text Morrowind.exe 1.3.1029 (Morrowind+Tribunal, 1С).
 #define TRIBUNAL_CRC 0x84938628
@@ -76,6 +76,7 @@ extern DWORD hook_addr_GetKeyData;
 extern DWORD unarmored_fix_addr;
 extern DWORD hook_addr_enter_menu;
 extern DWORD hook_addr_leave_menu;
+extern DWORD hook_addr_gameframe;
 extern DWORD addr_update_ac;
 
 //информация о предметах
@@ -84,5 +85,6 @@ extern DWORD addr_item_info_normal_exit;
 extern DWORD addr_item_info_my_exit;
 
 extern UCHAR drive;
+DWORD crc32( DWORD crc, PBYTE buf, int len );
 BOOL DetectVersion();
 //////////////////////////////////////////////////////////////////////

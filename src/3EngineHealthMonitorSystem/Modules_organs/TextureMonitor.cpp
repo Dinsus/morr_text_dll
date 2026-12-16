@@ -11,7 +11,7 @@
 // MIP-уровни (расширение DDS-хука), счётчик загрузок по именам и баланс
 // «загружено-но-не-выгружено» (хук освобождения пиксельных данных).
 // Карта адресов — docs/health-engine/04-engine-map.md.
-// Сигнатура DDS-парсера (32 байта, общая для 1.2.0722 / 1.3.1029 / 1.6.1820):
+// Сигнатура DDS-парсера (32 байта, общая для 1.2.0722 / 1.3.1029 / 1.4.1313 / 1.6.1820):
 //   81 ec c4 00 00 00 53 8b d9 55 56 8d 6b 04 57 6a 06 8d 4c 24 20 c7 45 00 00 00 00 00 c7 43 08 00
 static const unsigned char kDdsParseSig[32] = {
     0x81, 0xEC, 0xC4, 0x00, 0x00, 0x00, 0x53, 0x8B, 0xD9, 0x55,
@@ -38,6 +38,7 @@ static DDS_PARSE_T pOriginal_DdsParse = NULL;
 // SEH-прологи (16 байт; адрес обработчика свой у каждой версии):
 //   1.2.0722 RVA 0x2E0FE0: 6a ff 68 48 ec 71 00 64 a1 00 00 00 00 50 64 89
 //   1.3.1029 RVA 0x2ED900: 6a ff 68 88 b5 72 00 64 a1 00 00 00 00 50 64 89
+//   1.4.1313 RVA 0x2EFED0: 6a ff 68 08 e4 72 00 64 a1 00 00 00 00 50 64 89
 //   1.6.1820 RVA 0x2F6570: 6a ff 68 88 4a 73 00 64 a1 00 00 00 00 50 64 89
 static const unsigned char kLoadTextureSigM[16]  = { 0x6A, 0xFF, 0x68, 0x48, 0xEC, 0x71, 0x00, 0x64, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x50, 0x64, 0x89 };
 static const unsigned char kLoadTextureSigMT[16] = { 0x6A, 0xFF, 0x68, 0x88, 0xB5, 0x72, 0x00, 0x64, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x50, 0x64, 0x89 };
@@ -50,7 +51,7 @@ static LOAD_TEXTURE_T pOriginal_LoadTexture = NULL;
 // Освобождение пиксельных данных текстуры: int __thiscall (_DWORD* this).
 // Имя текстуры хранится в объекте по смещению 44 (this+11).
 // Сигнатура (16 байт) ОДИНАКОВА для всех версий: 56 8b f1 8b 4e 34 85 c9 74 16 8b 41 04 48 89 41
-//   1.2.0722 RVA 0x2C95C0 / 1.3.1029 RVA 0x2D5EA0 / 1.6.1820 RVA 0x2DEB80
+//   1.2.0722 RVA 0x2C95C0 / 1.3.1029 RVA 0x2D5EA0 / 1.4.1313 RVA 0x2D85C0 / 1.6.1820 RVA 0x2DEB80
 static const unsigned char kReleaseTextureSig[16] = { 0x56, 0x8B, 0xF1, 0x8B, 0x4E, 0x34, 0x85, 0xC9, 0x74, 0x16, 0x8B, 0x41, 0x04, 0x48, 0x89, 0x41 };
 typedef int(__fastcall* RELEASE_TEXTURE_T)(void* self, void* edxUnused);
 static RELEASE_TEXTURE_T pOriginal_ReleaseTexture = NULL;
@@ -62,6 +63,7 @@ static RELEASE_TEXTURE_T pOriginal_ReleaseTexture = NULL;
 // Сигнатуры (7 байт, SEH-пролог):
 //   1.2.0722 RVA 0x2BFBF0: 6a ff 68 1e d4 71 00
 //   1.3.1029 RVA 0x2CC470: 6a ff 68 5e 9d 72 00
+//   1.4.1313 RVA 0x2CEB10: 6a ff 68 de cb 72 00
 //   1.6.1820 RVA 0x2D5240: 6a ff 68 5e 32 73 00
 static const unsigned char kWrapDtorSigM[7]  = { 0x6A, 0xFF, 0x68, 0x1E, 0xD4, 0x71, 0x00 };
 static const unsigned char kWrapDtorSigMT[7] = { 0x6A, 0xFF, 0x68, 0x5E, 0x9D, 0x72, 0x00 };
@@ -384,12 +386,11 @@ static char __fastcall Detour_DdsParse(void* self, void* edxUnused, int a2, void
         if (callNo <= kTextureLogLimit)
         {
             InterlockedIncrement(&g_ddsLogged);
-            int mips = (self != NULL) ? *(int*)((unsigned char*)self + 12) : -1;
+            int mips = (self != NULL && !IsBadReadPtr((const unsigned char*)self + 12, sizeof(int))) ? *(int*)((unsigned char*)self + 12) : -1;
+            int texW = (a3 != NULL && !IsBadReadPtr(a3, sizeof(int))) ? *(int*)a3 : -1;
+            int texH = (a4 != NULL && !IsBadReadPtr(a4, sizeof(int))) ? *(int*)a4 : -1;
             DEEP_SCAN_LOG(TEXT_RUEN("DDS-проверка: OK, ширина %d, высота %d, MIP-уровней %d (вызов %d)", "DDS check: OK, width %d, height %d, MIP levels %d (call %d)"),
-                (a3 != NULL) ? *(int*)a3 : -1,
-                (a4 != NULL) ? *(int*)a4 : -1,
-                mips,
-                (int)callNo);
+                texW, texH, mips, (int)callNo);
         }
     }
     else if (result == 0)

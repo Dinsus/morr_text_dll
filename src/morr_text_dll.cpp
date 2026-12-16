@@ -89,7 +89,7 @@ static BOOL APIENTRY DllMain(HANDLE hModule,
 #ifdef AngelPROTECT
 char CD_Check();   // G.10.21: используется только в защищённой сборке
 #endif
-extern "C" void EXPORT dummy() {};
+extern "C" void EXPORT dummy() {}
 static void PrioritySet();
 BOOL InitDialogEngine(void);
 void UnloadDialogEngine(void);
@@ -161,7 +161,7 @@ BOOL PRIVATE Initialize(void)
     }
     return TRUE;
 #endif
-    remove("NewWarnings.txt"); // Удаляем старый лог ошибок (это можно будет убрать позже)
+    remove("NewWarnings.txt"); // Удаляем старый лог ошибок
     if (!DetectVersion())
     {
         CreateFirstLightLog(TEXT_RUEN("Initialize: ОШИБКА! DetectVersion() не смогла определить версию morrowind.exe.", "Initialize: ERROR! DetectVersion() could not determine the morrowind.exe version."));

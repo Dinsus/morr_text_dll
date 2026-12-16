@@ -33,16 +33,18 @@
 //    через sub_4FDB00 + резолв ссылок глобальных sub_4B9180) - отсюда 1 срабатывание.
 //  - 1.2.0722 = sub_40F5E0 (VA 0x40F5E0, RVA 0xF5E0)
 //  - 1.3.1029 = sub_40F5F0 (VA 0x40F5F0, RVA 0xF5F0)
+//  - 1.4.1313 = sub_40F630 (VA 0x40F630, RVA 0xF630)
 //
 // ================== ФАЗА G.2 (HealthEngine3, принято к расширению) ==================
 // §5.7: «Расширить: имя скрипта, имя команды/инструкции, число активных скриптов
 //       в тике, детект скриптов не выгруженных при Load».
 // ИНТЕРПРЕТАТОР НЕ ПАТЧИТСЯ (урок 4.4e). Вместо него добавлены ТРИ НЕ-ГОРЯЧИХ хука
-// (все адреса/сигнатуры валидированы в IDA 1.2.0722/1.3.1029/1.6.1820 21.11.2026):
+// (все адреса/сигнатуры валидированы в IDA 1.2.0722/1.3.1029/1.4.1313/1.6.1820 21.11.2026):
 //
 // 1) ИНИЦИАЛИЗАТОР КОНТЕКСТА (запуск скрипта; вызывается при СТАРТЕ, не на каждый кадр):
 //    - 1.2.0722: sub_4F4C30 (VA 0x4F4C30, RVA 0xF4C30), thiscall(this=контекст, hdr, lenCode, data, runNow)
 //    - 1.3.1029: sub_4F85D0 (VA 0x4F85D0, RVA 0xF85D0)
+//    - 1.4.1313: sub_4FACA0 (VA 0x4FACA0, RVA 0xFACA0)
 //    - 1.6.1820: sub_4FDA40 (VA 0x4FDA40, RVA 0xFDA40)
 //    Сигнатура входа ОБЩАЯ (16 б): 53 55 8B E9 8B 45 50 56 8B 74 24 10 57 8D 7D 10
 //    Внутри: qmemcpy(this+4, a2, 0x34) - после оригинала имя скрипта лежит ИНЛАЙН на
@@ -52,6 +54,7 @@
 // 2) ОБРАБОТЧИК ОШИБОК СКРИПТОВ (вызывается ТОЛЬКО при ошибке; не горячий):
 //    - 1.2.0722: sub_4F4BB0 (VA 0x4F4BB0, RVA 0xF4BB0)
 //    - 1.3.1029: sub_4F8550 (VA 0x4F8550, RVA 0xF8550)
+//    - 1.4.1313: sub_4FAC20 (VA 0x4FAC20, RVA 0xFAC20)
 //    - 1.6.1820: sub_4FD9C0 (VA 0x4FD9C0, RVA 0xFD9C0)
 //    Сигнатура входа ОБЩАЯ (16 б): 8B 4C 24 08 81 EC 04 01 00 00 8D 84 24 10 01 00
 //    cdecl varargs: (int a1=контекст, const char* fmt, ...) - vsprintf+печать, *(a1+60)=0,
@@ -64,6 +67,7 @@
 //    в т.ч. из главного меню - то, что load-хук движка не видит):
 //    - 1.2.0722: sub_4F6560 (VA 0x4F6560, RVA 0xF6560)
 //    - 1.3.1029: sub_4FA280 (VA 0x4FA280, RVA 0xFA280)
+//    - 1.4.1313: sub_4FC950 (VA 0x4FC950, RVA 0xFC950)
 //    - 1.6.1820: sub_4FF700 (VA 0x4FF700, RVA 0xFF700)
 //    Сигнатура входа ОБЩАЯ (16 б): 83 EC 20 56 57 8B 7C 24 2C 8B F1 8B CF C6 44 24
 //    thiscall(this=контекст, buffer). Читает ScriptHeader из файла сейва в this+0x10
@@ -71,7 +75,7 @@
 //    Коллеры через vtable (только xref из .rdata), так что адрес стабилен.
 //
 // 4) ДЕТЕКТ «ПЕРЕЖИЛИ LOAD» БЕЗ ХУКА ЗАГРУЗКИ (важный урок 21.11.2026):
-//    Load-хук движка (M 0xBE270 / MT 0xBFEC0 / MB 0xC4800, SEH-прологи ниже для справки)
+//    Load-хук движка (M 0xBE270 / MT 0xBFEC0 / MT14 0xC2450 / MB 0xC4800, SEH-прологи ниже для справки)
 //    НЕ СТАВИМ: эту точку уже хукает MemoryMonitor, а повторный перехват невозможен
 //    (MH_ERROR_NOT_EXECUTABLE). Ручная цепочка поверх чужого перехвата (сохранение 5
 //    байт в буфер + push/ret-стаб) ВАЛИЛА ВСЕ ВНУТРИИГРОВЫЕ ЗАГРУЗКИ (Esc/F9) на 1.6 -
@@ -88,14 +92,15 @@
 // ТАБЛИЦЫ ИМЁН КОМАНД (VA; имя = *(const char**)(таблица + 12*(опкод - базовый))):
 //   1.2.0722: off_79A810 (опкоды 256..321, RVA 0x39A810), off_79AB28 (4096..4489, RVA 0x39AB28)
 //   1.3.1029: off_79FC48 (256..321, RVA 0x39FC48), off_79FF60 (4096..4530, RVA 0x39FF60)
+//   1.4.1313: off_7A0D58 (256..321, RVA 0x3A0D58), off_7A1070 (4096..4530, RVA 0x3A1070)
 //   1.6.1820: off_7A9228 (256..321, RVA 0x3A9228), off_7A9540 (4096..4540, RVA 0x3A9540)
 //   Проверено: 1.6 опкод 256 = "Begin", 258 = "Short", 4096 = "MessageBox", 4097 = "GetDistance".
 //
 // ГЛОБАЛЫ VM (RVA от базы exe):
-//   машина:  M 0x3B679C / MT 0x3BCE1C / MB 0x3C67DC
-//   мир:     M 0x3B67A0 / MT 0x3BCE20 / MB 0x3C67E0
-//   опкод:   M 0x39A7AC / MT 0x39FBE4 / MB 0x3A91C4
-//   фл.ош.:  M 0x3BEAD8 / MT 0x3C5250 / MB 0x3CEC10
+//   машина:  M 0x3B679C / MT 0x3BCE1C / MT14 0x3BE11C / MB 0x3C67DC
+//   мир:     M 0x3B67A0 / MT 0x3BCE20 / MT14 0x3BE120 / MB 0x3C67E0
+//   опкод:   M 0x39A7AC / MT 0x39FBE4 / MT14 0x3A0CF4 / MB 0x3A91C4
+//   фл.ош.:  M 0x3BEAD8 / MT 0x3C5250 / MT14 0x3C6550 / MB 0x3CEC10
 //
 // ОГРАНИЧЕНИЕ (задокументировано честно): имя скрипта, РАБОТАЮЩЕГО В ДАННЫЙ МОМЕНТ
 // внутри тика, безопасно не достать (глобал контекста есть только у CompileAndRun;
@@ -138,13 +143,13 @@ static const unsigned char kScriptTickSigMT14[27] = {
     0x00, 0x00, 0x00, 0x83, 0xEC, 0x08, 0x56, 0x8B, 0xF1
 };
 
-// Общая сигнатура входа инициализатора контекста (16 байт, все 3 версии):
+// Общая сигнатура входа инициализатора контекста (16 байт, все 4 версии):
 static const unsigned char kScriptInitSig[16] = {
     0x53, 0x55, 0x8B, 0xE9, 0x8B, 0x45, 0x50, 0x56,
     0x8B, 0x74, 0x24, 0x10, 0x57, 0x8D, 0x7D, 0x10
 };
 
-// Общая сигнатура входа обработчика ошибок скриптов (16 байт, все 3 версии):
+// Общая сигнатура входа обработчика ошибок скриптов (16 байт, все 4 версии):
 static const unsigned char kScriptErrSig[16] = {
     0x8B, 0x4C, 0x24, 0x08, 0x81, 0xEC, 0x04, 0x01,
     0x00, 0x00, 0x8D, 0x84, 0x24, 0x10, 0x01, 0x00
@@ -163,12 +168,12 @@ static const unsigned char kScriptErrSig[16] = {
 //   1.3.1029: 64 a1 00 00 00 00 6a ff 68 c3 34 72 00 50 64 89
 //   1.6.1820: 64 a1 00 00 00 00 6a ff 68 13 c9 72 00 50 64 89
 
-// Общая сигнатура входа ДЕСЕРИАЛИЗАТОРА КОНТЕКСТА скрипта (16 байт, все 3 версии).
+// Общая сигнатура входа ДЕСЕРИАЛИЗАТОРА КОНТЕКСТА скрипта (16 байт, все 4 версии).
 // Вызывается при ЛЮБОЙ загрузке сейва (в т.ч. из главного меню - в отличие от
 // load-хука 0x4C4800, который ловит только внутриигровую загрузку Esc/F9).
 // Восстанавливает контекст из файла: читает ScriptHeader прямо в this+0x10
 // (имя скрипта), проверяет 'SCPT' (0x53435054), зовёт sub_4FF450 (реинициализация).
-//   M sub_4F6560 (RVA 0xF6560) / MT sub_4FA280 (RVA 0xFA280) / MB sub_4FF700 (RVA 0xFF700)
+//   M sub_4F6560 (RVA 0xF6560) / MT sub_4FA280 (RVA 0xFA280) / MT14 sub_4FC950 (RVA 0xFC950) / MB sub_4FF700 (RVA 0xFF700)
 static const unsigned char kScriptRestoreSig[16] = {
     0x83, 0xEC, 0x20, 0x56, 0x57, 0x8B, 0x7C, 0x24,
     0x2C, 0x8B, 0xF1, 0x8B, 0xCF, 0xC6, 0x44, 0x24
@@ -234,6 +239,7 @@ static const DWORD kScriptListProbeMs = 500;  // G.10.27: период обхода списков 
 struct StartReg { char name[32]; LONG starts; };
 static StartReg g_startReg[K_MAX_START_NAMES];
 static volatile LONG g_startRegCount = 0;
+static SRWLOCK g_startRegLock = SRWLOCK_INIT; // G.10.110: защита реестра запусков
 
 /////////////////////////////////////////////////////////////////////////////
 // Раскладка версии
@@ -553,11 +559,13 @@ static const char* GetCommandName(const ScriptVersionLayout* L, DWORD opcode)
 static void NoteScriptStart(const char* name)
 {
     if (name == NULL || name[0] == '\0') return;
+    AcquireSRWLockExclusive(&g_startRegLock);
     for (int i = 0; i < K_MAX_START_NAMES; ++i)
     {
         if (g_startReg[i].starts != 0 && strcmp(g_startReg[i].name, name) == 0)
         {
             InterlockedIncrement(&g_startReg[i].starts);
+            ReleaseSRWLockExclusive(&g_startRegLock);
             return;
         }
     }
@@ -568,9 +576,11 @@ static void NoteScriptStart(const char* name)
         {
             SafeCopyStr(g_startReg[i].name, 32, name, 31);
             InterlockedIncrement(&g_startRegCount);
+            ReleaseSRWLockExclusive(&g_startRegLock);
             return;
         }
     }
+    ReleaseSRWLockExclusive(&g_startRegLock);
 }
 
 static void SortStartRegDesc(StartReg* regs, int count)
@@ -918,6 +928,12 @@ void InitScriptMonitor()
     if (QueryPerformanceFrequency(&g_qpcFreq) && g_qpcFreq.QuadPart != 0)
     {
         g_qpcReady = true;
+    }
+
+    if (!g_minHookInitialized)
+    {
+        DEEP_SCAN_LOG(TEXT_RUEN("  -> ОШИБКА: MinHook не инициализирован Ядром Сканера! Хуки не установлены.", "  -> ERROR: MinHook not initialized by Scanner Core! Hooks not installed."));
+        return;
     }
 
     MH_STATUS s1 = MH_CreateHook((LPVOID)((unsigned char*)base + defs[0].rva), (LPVOID)&Detour_ScriptTick, (LPVOID*)&pOriginal_ScriptTick);

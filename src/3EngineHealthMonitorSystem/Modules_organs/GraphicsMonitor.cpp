@@ -53,7 +53,7 @@ enum { V_TEX_RELEASE = 2 }; // IUnknown::Release у IDirect3DTexture8
 struct TexTrack { IDirect3DTexture8* ptr; LONG64 bytes; LONG released; };
 static TexTrack g_texTrack[1024];
 static volatile LONG g_trackCount = 0;
-static volatile LONG g_trackLost = 0;      // не влезли в лимит 256
+static volatile LONG g_trackLost = 0;      // не влезли в лимит 1024
 static volatile LONG64 g_vramCreatedBytes = 0;
 static volatile LONG64 g_vramReleasedBytes = 0;
 typedef ULONG(STDMETHODCALLTYPE* TEX_RELEASE_T)(IDirect3DTexture8*);
@@ -552,7 +552,7 @@ void ShutdownGraphicsMonitor()
             if (vtbl != NULL && vtbl[V_DEV_RESET] == (void*)&Detour_Dev_Reset)
             {
                 DWORD oldProt = 0;
-                if (VirtualProtect(&vtbl[V_DEV_RESET], 6 * sizeof(void*), PAGE_READWRITE, &oldProt))
+                if (VirtualProtect(&vtbl[V_DEV_RESET], (V_DEV_CREATEIB - V_DEV_RESET + 1) * sizeof(void*), PAGE_READWRITE, &oldProt))
                 {
                     vtbl[V_DEV_RESET] = pOrigDev_Reset;
                     vtbl[V_DEV_PRESENT] = pOrigDev_Present;
@@ -560,7 +560,7 @@ void ShutdownGraphicsMonitor()
                     vtbl[V_DEV_CREATEVB] = pOrigDev_CreateVertexBuffer;
                     vtbl[V_DEV_CREATEIB] = pOrigDev_CreateIndexBuffer;
                     DWORD unused = 0;
-                    VirtualProtect(&vtbl[V_DEV_RESET], 6 * sizeof(void*), oldProt, &unused);
+                    VirtualProtect(&vtbl[V_DEV_RESET], (V_DEV_CREATEIB - V_DEV_RESET + 1) * sizeof(void*), oldProt, &unused);
                 }
             }
         }

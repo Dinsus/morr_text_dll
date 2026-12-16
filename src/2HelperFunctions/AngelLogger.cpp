@@ -1,4 +1,4 @@
-// src/2HelperFunctions/AngelLogger.cpp - Реализация универциального логгера
+// src/2HelperFunctions/AngelLogger.cpp - Реализация универсального логгера
 
 #include "stdafx.h"
 
@@ -341,7 +341,7 @@ void AngelLogRaw(const char* filePath, const char* line)
 }
 // Функция для проверки, относится ли лог к модулям мониторинга
 
-bool IsMonitoringLog(const char* sourceFile) {
+static bool IsMonitoringLog(const char* sourceFile) {
 
     // Определяет, относится ли лог к мониторинговой системе DeepScanner
 

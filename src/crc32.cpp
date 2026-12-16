@@ -79,5 +79,5 @@ DWORD crc32(DWORD crc, PBYTE buf, int len)
         DO1(buf);
     }while (--len);
     return crc ^ 0xffffffffL;
-};
+}
 //////////////////////////////////////////////////////////

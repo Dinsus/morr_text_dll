@@ -2,6 +2,7 @@
 #include "stdafx.h"
 #include "Headers_2HelperFunctions/MemorySafeOps.h"
 #include <windows.h>
+#include <new>
 /////////////////////////////////////////////////////////////////////////////
 // Intercept
 // --------------------------------------------------------------------------
@@ -20,7 +21,7 @@ BOOL PRIVATE Intercept(int instruction, DWORD lpSource, DWORD lpDest, int len)
         return FALSE;
     }
 
-    BYTE* buffer = new BYTE[len];
+    BYTE* buffer = new (std::nothrow) BYTE[len];
     if (!buffer) {
         ANGEL_LOG(TEXT_RUEN("Intercept: не хватило памяти под буфер хука 0x%08X", "Intercept: not enough memory for hook buffer 0x%08X"), lpSource);
         return FALSE;

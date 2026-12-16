@@ -19,7 +19,9 @@
 //      ¬Ќ»ћјЌ»≈: у interior-клеток пол€ +36/+40 Ч Ќ≈ координаты (там мусор) Ч cx/cy = 0.
 //   2. ¬–≈ћя «ј√–”« » Ч QPC вокруг оригинала (главный поток и фоновый стример).
 //   3. –ј«ћ≈– Ч число референсов клетки (два IteratedList на клетке+48 и клетке+64,
-//      count на +4; смещени€ подтверждены в IDA только дл€ 1.6 Ч на 1.2/1.3 Ђ?ї).
+//      на +4 от них лежит голова списка, а не счЄтчик Ч читаем *(cell+off+4) и идЄм
+//      по node+32 (как sub_420FB0); смещени€ подтверждены в IDA только дл€ 1.6 Ч
+//      на 1.2/1.3 Ђ?ї).
 //   4. —„®“„»  Ќ≈¬џ√–”∆≈ЌЌџ’  Ћ≈“ќ  Ч реестр по »ћ≈Ќ» клетки; на shutdown список живых
 //      клеток + “ќѕ-10 по входам и по загрузкам 3D + счЄтчик переиспользований адресов.
 //
@@ -953,10 +955,18 @@ static int __fastcall Detour_Cell3D(void* self, void* edxUnused)
 // двойной снос такой клетки даЄт краш при выходе из игры.
 static int CellIsInGrids(DWORD* world, DWORD cell)
 {
-    for (int i = 1; i <= 34; ++i)
+    if (world == NULL) return 0;
+    __try
     {
-        DWORD* pair = (DWORD*)world[i];
-        if (pair != NULL && pair[1] == cell) return 1;
+        for (int i = 1; i <= 34; ++i)
+        {
+            DWORD* pair = (DWORD*)world[i];
+            if (pair != NULL && pair[1] == cell) return 1;
+        }
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return 0;
     }
     return 0;
 }
@@ -1006,6 +1016,8 @@ int result = 0;
     {
         if (!SaveLoadMonitor_IsLoadInProgress())
         {
+            __try
+            {
             HMODULE base2 = GetModuleHandleA(NULL);
             if (base2 != NULL)
             {
@@ -1047,7 +1059,8 @@ int result = 0;
                                 InterlockedIncrement(&g_nativeEvictTooYoung);
                                 continue;
                             }
-                            pNativeCellUnload((void*)cell);
+                            if (pOriginal_NativeUnloadS8 != NULL) pOriginal_NativeUnloadS8((void*)cell);
+                            else pNativeCellUnload((void*)cell);
                             buf[i] = 0;
                             g_slotLastSeen[i] = 0;
                             InterlockedIncrement(&g_nativeEvictedCells);
@@ -1056,6 +1069,10 @@ int result = 0;
                         InterlockedIncrement(&g_nativeEvictCalls);
                     }
                 }
+            }
+            }
+            __except (EXCEPTION_EXECUTE_HANDLER)
+            {
             }
         }
         else

@@ -944,15 +944,15 @@ static bool CopySegWithPatches(const unsigned char* src, DWORD segStart, DWORD s
         if (p->recIdx != recIdx) break;
         DWORD patchAbs = recStartAbs + p->offInRec;
         if (patchAbs >= segEnd) break; // патч в следующем сегменте
-        if (patchAbs < segStart)
-        {
-            ANGEL_LOG(TEXT_RUEN("SAVECLEANER: патч попал внутрь вырезанного диапазона (запись %d) Ч отказ.", "SAVECLEANER: patch fell inside a cut range (record %d) Ч aborting."), (int)recIdx);
-            return false; // патч внутри выреза
-        }
         if (p->offInRec < 16)
         {
             ANGEL_LOG(TEXT_RUEN("SAVECLEANER: патч в заголовке записи (запись %d) Ч отказ.", "SAVECLEANER: patch inside record header (record %d) Ч aborting."), (int)recIdx);
             return false;
+        }
+        if (patchAbs < segStart)
+        {
+            ANGEL_LOG(TEXT_RUEN("SAVECLEANER: патч попал внутрь вырезанного диапазона (запись %d) Ч отказ.", "SAVECLEANER: patch fell inside a cut range (record %d) Ч aborting."), (int)recIdx);
+            return false; // патч внутри выреза
         }
         if (patchAbs > segStart)
         {

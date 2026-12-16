@@ -19,7 +19,7 @@
 static LogEvent g_ring[EVENT_RING_CAPACITY];
 static volatile LONG g_writePos = 0;  // монотонный счётчик записей (next slot)
 static volatile LONG g_readPos  = 0;  // монотонный счётчик чтений (next slot)
-CRITICAL_SECTION g_eventStreamLock;   // "Замок" координации производитель/потребитель
+static CRITICAL_SECTION g_eventStreamLock;   // "Замок" координации производитель/потребитель
 volatile bool g_eventStreamInitialized = false;
 
 static HANDLE  g_wakeEvent      = NULL;  // сигнал "в буфере есть данные" / "стоп"
@@ -28,7 +28,7 @@ static volatile bool g_consumerStop = false;
 static FILE*   g_outFile = NULL;
 
 // Прямое логирование только для старта/останова (не из горячих путей).
-void DirectLogToFile(const char* message) {
+static void DirectLogToFile(const char* message) {
     // ПРОВЕРЯЕМ: если сканер выключен - НЕ создаём лог!
     if (!g_scannerConfig.enableScanner) {
         return;

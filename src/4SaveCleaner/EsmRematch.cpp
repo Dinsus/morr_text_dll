@@ -313,7 +313,7 @@ static int EsmRemBuildMasterMap(EsmRemDb* rd, const char* fileName)
         }
         if (!found)
         {
-            EsmRemSetErr(rd, "EsmRemScanMaster: master '%s' of '%s' not in save MAST list (misordered).",
+            EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: мастер '%s' из '%s' отсутствует в списке MAST сейва (неверный порядок).", "EsmRemScanMaster: master '%s' of '%s' not in save MAST list (misordered)."),
                          s_fileMast[k], fileName);
             return 0;
         }
@@ -388,6 +388,7 @@ void EsmRemFileBegin(EsmRemDb* rd, int masterIndex)
     (void)masterIndex;
     s_fileMastCount = 0;
     s_masterMapBuilt = 0;
+    s_overrides = 0; // G.10.71: статистика overrides — по файлу, не кумулятивно
 }
 
 int EsmRemFileMast(EsmRemDb* rd, const char* name)
@@ -522,7 +523,7 @@ int EsmRemFileCell(EsmRemDb* rd, HANDLE h, DWORD size, const char* fileName,
                 {
                     if ((int)iMMod > s_fileMastCount)
                     {
-                        EsmRemSetErr(rd, "EsmRemScanMaster: NO SUCH MASTER (iMod %u > %d masters of '%s').",
+                        EsmRemSetErr(rd, TEXT_RUEN("EsmRemScanMaster: НЕТ ТАКОГО МАСТЕРА (iMod %u > %d мастеров в '%s').", "EsmRemScanMaster: NO SUCH MASTER (iMod %u > %d masters of '%s')."),
                                      iMMod, s_fileMastCount, fileName);
                         return 0;
                     }

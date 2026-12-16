@@ -9,7 +9,4 @@ void ShutdownMemoryMonitor();
 
 // G.5: снять запрос сторожа на внутриигровой попап (атомарно, зовёт ScriptMonitor).
 long MemoryMonitor_ConsumeWatchdogPending(void);
-
-// G.5: снять запрос сторожа на внутриигровой попап (атомарно, зовёт ScriptMonitor).
-long MemoryMonitor_ConsumeWatchdogPending(void);
 /////////////////////////////////////////////////////////////////////////////

@@ -81,7 +81,7 @@ BOOL PRIVATE GameCommandLineDump(char** argv, int argc)
     // Проверка корректности адреса
     if (endptr - argv[2] == 0 || address < 0x400000) {
         Con_Printf(CONSOLE_TEXT("Ошибка: Неверный адрес: %s", "Error: Invalid address: %s"), argv[2]);
-        return TRUE;
+        return FALSE;
     }
 
     // G.10.10: проверяем читаемость нужного объёма до разыменования

@@ -92,7 +92,7 @@ BOOL PRIVATE GameCommandLinePriority(char** argv, int argc)
         break;
     case 3:
         if (SetPriorityClass(GetCurrentProcess(), REALTIME_PRIORITY_CLASS)) {
-            Con_Printf(CONSOLE_TEXT(" Приоритет изменен: %s на Реального времени (3)", " Priority changed: %s to Realtime (3)"), oldPriority);
+            Con_Printf(CONSOLE_TEXT(" Приоритет изменён: %s на Реального времени (3)", " Priority changed: %s to Realtime (3)"), oldPriority);
         } else {
             Con_Printf(CONSOLE_TEXT(" Ошибка: Не удалось установить приоритет", " Error: Failed to set priority"));
         }

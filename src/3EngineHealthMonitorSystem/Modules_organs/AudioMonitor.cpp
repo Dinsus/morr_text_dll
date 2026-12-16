@@ -23,6 +23,7 @@ static volatile LONG g_restores = 0;
 static volatile LONG g_coopLevels = 0;
 static const LONG kAudioLogLimit = 100; // ëèìèò äåòàëüíûõ ëîãîâ
 static volatile LONG g_audioLogged = 0;
+static volatile LONG g_audioFailLogged = 0; // G.10.109: ëèìèò íà ëîãè ÍÅÓÄÀ×
 /////////////////////////////////////////////////////////////////////////////
 // HealthEngine3 G.2: ðàñøèðåíèå Àóäèî Ìîíèòîðà
 // --------------------------------------------------------------------------
@@ -43,6 +44,7 @@ static volatile LONG g_audioLogged = 0;
 // Àäðåñà çàãðóç÷èêà (ïðîâåðåíû â IDA, SEH-ïðîëîãè ïî 16 áàéò):
 //   1.2.0722 RVA 0x1DB0 (VA 0x401DB0): 6A FF 68 BC 21 71 00 64 A1 00 00 00 00 50 64 89
 //   1.3.1029 RVA 0x1E20 (VA 0x401E20): 6A FF 68 6C EA 71 00 64 A1 00 00 00 00 50 64 89
+//   1.4.1313 RVA 0x1E40 (VA 0x401E40): 6A FF 68 AC 17 72 00 64 A1 00 00 00 00 50 64 89
 //   1.6.1820 RVA 0x1DB0 (VA 0x401DB0): 6A FF 68 CC 7C 72 00 64 A1 00 00 00 00 50 64 89
 /////////////////////////////////////////////////////////////////////////////
 static const unsigned char kSoundLoadSigM[16]  = { 0x6A, 0xFF, 0x68, 0xBC, 0x21, 0x71, 0x00, 0x64, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x50, 0x64, 0x89 };
@@ -310,7 +312,8 @@ static HRESULT STDMETHODCALLTYPE DS_CreateSB(void* self, LPCDSBUFFERDESC d, LPDI
     else
     {
         if (pp != NULL) *pp = NULL;
-        DEEP_SCAN_LOG(TEXT_RUEN("  -> ÐÅÇÓËÜÒÀÒ: ÍÅÓÄÀ×À. HRESULT=0x%08X", "  -> RESULT: FAILURE. HRESULT=0x%08X"), (unsigned)hr);
+        if (InterlockedIncrement(&g_audioFailLogged) <= kAudioLogLimit)
+            DEEP_SCAN_LOG(TEXT_RUEN("  -> ÐÅÇÓËÜÒÀÒ: ÍÅÓÄÀ×À. HRESULT=0x%08X", "  -> RESULT: FAILURE. HRESULT=0x%08X"), (unsigned)hr);
     }
     return hr;
 }
@@ -509,7 +512,8 @@ static HRESULT WINAPI Detour_DirectSoundCreate8(LPCGUID pcGuidDevice, LPDIRECTSO
     HRESULT hr = pOriginal_DirectSoundCreate8(pcGuidDevice, &real, pUnkOuter);
     if (FAILED(hr))
     {
-        DEEP_SCAN_LOG(TEXT_RUEN("  -> ÐÅÇÓËÜÒÀÒ: ÍÅÓÄÀ×À. Êîä îøèáêè: 0x%X", "  -> RESULT: FAILURE. Error code: 0x%X"), hr);
+        if (InterlockedIncrement(&g_audioFailLogged) <= kAudioLogLimit)
+            DEEP_SCAN_LOG(TEXT_RUEN("  -> ÐÅÇÓËÜÒÀÒ: ÍÅÓÄÀ×À. Êîä îøèáêè: 0x%X", "  -> RESULT: FAILURE. Error code: 0x%X"), hr);
     }
     else if (real != NULL)
     {
@@ -540,7 +544,8 @@ static HRESULT WINAPI Detour_DirectSoundCreate(LPCGUID pcGuidDevice, LPDIRECTSOU
     HRESULT hr = pOriginal_DirectSoundCreate(pcGuidDevice, &real, pUnkOuter);
     if (FAILED(hr))
     {
-        DEEP_SCAN_LOG(TEXT_RUEN("  -> ÐÅÇÓËÜÒÀÒ: ÍÅÓÄÀ×À. Êîä îøèáêè: 0x%X", "  -> RESULT: FAILURE. Error code: 0x%X"), hr);
+        if (InterlockedIncrement(&g_audioFailLogged) <= kAudioLogLimit)
+            DEEP_SCAN_LOG(TEXT_RUEN("  -> ÐÅÇÓËÜÒÀÒ: ÍÅÓÄÀ×À. Êîä îøèáêè: 0x%X", "  -> RESULT: FAILURE. Error code: 0x%X"), hr);
     }
     else if (real != NULL)
     {
@@ -685,6 +690,7 @@ void InitAudioMonitor()
     InterlockedExchange(&g_restores, 0);
     InterlockedExchange(&g_coopLevels, 0);
     InterlockedExchange(&g_audioLogged, 0);
+    InterlockedExchange(&g_audioFailLogged, 0);
     InterlockedExchange(&g_soundLoads, 0);
     InterlockedExchange(&g_soundLoadOk, 0);
     InterlockedExchange(&g_soundLoadFail, 0);

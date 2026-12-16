@@ -20,10 +20,10 @@
 //      у каждой версии 5-6 call-сайтов сетки с рол€ми (движение/коллизи€/поиск пути).
 //   3. „ј—“ќ“ј: счЄтчики на сайт + на клетку мира, “ќѕ-10 клеток на shutdown.
 //
-//  арта сайтов построена в IDA: this у всех сайтов = глобальный мир (M 0x7B679C,
-// MT 0x7BCE1C, MB 0x7C67E0); роли сопоставлены по байтовым сигнатурам функций-коллеров.
+//  арта сайтов построена в IDA: this у всех сайтов = глобальный мир (M 0x7B67A0,
+// MT 0x7BCE20, MT14 0x7BE120, MB 0x7C67E0); роли сопоставлены по байтовым сигнатурам функций-коллеров.
 
-// —игнатура 24 байта Ч ќЅўјя дл€ всех трЄх версий:
+// —игнатура 24 байта Ч ќЅўјя дл€ всех четырЄх версий:
 //   55 8b ec 51 8b 55 08 8b 02 53 56 57 89 45 08 d9 45 08 db 5d fc 8b 81 c0
 static const unsigned char kGridCellSig[24] = {
     0x55, 0x8B, 0xEC, 0x51, 0x8B, 0x55, 0x08, 0x8B, 0x02, 0x53,
@@ -77,12 +77,12 @@ static const CallSiteInfo kSitesMT[] = {
 // “рибунал 1.4.1313 Ч 6 сайтов (сетка 0x486340).
 // 1.4.1313: 6 call-сайтов GridCell (docs/phase-mt/tribunal-1.4.1313-layout.md).
 static const CallSiteInfo kSitesMT14[] = {
-    { 0x450BD0, "мир: проверка игрока",        "world: player check",       "sub_44E910" },
-    { 0x5209FD, "движение объекта (€чейка)",   "object movement (cell)",    "sub_51E210" },
-    { 0x538317, "коллизи€ точки",              "point collision",           "sub_535850" },
-    { 0x54F1B0, "поиск пути",                  "pathfinding",               "sub_54C690" },
-    { 0x55AB66, "обновление объекта",          "object update",             "sub_558130" },
-    { 0x56335C, "обновление позиции",          "position update",           "sub_560890" },
+    { 0x450BD0, "мир: проверка игрока",        "world: player check",       "sub_450AF0" },
+    { 0x5209FD, "движение объекта (€чейка)",   "object movement (cell)",    "sub_520920" },
+    { 0x538317, "коллизи€ точки",              "point collision",           "sub_5382D0" },
+    { 0x54F1B0, "поиск пути",                  "pathfinding",               "sub_54F0F0" },
+    { 0x55AB66, "обновление объекта",          "object update",             "sub_55AB20" },
+    { 0x56335C, "обновление позиции",          "position update",           "sub_5632B0" },
 };
 
 // Ѕладмун 1.6.1820 Ч 5 сайтов (сетка 0x488830; Ђпроверка игрокаї отсутствует).
@@ -267,7 +267,7 @@ static int __fastcall Detour_GridCell(void* self, void* edxUnused, float* pos, v
             DEEP_SCAN_LOG(TEXT_RUEN("  -> ¬Ќ»ћјЌ»≈: позици€ (%.1f, %.1f, %.1f) ¬Ќ≈ сетки!  летка: %s (%d, %d), €корь сетки (%d, %d), источник: %s (%s, RVA 0x%X), проверка %d",
                 "  -> WARNING: position (%.1f, %.1f, %.1f) OUTSIDE the grid! Cell: %s (%d, %d), grid anchor (%d, %d), source: %s (%s, RVA 0x%X), check %d"),
                 x, y, z,
-                interior ? "Interior" : "Exterior", cx, cy,
+                interior ? TEXT_RUEN("»нтерьер", "Interior") : TEXT_RUEN("Ёкстерьер", "Exterior"), cx, cy,
                 anchorX, anchorY,
                 role, sub, siteRva, (int)callNo);
         }

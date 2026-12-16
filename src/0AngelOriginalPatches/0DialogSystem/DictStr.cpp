@@ -50,7 +50,7 @@ int PRIVATE travel_printf( char *str, char *fspec, char *s1, char *s2, int nn, c
 		return sprintf( str, fspec, s1, s2, nn, s3 );
 	if ( strlen( s1 ) > 990 )
 		return sprintf( str, fspec, s1, s2, nn, s3 );
-	if ( s1[0] >= 0xc0 )
+	if ( (unsigned char)s1[0] >= 0xc0 )
 		return sprintf( str, fspec, s1, s2, nn, s3 );
 
 	map < string, string >::iterator cur = cells.find( string( s1 ) );
@@ -83,7 +83,7 @@ static int PRIVATE DictStr( char *str )
 		return 0;
 	if ( strlen( str ) > 990 )
 		return 0;
-	if ( str[0] >= 0xc0 )
+	if ( (unsigned char)str[0] >= 0xc0 )
 		return 0;
 	map < string, string >::iterator cur = cells.find( string( str ) );
 	if ( cur == cells.end(  ) )

@@ -20,6 +20,9 @@ typedef struct gamecommandstruct_t
 // Точные сигнатуры из оригинального Console.cpp
 //////////////////////////////////////////////////////////////////////
 
+// Вывод строки в игровую консоль (определена в ConsoleEngine.cpp)
+void Con_Printf( char *format, ... );
+
 // Поиск команды по имени  
 GAMECOMMANDSTRUCT* PRIVATE FindGameCommand(char* name);
 

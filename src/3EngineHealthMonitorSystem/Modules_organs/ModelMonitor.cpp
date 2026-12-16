@@ -10,13 +10,14 @@
 // G.2 (HealthEngine3 І5.5): добавлены два хука цепочки загрузки моделей:
 //   A. Ђполучить модель по имениї (менеджер моделей, кэш-поиск) Ч запросы + имена;
 //   B. Ђсоздать объект моделиї (фактическа€ загрузка .nif) Ч загрузки + полный путь.
-//  арта адресов (IDA, 3 exe; VA = ea, RVA = VA - 0x400000):
-//   A: M sub_4E68D0 (RVA 0x0E68D0) / MT sub_4E8BC0 (0x0E8BC0) / MB sub_4EE0A0 (0x0EE0A0)
-//   B: M sub_4E5F30 (RVA 0x0E5F30) / MT sub_4E8200 (0x0E8200) / MB sub_4ED6C0 (0x0ED6C0)
-//   C (валидатор, старый хук): M 0x2AE290 / MT 0x2BAA60 / MB 0x2C3790
-//   D (выгрузка модели, G.4 слепые зоны): M 0x0EA290 / MT 0x0EC780 / MB 0x0F1BB0
+//  арта адресов (IDA, 4 exe; VA = ea, RVA = VA - 0x400000):
+//   A: M sub_4E68D0 (RVA 0x0E68D0) / MT sub_4E8BC0 (0x0E8BC0) / MT14 sub_4EB2F0 (0x0EB2F0) / MB sub_4EE0A0 (0x0EE0A0)
+//   B: M sub_4E5F30 (RVA 0x0E5F30) / MT sub_4E8200 (0x0E8200) / MT14 sub_4EA930 (0x0EA930) / MB sub_4ED6C0 (0x0ED6C0)
+//   C (валидатор, старый хук): M 0x2AE290 / MT 0x2BAA60 / MT14 0x2BD250 / MB 0x2C3790
+//   D (выгрузка модели, G.4 слепые зоны): M 0x0EA290 / MT 0x0EC780 / MT14 0x0EEE10 / MB 0x0F1BB0
+//   E (освобождение модели, G.4): M 0x0E4270 / MT 0x0E6540 / MT14 0x0E8A60 / MB 0x0EBA00
 
-// —игнатура валидатора (27 байт, обща€ дл€ трЄх версий):
+// —игнатура валидатора (27 байт, обща€ дл€ четырЄх версий):
 //   81 ec a8 00 00 00 53 55 56 57 8d 44 24 38 89 4c 24 10 8b 49 58 68 80 00 00 00 50
 static const unsigned char kNifValidateSig[27] = {
     0x81, 0xEC, 0xA8, 0x00, 0x00, 0x00, 0x53, 0x55, 0x56, 0x57,
@@ -346,15 +347,20 @@ void ModelMonitor_EvictLRU(void)
 
     // ÷епочка (MB 1.6.1820, дизасм 4F0433/4F047B): dword_7C67E0 = сцена;
     // сцена[0] = мир; мир+0x14 = двусторонн€€ мапа {table1, table2}.
-    DWORD scene = *(DWORD*)((unsigned char*)base + 0x3C67E0); // RVA = 0x7C67E0 - 0x400000
-    if (scene == 0) return;
-    DWORD world = *(DWORD*)scene;
-    if (world == 0) return;
-    DWORD map = *(DWORD*)(world + 20);
-    if (map == 0) return;
-    DWORD table1 = *(DWORD*)map;
-    if (table1 == 0) return;
-    DWORD vt1 = *(DWORD*)table1;
+    DWORD scene = 0, world = 0, map = 0, table1 = 0, vt1 = 0;
+    __try
+    {
+        scene = *(DWORD*)((unsigned char*)base + 0x3C67E0); // RVA = 0x7C67E0 - 0x400000
+        if (scene != 0) world = *(DWORD*)scene;
+        if (world != 0) map = *(DWORD*)(world + 20);
+        if (map != 0) table1 = *(DWORD*)map;
+        if (table1 != 0) vt1 = *(DWORD*)table1;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return;
+    }
+    if (scene == 0 || world == 0 || map == 0 || table1 == 0) return;
     if (vt1 < 0x400000 || vt1 > 0x760000) return;   // sanity: vtable в .rdata
 
     InterlockedIncrement(&g_evictCalls);
@@ -580,7 +586,8 @@ static char __fastcall Detour_NifValidate(void* self, void* edxUnused)
     g_inNifDetour = true;
 
     LONG callNo = InterlockedIncrement(&g_nifCalls);
-    int nifVersion = (self != NULL) ? *(int*)((char*)self + 4) : -1;
+    int nifVersion = -1;
+    if (self != NULL && !IsBadReadPtr((char*)self + 4, sizeof(int))) nifVersion = *(int*)((char*)self + 4);
     if (callNo <= kModelLogLimit)
     {
         InterlockedIncrement(&g_nifLogged);

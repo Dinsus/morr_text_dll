@@ -490,6 +490,8 @@ static int __cdecl Detour_BsaReader(const char* name, int mode, int bufSize)
                 arc[0] = 0;
                 if (g_bsaManagerVa != 0)
                 {
+                    __try
+                    {
                     DWORD mgr = *(DWORD*)g_bsaManagerVa;
                     if (mgr != 0)
                     {
@@ -500,6 +502,11 @@ static int __cdecl Detour_BsaReader(const char* name, int mode, int bufSize)
                             if (_strnicmp(p, "Data Files\\", 11) == 0) p += 11;
                             if (p[0] != 0) lstrcpynA(arc, p, sizeof(arc) - 1);
                         }
+                    }
+                    }
+                    __except (EXCEPTION_EXECUTE_HANDLER)
+                    {
+                        arc[0] = 0;
                     }
                 }
                 DEEP_SCAN_LOG(TEXT_RUEN("BSA-ðèäåð: \"%s\" -> ÁÑÀ-ÀÐÕÈÂ: \"%s\" | ret=0x%08X", "BSA reader: \"%s\" -> BSA ARCHIVE: \"%s\" | ret=0x%08X"),
@@ -666,11 +673,15 @@ void InitFileSystemMonitor()
                     lstrcpynA(iniPath, g_fsGameDir, MAX_PATH - 16);
                     lstrcatA(iniPath, "Morrowind.ini");
                     char keys[4096];
+                    keys[sizeof(keys) - 2] = 0;
+                    keys[sizeof(keys) - 1] = 0;
                     GetPrivateProfileStringA("Archives", NULL, "", keys, sizeof(keys) - 1, iniPath);
+                    keys[sizeof(keys) - 2] = 0;
+                    keys[sizeof(keys) - 1] = 0;
                     char arcList[1024];
                     arcList[0] = 0;
                     int pos = 0;
-                    for (const char* k = keys; *k != 0; k += lstrlenA(k) + 1)
+                    for (const char* k = keys; k + 1 < keys + sizeof(keys) && *k != 0; k += lstrlenA(k) + 1)
                     {
                         char val[120];
                         GetPrivateProfileStringA("Archives", k, "", val, sizeof(val) - 1, iniPath);

@@ -31,13 +31,13 @@
 // —игнатуры (общие дл€ всех версий) и RVA по верси€м.
 // ---------------------------------------------------------------------------
 
-// ’ук A: sub_55ECB0 (MB) / sub_552410 (M) / sub_558010 (MT) Ч 14 байт.
+// ’ук A: sub_55ECB0 (MB) / sub_552410 (M) / sub_55AA00 (MT14) / sub_558010 (MT) Ч 14 байт.
 static const unsigned char kObjCellSwitchSig[14] = {
     0x51, 0x53, 0x8B, 0xD9, 0x8B, 0x4B, 0x60, 0x85,
     0xC9, 0x55, 0x0F, 0x84, 0xAB, 0x00
 };
 
-// ’ук B: sub_53BAA0 (MB) / sub_52FD60 (M) / sub_535850 (MT) Ч 16 байт.
+// ’ук B: sub_53BAA0 (MB) / sub_52FD60 (M) / sub_5382D0 (MT14) / sub_535850 (MT) Ч 16 байт.
 static const unsigned char kSphereQuerySig[16] = {
     0x83, 0xEC, 0x18, 0xD9, 0x44, 0x24, 0x38, 0x53,
     0xD8, 0x4C, 0x24, 0x3C, 0x55, 0x57, 0x8B, 0x7C

@@ -78,6 +78,7 @@ BOOL LoadMarkTopicData(  )
 			is_plugin = 1;
 			fname.replace( fname.size(  ) - 4, 4, ".mrk" );
 		}
+		// G.10.103: .mrk необязателен даже в strict-режиме — отсутствие файла только предупреждение.
 		if ( !LoadMarkFile( fname.c_str(  ) ) && is_plugin == 0 )
 		{
 			WarningPrn( TEXT_RUEN( "Невозможно загрузить файл marktopic '%s'", "Cannot load marktopic file '%s'" ), fname.c_str(  ) );

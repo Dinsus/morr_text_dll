@@ -25,11 +25,6 @@ BOOL PRIVATE GameCommandLineHelp(char** argv, int argc)
         "(You can enter a command without a value, which will bring up detailed help for that command)."
     ));
     
-    // "јћѕ”“ј÷»я" "мЄртвого цикла", оставлю как воспоминание о желании Angel Death
-    // о его не реализованном цикле
-    // for (int i = 0; GameCommands[i].szName != NULL; i++) {
-    //     Con_Printf(" .%s", GameCommands[i].szName);
-    // }
     // ¬ручную прописанный, билингвальный список команд.
     // “еперь этот файл отвечает за ¬≈—№ текст справки.
     

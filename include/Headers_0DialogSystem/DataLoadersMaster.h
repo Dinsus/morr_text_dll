@@ -22,17 +22,17 @@ extern void CreateFirstLightLog(const char* message);
 ////////////////////////////////////////////////////////
 // --- Объявления функций-загрузчиков ---
 ////////////////////////////////////////////////////////
-// Из DialogEngine.cpp
+// DataLoaders\FileListInitializer.cpp
 void InitFileLists();
 
-// Из DictStr.cpp  
+// DataLoaders\CellDataLoader.cpp
 BOOL LoadCellData();
 
-// Из Topic.cpp
+// DataLoaders\TopicFileLoader.cpp / DataLoaders\MarkFileLoader.cpp
 BOOL LoadTopicData();
 BOOL LoadMarkTopicData();
 
-// Освобождение файловых словарей (из DictStr.cpp / Topic.cpp)
+// Освобождение словарей: FreeCellData — DictStr.cpp; FreeTopicData/FreeMarkTopicData — Topic.cpp
 void FreeCellData();
 void FreeTopicData();
 void FreeMarkTopicData();

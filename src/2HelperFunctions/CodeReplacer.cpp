@@ -2,6 +2,7 @@
 #include "stdafx.h"
 #include "Headers_2HelperFunctions/MemorySafeOps.h"
 #include <windows.h>
+#include <new>
 /////////////////////////////////////////////////////////////////////////////
 // ReplaceCode
 // --------------------------------------------------------------------------
@@ -16,7 +17,7 @@ BOOL PRIVATE ReplaceCode(int instruction, DWORD lpSource, DWORD lpDest, int len)
         return FALSE;
     }
 
-    BYTE* buffer = new BYTE[len];
+    BYTE* buffer = new (std::nothrow) BYTE[len];
     if (!buffer) {
         ANGEL_LOG(TEXT_RUEN("ReplaceCode: не хватило памяти под буфер патча 0x%08X", "ReplaceCode: not enough memory for patch buffer 0x%08X"), lpSource);
         return FALSE;

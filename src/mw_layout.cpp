@@ -259,7 +259,6 @@ struct section_head {
 	char    name[8];
 	DWORD   VirtSize, RVA, PhysSize, FileOffset;
 };
-DWORD   crc32( DWORD crc, PBYTE buf, int len );
 static DWORD CalcExeCRC()
 {
 	section_head morr_text_head;
@@ -830,12 +829,8 @@ static BOOL TryAutoDetectLayout()
 		ANGEL_LOG( TEXT_RUEN( "LAYOUT: CRC 0x%08X соответствует ванильной 1—-версии 1.2.0722 Ч режим M (хуки не требуютс€).", "LAYOUT: CRC 0x%08X matches the vanilla 1C version 1.2.0722 Ч mode M (no hooks required)." ), crc );
 		return TRUE;
 	}
-	if ( crc == (DWORD)MORROWIND_CRC )
-	{
-		setup_mw_layout();
-		mw_version = MW_MORROWIND;
-		return ValidateLayout();	// заведомо FALSE: без аддонов не поддерживаетс€
-	}
+	// G.10.88: ветка crc == (DWORD)MORROWIND_CRC (0xFFFFFFFF) удалена Ч
+	// MORROWIND_CRC = -1 это легаси-заглушка, а не реальный CRC.
 
 	// CRC не совпал ни с одним известным. –аньше здесь молча включалась
 	// Bloodmoon-раскладка Ч отсюда и "Unknown morrowind.exe", и порча байтов.

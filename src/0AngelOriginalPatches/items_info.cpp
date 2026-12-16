@@ -41,7 +41,6 @@ void __declspec(naked) AMMO_dmg_STUB()
 		cmp eax, 4f4d4d41h // AMMO
 		je done_my
 
-		cmp eax, 4f4d5241h  // ARMO
 		jmp [addr_item_info_normal_exit]
 done_my:
                 jmp  [addr_item_info_my_exit]
@@ -49,7 +48,7 @@ done_my:
 	}
 };
 //////////////////////////////////////////////////////////////////////
-// ItemInfo_Init()
+// InitItemInfo()
 // -------------------------------------------------------------------
 // 
 //////////////////////////////////////////////////////////////////////

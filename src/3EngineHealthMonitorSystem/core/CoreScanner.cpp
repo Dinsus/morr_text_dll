@@ -20,7 +20,7 @@
 #include "Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/CrashDumpSystem.h" // "будим от сна" нашего Патологоанатома
 #include "Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/ModConflictAnalyzer.h"// "будим от сна" наш архивариус по конфликтам
 #include "Headers_3EngineHealthMonitorSystem/Modules_analysis_and_diagnostics/CorrelationEngine.h"  // "будим от сна" наш "Пророк"
-// --- Объявления функций инициализации для будущих модулей ---
+// --- Объявления функций инициализации мониторов ---
 void InitFileSystemMonitor();
 void ShutdownFileSystemMonitor();
 void InitMemoryMonitor();

@@ -55,6 +55,8 @@ static int PRIVATE CopyTopicFromDialog( unsigned char *text, char *buff )
 
     while ( ( c = text[edi_len] ) != '#' )
     {
+        if (c == '*')
+            c = 0x7F; // как в загрузчике .top: ключи с '*' ищем как с 0x7F
         // ПРЕОБРАЗОВАНИЕ Ё В Е
         if (c == 168) // прописная Ё
             c = 0xC5; // прописная Е (код в Windows-1251)

@@ -14,7 +14,7 @@
 //   SAVE  sub_4C4250(bool __thiscall(int this, const char* a2/*имя*/, char* a3/*окно*/))
 //         a2 пустое -> имя генерится sub_4C4130 (8 alnum от a3 + %04x.ess).
 //         Коллеры: sub_41AAF0 (F5 quicksave), sub_5C8D70, меню sub_610*.
-//   RVA: LOAD M 0xBE270 / MT 0xBFEC0 / MB 0xC4800; LOAD-МЕНЮ MB 0xC4EB0; SAVE M 0xBDC60 / MT 0xBF910 / MB 0xC4250.
+//   RVA: LOAD M 0xBE270 / MT 0xBFEC0 / MT14 0xC2450 / MB 0xC4800; LOAD-МЕНЮ MB 0xC4EB0; SAVE M 0xBDC60 / MT 0xBF910 / MT14 0xC1EA0 / MB 0xC4250.
 //
 // Типы сейвов — по имени файла: Quik*/Savegame????.ess -> quick,
 // autosave* -> auto, иначе обычный.
@@ -381,8 +381,16 @@ static void InspectSaveFile(const char* full)
 static DWORD GetSaveFileSize(const char* name)
 {
     if (name == NULL || name[0] == 0) return 0;
+    char nameEss[160];
+    strncpy(nameEss, name, sizeof(nameEss) - 1);
+    nameEss[sizeof(nameEss) - 1] = 0;
+    size_t nl = strlen(nameEss);
+    if (nl < 4 || _stricmp(nameEss + nl - 4, ".ess") != 0)
+    {
+        if (nl + 4 < sizeof(nameEss)) strcat(nameEss, ".ess");
+    }
     char full[400];
-    BuildSavePath(name, full, sizeof(full));
+    BuildSavePath(nameEss, full, sizeof(full));
     WIN32_FILE_ATTRIBUTE_DATA fa;
     if (!GetFileAttributesExA(full, GetFileExInfoStandard, &fa)) return 0;
     return fa.nFileSizeLow;

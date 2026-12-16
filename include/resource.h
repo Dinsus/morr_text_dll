@@ -3,6 +3,9 @@
 // Он должен содержать только определения макросов.
 //---------------------------------------------------------------------------
 
+#ifndef RESOURCE_H
+#define RESOURCE_H
+
 #ifndef IDC_STATIC
 #define IDC_STATIC (-1)
 #endif
@@ -11,3 +14,4 @@
 // Это стандартное значение для VS_VERSION_INFO.
 #define VS_VERSION_INFO 1
 
+#endif // RESOURCE_H

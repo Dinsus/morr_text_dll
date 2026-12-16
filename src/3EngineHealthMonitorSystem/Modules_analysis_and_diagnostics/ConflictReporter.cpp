@@ -97,7 +97,7 @@ void GenerateConflictReport(const std::map<std::string, std::vector<std::string>
         // --- 5. Сводка из летописи: файлы не найдены ---
         std::map<std::string, int> notFound;
         std::map<std::string, int> errors;
-        LogEvent snap[1024];
+        static LogEvent snap[1024];
         long cursor = 0;  // с самого начала живого ринга (Snapshot сам ограничит)
         for (;;) {
             int n = SnapshotEventsSince(cursor, snap, 1024);

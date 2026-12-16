@@ -18,7 +18,7 @@
 extern std::vector<std::string> gamefilelist;
 
 // ‘лаг, управл€ющий включением русской локализации.
-// ≈го "тело" будет определено в DialogEngineCore.cpp.
+// ≈го "тело" определено в DataLoaders\FileListInitializer.cpp.
 extern bool g_EnableRussianLocalization;
 
 extern const char ALPHAVIT[];

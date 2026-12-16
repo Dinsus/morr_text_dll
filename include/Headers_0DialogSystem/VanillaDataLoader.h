@@ -8,7 +8,7 @@
 /////////////////////////////////////////////////////////////////////////
 #pragma once
 
-BOOL  PRIVATE InitVanillaData();                          // TRUE = словари загружены
+BOOL  PRIVATE InitVanillaData();                          // всегда TRUE (D5: отсутствие словарей не ошибка)
 void  PRIVATE FreeVanillaData();                          // освобождение памяти
 const char* PRIVATE VanillaLookupTopic(const char* key);  // перевод линка топика (NULL = нет)
 const char* PRIVATE VanillaLookupCell(const char* key);   // перевод имени ячейки (NULL = нет)

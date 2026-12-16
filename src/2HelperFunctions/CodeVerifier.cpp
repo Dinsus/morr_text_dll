@@ -95,10 +95,13 @@ void PRIVATE LogSignatureMismatch( const CodeSignature& signature )
 	memset( actual, 0, sizeof( actual ) );
 	char expectedDump[256];
 	char actualDump[256];
+	int len = signature.length;
+	if (len < 0) len = 0;
+	if (len > (int)sizeof(actual)) len = (int)sizeof(actual);
 
-	ReadProcessBytes( signature.address, actual, signature.length );
-	FormatByteDump( signature.expected, signature.length, expectedDump, sizeof( expectedDump ) );
-	FormatByteDump( actual, signature.length, actualDump, sizeof( actualDump ) );
+	ReadProcessBytes( signature.address, actual, len );
+	FormatByteDump( signature.expected, len, expectedDump, sizeof( expectedDump ) );
+	FormatByteDump( actual, len, actualDump, sizeof( actualDump ) );
 
 	ANGEL_LOG( TEXT_RUEN( "VERIFY: сигнатура '%s' (0x%08X) не совпала. Ожидалось: %s| Получено: %s",
 						  "VERIFY: signature '%s' (0x%08X) mismatch. Expected: %s| Got: %s" ),
