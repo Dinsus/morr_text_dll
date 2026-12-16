@@ -44,7 +44,7 @@ static void Angel_ConsolePrintf_Hook(DWORD data, char* format, ...)
         char timeBuffer[80];
         strftime(timeBuffer, sizeof(timeBuffer), "%Y-%m-%d %H:%M:%S", &timeinfo);
         char line[4200];
-        sprintf_s(line, sizeof(line), TEXT_RUEN("[%s] [Источник: Игровая консоль] %s", "[%s] [Source: Game console] %s"), timeBuffer, messageBuffer);
+        _snprintf_s(line, sizeof(line), _TRUNCATE, TEXT_RUEN("[%s] [Источник: Игровая консоль] %s", "[%s] [Source: Game console] %s"), timeBuffer, messageBuffer);
         AngelLogRaw(g_notCriticalLogPath, line);
     }
     if (g_eventStreamInitialized)
@@ -64,10 +64,7 @@ static void Angel_ConsolePrintf_Hook(DWORD data, char* format, ...)
     // появилось в игровой консоли. Мы лишь "подслушали" его.
     // В игровой консоли покажем только короткую заметку, чтобы не перегружать её большими блоками текста.
     if (pOriginal_game_con_printf) {
-        va_list args;
-        va_start(args, format);
-        pOriginal_game_con_printf(data, format, args);
-        va_end(args);
+        pOriginal_game_con_printf(data, "%s", messageBuffer);
     }
 
     // 4.4d: OutputDebugStringA УДАЛЁН (RaiseException 0x40010006 убивает процесс без отладчика).
@@ -91,7 +88,7 @@ static void Angel_PopupPrint_Hook(char* message, DWORD arg1, DWORD arg2)
         char timeBuffer[80];
         strftime(timeBuffer, sizeof(timeBuffer), "%Y-%m-%d %H:%M:%S", &timeinfo);
         char line[4200];
-        sprintf_s(line, sizeof(line), TEXT_RUEN("[%s] [Источник: Всплывающее сообщение] %s", "[%s] [Source: Popup message] %s"), timeBuffer, message);
+        _snprintf_s(line, sizeof(line), _TRUNCATE, TEXT_RUEN("[%s] [Источник: Всплывающее сообщение] %s", "[%s] [Source: Popup message] %s"), timeBuffer, message);
         AngelLogRaw(g_notCriticalLogPath, line);
     }
     if (g_eventStreamInitialized)

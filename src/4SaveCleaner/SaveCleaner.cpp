@@ -318,11 +318,10 @@ static void ScCleanSaveFile(const char* fullPath)
         return;
     }
 
-    if (!DeleteFileA(fullPath) || !MoveFileA(tmp, fullPath))
+    if (!MoveFileExA(tmp, fullPath, MOVEFILE_REPLACE_EXISTING))
     {
         DWORD e = GetLastError();
-        DeleteFileA(tmp);
-        ScLog(TEXT_RUEN("  -> СТОП: подмена файла не удалась (err %lu). Сейв остался ПРЕЖНИМ (.scbak существует).", "  -> STOP: file swap failed (err %lu). The save is still the OLD one (.scbak exists)."), e);
+        ScLog(TEXT_RUEN("  -> СТОП: подмена файла не удалась (err %lu). Оригинал не тронут, чистый сейв остался во временном файле: \"%s\".", "  -> STOP: file swap failed (err %lu). The original is untouched, the cleaned save remains in the temp file: \"%s\"."), e, tmp);
         return;
     }
 
