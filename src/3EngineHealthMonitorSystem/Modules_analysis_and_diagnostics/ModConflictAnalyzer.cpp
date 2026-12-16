@@ -17,6 +17,7 @@ static volatile bool g_analysisInProgress = false;
 static volatile bool g_analysisCompleted = false;
 static HANDLE g_analysisThread = NULL;
 static DWORD g_analysisThreadId = 0;
+static volatile LONG g_analysisStop = 0;   // G.10.14: кооперативная остановка потока
 
 // --- ГЛАВНАЯ КАРТОТЕКА ОСТАЁТСЯ ЗДЕСЬ ---
 // "ID Объекта" -> { "Мод1.esp", "Мод2.esp" }
@@ -38,8 +39,16 @@ static DWORD WINAPI AnalysisThread(LPVOID lpParam)
     g_analysisInProgress = true;
     
     // +++ ДОБАВЛЯЕМ: Задержка для полной инициализации игры +++
-    Sleep(5000); // 5 секунд - даем игре полностью загрузиться
-    
+    // G.10.14: ждём 5 секунд шагами, чтобы остановиться при выключении.
+    for (int waitTick = 0; waitTick < 50; ++waitTick)
+    {
+        if (g_analysisStop) {
+            g_analysisInProgress = false;
+            return 0;
+        }
+        Sleep(100);
+    }
+
     try {
         // --- Шаг 1: Приказ "Чтецу" ---
         DEEP_SCAN_LOG(TEXT_RUEN("1. Чтение Morrowind.ini...", "1. Reading Morrowind.ini..."));
@@ -73,6 +82,11 @@ static DWORD WINAPI AnalysisThread(LPVOID lpParam)
         
         for (const auto& modName : modLoadOrder) 
         {
+            if (g_analysisStop) {
+                DEEP_SCAN_LOG(TEXT_RUEN("? Анализ конфликтов прерван при выключении (обработано %u модов).", "? Mod conflict analysis interrupted at shutdown (%u mods processed)."), processedMods);
+                g_analysisInProgress = false;
+                return 0;
+            }
             DEEP_SCAN_LOG(TEXT_RUEN("   Анализ мода: %s", "   Analyzing mod: %s"), modName.c_str());
             
             std::vector<std::string> objectIds = ParseEspFile(modName);
@@ -156,6 +170,7 @@ void InitModConflictAnalyzer()
     }
     
     // +++ ЗАПУСКАЕМ ФОНОВЫЙ ПОТОК вместо немедленного анализа +++
+    InterlockedExchange(&g_analysisStop, 0);
     g_analysisThread = CreateThread(
         NULL,                   // Безопасность по умолчанию
         0,                      // Размер стека по умолчанию  
@@ -199,18 +214,20 @@ void ShutdownModConflictAnalyzer()
     
     // +++ БЕЗОПАСНОЕ ЗАВЕРШЕНИЕ ПОТОКА +++
     if (g_analysisThread != NULL) {
-        if (g_analysisInProgress) {
-            DEEP_SCAN_LOG(TEXT_RUEN("Ожидание завершения фонового анализа...", "Waiting for background analysis to finish..."));
-            
-            // Ждем максимум 3 секунды
-            if (WaitForSingleObject(g_analysisThread, 3000) == WAIT_TIMEOUT) {
-                DEEP_SCAN_LOG(TEXT_RUEN("?? Таймаут ожидания, принудительное завершение...", "?? Wait timeout, forcing termination..."));
-                TerminateThread(g_analysisThread, 0);
-            }
-        }
-        
+        // G.10.14: сначала просим поток остановиться, затем ждём.
+        InterlockedExchange(&g_analysisStop, 1);
+        DEEP_SCAN_LOG(TEXT_RUEN("Ожидание завершения фонового анализа...", "Waiting for background analysis to finish..."));
+        DWORD waitResult = WaitForSingleObject(g_analysisThread, 3000);
         CloseHandle(g_analysisThread);
         g_analysisThread = NULL;
+        if (waitResult == WAIT_TIMEOUT) {
+            // TerminateThread запрещён: поток мог держать g_modsLock или
+            // аллоцировать память, после убийства EnterCriticalSection/clear
+            // дают дедлок и порчу кучи. Оставляем поток доживать сам.
+            DEEP_SCAN_LOG(TEXT_RUEN("?? Поток анализа не завершился за 3 с — оставлен до конца процесса (без принудительного завершения).", "?? Analysis thread did not finish in 3 s — left running until process exit (no forced termination)."));
+            g_analyzerInitialized = false;
+            return;
+        }
     }
     
     g_analyzerInitialized = false;

@@ -31,7 +31,7 @@
 
 HMODULE g_hModule = NULL; // Память для хранения хэндла нашей DLL
 BOOL PRIVATE Initialize(void);
-BOOL PRIVATE Unload( void );
+static BOOL PRIVATE Unload( void );
 
 // Функция для создания "лога первого вздоха" (00_text_dll_first_light.log).
 // Общая для morr_text_dll.cpp и VanillaDataLoader.cpp (см. DataLoadersMaster.h).
@@ -86,9 +86,11 @@ static BOOL APIENTRY DllMain(HANDLE hModule,
 }
 
 // --- ОБЪЯВЛЕНИЯ ВНЕШНИХ ФУНКЦИЙ ---
-char CD_Check();
+#ifdef AngelPROTECT
+char CD_Check();   // G.10.21: используется только в защищённой сборке
+#endif
 extern "C" void EXPORT dummy() {};
-void PrioritySet();
+static void PrioritySet();
 BOOL InitDialogEngine(void);
 void UnloadDialogEngine(void);
 void ApplyVanillaMarkTopicHook(void);

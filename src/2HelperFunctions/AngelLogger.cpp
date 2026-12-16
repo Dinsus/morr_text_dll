@@ -96,64 +96,25 @@ struct PendingLogLine
 
 static CRITICAL_SECTION g_logQueueLock;      // защищает очередь и g_lastLogFlush
 
-static volatile LONG  g_logQueueInitState = 0; // 0=нет, 1=инициализируется, 2=готов
-
 static std::vector<PendingLogLine> g_pendingLogLines;
 
 static DWORD g_lastLogFlush = 0;             // GetTickCount() последней выписки
 
+// G.10.1: инициализация очереди через InitOnceExecuteOnce — потокобезопасна и
+// не крутит Sleep(0) вечно, если поток-инициализатор умер в процессе инициализации.
+static INIT_ONCE g_logQueueInitOnce = INIT_ONCE_STATIC_INIT;
 
-
-// Ленивая инициализация очереди. Первый вызов LogAngel может случиться
-
-// ещё ДО InitCoreScanner, поэтому полагаться на него нельзя.
-
-static void EnsureLogQueueReady()
-
+static BOOL CALLBACK InitLogQueueOnce(PINIT_ONCE, PVOID, PVOID*)
 {
-
-    if (g_logQueueInitState == 2)
-
-    {
-
-        return;
-
-    }
-
-    if (InterlockedCompareExchange(&g_logQueueInitState, 1, 0) == 0)
-
-    {
-
-        // Мы - первый поток: создаём замок и резервируем место.
-
-        InitializeCriticalSection(&g_logQueueLock);
-
-        g_pendingLogLines.reserve(64);
-
-        g_lastLogFlush = GetTickCount();
-
-        InterlockedExchange(&g_logQueueInitState, 2);
-
-    }
-
-    else
-
-    {
-
-        // Кто-то уже инициализирует - подождём готовности.
-
-        while (g_logQueueInitState != 2)
-
-        {
-
-            Sleep(0);
-
-        }
-
-    }
-
+    InitializeCriticalSection(&g_logQueueLock);
+    g_lastLogFlush = GetTickCount();
+    return TRUE;
 }
 
+static void EnsureLogQueueReady()
+{
+    InitOnceExecuteOnce(&g_logQueueInitOnce, InitLogQueueOnce, NULL, NULL);
+}
 
 
 // Дописывает одну строку в файл. Используется ТОЛЬКО в момент выписки,

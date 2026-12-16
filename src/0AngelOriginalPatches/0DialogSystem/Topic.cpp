@@ -49,7 +49,7 @@ int     esi_len;
 int     edi_len;
 static int PRIVATE CopyTopicFromDialog( unsigned char *text, char *buff )
 {
-	char    c;
+	unsigned char c;
 	esi_len = 0;
 	edi_len = 0;
 

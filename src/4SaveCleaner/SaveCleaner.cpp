@@ -339,7 +339,7 @@ static void ScCleanSaveFile(const char* fullPath)
 // Детур: стандартный __fastcall (MinHook сам выполняет оригинальный пролог через
 // trampoline — стек идеален), return-адрес берём интринсиком _ReturnAddress()
 // (компилятор сам знает свой фрейм) и пост-обрабатываем .ess ТОЛЬКО при
-// (result==0 && вызов из сериализатора). Чтение/figure/мастеры проходят сквозь.
+// (result!=0 && вызов из сериализатора). Чтение/figure/мастеры проходят сквозь.
 static volatile LONG g_scCallCount = 0;   // вызовов детура
 static volatile LONG g_scMatchCount = 0;  // совпадений с фильтром «запись»
 
@@ -373,7 +373,9 @@ static char __fastcall Detour_SaveFinalize(void* self, void* edx)
         return (pOriginal_SaveFinalize != NULL) ? pOriginal_SaveFinalize(self, edx) : 0;
 
     char result = pOriginal_SaveFinalize(self, edx);
-    if (retAddr == g_scRetAddr)
+    // G.10.18: финализация возвращает 1 при успехе — чистим только при
+    // успехе и только из точки записи главного файла (docs\SaveCleaner.md).
+    if (result != 0 && retAddr == g_scRetAddr)
     {
         InterlockedIncrement(&g_scMatchCount);
         ScOnFinalized((DWORD)self);

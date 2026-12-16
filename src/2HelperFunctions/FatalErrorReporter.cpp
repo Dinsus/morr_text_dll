@@ -12,6 +12,7 @@ static char				g_UserMessage[2048]  = { 0 };
 static volatile LONG	g_FatalErrorCount    = 0;
 static volatile LONG	g_FatalShown         = 0;
 static volatile LONG	g_UserMessageQueued  = 0;
+static SRWLOCK			g_FatalMessageLock = SRWLOCK_INIT;
 
 static void AppendErrorLog( const char* message )
 {
@@ -41,7 +42,12 @@ void PRIVATE ReportFatalError( const char* format, ... )
 	_vsnprintf_s( tmp, sizeof( tmp ), _TRUNCATE, format, args );
 	va_end( args );
 
-	if ( InterlockedIncrement( &g_FatalErrorCount ) == 1 )
+	InterlockedIncrement( &g_FatalErrorCount );
+
+	// G.10.6: сборка текста под замком — иначе несколько потоков одновременно
+	// читают strlen(g_FatalMessage) и дописывают strcat_s, портя сообщение.
+	AcquireSRWLockExclusive( &g_FatalMessageLock );
+	if ( g_FatalMessage[0] == '\0' )
 	{
 		strcpy_s( g_FatalMessage, sizeof( g_FatalMessage ), tmp );
 	}
@@ -50,6 +56,7 @@ void PRIVATE ReportFatalError( const char* format, ... )
 		strcat_s( g_FatalMessage, sizeof( g_FatalMessage ), "\r\n" );
 		strcat_s( g_FatalMessage, sizeof( g_FatalMessage ), tmp );
 	}
+	ReleaseSRWLockExclusive( &g_FatalMessageLock );
 
 	AppendErrorLog( tmp );
 	OutputDebugStringA( "text.dll: " );
@@ -62,12 +69,21 @@ BOOL PRIVATE HasFatalError( void )
 	return g_FatalErrorCount != 0;
 }
 
+static void CopyFatalMessage( char* dst, size_t dstSize )
+{
+	AcquireSRWLockShared( &g_FatalMessageLock );
+	strcpy_s( dst, dstSize, g_FatalMessage );
+	ReleaseSRWLockShared( &g_FatalMessageLock );
+}
+
 static DWORD WINAPI FatalMessageThreadProc( LPVOID )
 {
+	char message[sizeof( g_FatalMessage )];
 	// Даём загрузчику Windows выйти из DllMain, чтобы окно не висело
 	// под loader lock.
 	Sleep( 350 );
-	MessageBoxA( NULL, g_FatalMessage, TEXT_RUEN( "Text.dll: ошибка инициализации", "Text.dll: initialization error" ),
+	CopyFatalMessage( message, sizeof( message ) );
+	MessageBoxA( NULL, message, TEXT_RUEN( "Text.dll: ошибка инициализации", "Text.dll: initialization error" ),
 				 MB_OK | MB_ICONERROR | MB_TASKMODAL );
 	TerminateProcess( GetCurrentProcess(), 1 );
 	return 0;
@@ -75,7 +91,9 @@ static DWORD WINAPI FatalMessageThreadProc( LPVOID )
 
 void PRIVATE ShowFatalErrorDeferred( void )
 {
-	if ( !g_FatalMessage[0] ) return;
+	char message[sizeof( g_FatalMessage )];
+	CopyFatalMessage( message, sizeof( message ) );
+	if ( !message[0] ) return;
 	if ( InterlockedCompareExchange( &g_FatalShown, 1, 0 ) != 0 ) return;
 
 	HANDLE hThread = CreateThread( NULL, 0, FatalMessageThreadProc, NULL, 0, NULL );
@@ -86,7 +104,7 @@ void PRIVATE ShowFatalErrorDeferred( void )
 	}
 
 	// Поток создать не удалось — показываем синхронно. Лучше так, чем молчание.
-	MessageBoxA( NULL, g_FatalMessage, TEXT_RUEN( "Text.dll: ошибка инициализации", "Text.dll: initialization error" ),
+	MessageBoxA( NULL, message, TEXT_RUEN( "Text.dll: ошибка инициализации", "Text.dll: initialization error" ),
 				 MB_OK | MB_ICONERROR | MB_TASKMODAL );
 	TerminateProcess( GetCurrentProcess(), 1 );
 }

@@ -37,7 +37,7 @@ static BOOL LoadTopFile( const char *fname )
 		pos = 0;
 		while ( ( pos = topic_str.find( '*', pos ) ) != string::npos )
 			topic_str[pos] = 0x7F;
-		if ( link_str.find( '\t' ) != string::npos )
+		if ( topic_str.find( '\t' ) != string::npos )
 		{
 			WarningPrn( TEXT_RUEN( "Два символа табуляции в строке %5d файла '%s'", "Two tab characters in line %5d of file '%s'" ), i, fname );
 			Problems = TRUE;

@@ -216,6 +216,8 @@ static char g_lastTickNames[64][32];      // имена активных скриптов в ПОСЛЕДНЕМ
 static int g_lastTickCount = 0;           // сколько имён в g_lastTickNames
 static volatile LONG g_prevRestored = 0;  // g_scriptRestored на момент прошлого тика
 static volatile LONG g_maxSurvived = 0;   // максимум скриптов, переживших загрузку
+static DWORD g_lastListProbeTick = 0;       // G.10.27: время последнего обхода списков скриптов
+static int g_lastActiveCount = 0;           // G.10.27: последнее известное число активных скриптов
 
 static const LONG kScriptLogLimit = 50;      // первые N тиков логируются детально
 static const LONG kScriptSlowLogLimit = 100; // лимит логов медленных тиков
@@ -225,6 +227,7 @@ static const LONG kScriptErrLogLimit = 100;  // лимит логов ошибок
 static const LONG kScriptRestoreLogLimit = 50; // лимит логов восстановленных из сейва
 static const DWORD kScriptSlowMs = 100;      // «медленный» тик
 static const DWORD kScriptMaxMs = 3000;      // «подозрение на бесконечный цикл»
+static const DWORD kScriptListProbeMs = 500;  // G.10.27: период обхода списков скриптов (не каждый кадр)
 
 // Реестр запусков по имени скрипта (частота стартов)
 #define K_MAX_START_NAMES 64
@@ -629,17 +632,31 @@ static int __fastcall Detour_ScriptTick(void* self, void* edxUnused)
 
     const ScriptVersionLayout* L = CurrentLayout();
 
-    // После тика: число активных + флаг ошибки + последний опкод (только чтения)
-    // G.5-фикс: при теардауне мира CountActiveScripts читает мусорный count
-    // списков машины -> кламп + скип обновления максимума при загрузке.
-    int active = CountActiveScripts(L);
-    if (active < 0 || active > 65535) active = 0;
-    if (active > 0 && !SaveLoadMonitor_IsLoadInProgress())
+    // G.10.27: горячий путь — только Interlocked. Обход списков скриптов
+    // (CountActiveScripts + CollectActiveScriptNames, до 2x64 узлов с
+    // IsBadReadPtr+SEH) выполняем не каждый кадр, а раз в kScriptListProbeMs
+    // или сразу, когда restore-хук насчитал новую серию восстановлений.
+    LONG restored = g_scriptRestored;
+    DWORD probeNow = GetTickCount();
+    bool needProbe = (restored != g_prevRestored) ||
+                     (DWORD)(probeNow - g_lastListProbeTick) >= kScriptListProbeMs;
+    int active = g_lastActiveCount;
+    if (needProbe)
     {
-        LONG prev = g_maxActive;
-        while (active > prev && InterlockedCompareExchange(&g_maxActive, active, prev) != prev)
+        g_lastListProbeTick = probeNow;
+        // После тика: число активных + флаг ошибки + последний опкод (только чтения)
+        // G.5-фикс: при теардауне мира CountActiveScripts читает мусорный count
+        // списков машины -> кламп + скип обновления максимума при загрузке.
+        active = CountActiveScripts(L);
+        if (active < 0 || active > 65535) active = 0;
+        g_lastActiveCount = active;
+        if (active > 0 && !SaveLoadMonitor_IsLoadInProgress())
         {
-            prev = g_maxActive;
+            LONG prev = g_maxActive;
+            while (active > prev && InterlockedCompareExchange(&g_maxActive, active, prev) != prev)
+            {
+                prev = g_maxActive;
+            }
         }
     }
     if (L != NULL)
@@ -659,10 +676,10 @@ static int __fastcall Detour_ScriptTick(void* self, void* edxUnused)
     // поверх хука MemoryMonitor валила внутриигровую загрузку Esc/F9 на 1.6).
     // Восстановление контекстов из сейва идёт пачкой между тиками; первый тик после
     // пачки сравниваем со снапшотом имён ПРОШЛОГО тика -> «пережили Load».
+    if (needProbe)
     {
         char nowNames[64][32];
         int nowCount = CollectActiveScriptNames(L, nowNames, 64);
-        LONG restored = g_scriptRestored;
         if (restored != g_prevRestored)
         {
             g_prevRestored = restored;
@@ -688,14 +705,13 @@ static int __fastcall Detour_ScriptTick(void* self, void* edxUnused)
             DEEP_SCAN_LOG(TEXT_RUEN("Загрузка игры (восстановлено из сейва за сессию: %d): активных скриптов было %d, стало %d; пережило загрузку %d.", "Game load (restored from save this session: %d): active scripts were %d, now %d; survived the load %d."),
                 (int)restored, g_lastTickCount, nowCount, survivedCount);
         }
-        // Обновляем снапшот последнего тика
+        // Обновляем снапшот последнего тика (раз в kScriptListProbeMs)
         g_lastTickCount = (nowCount >= 0) ? nowCount : 0;
         for (int i = 0; i < g_lastTickCount && i < 64; ++i)
         {
             SafeCopyStr(g_lastTickNames[i], 32, nowNames[i], 31);
         }
     }
-
     if (g_qpcReady && t0.QuadPart != 0)
     {
         DWORD ms = (DWORD)(((t1.QuadPart - t0.QuadPart) * 1000) / g_qpcFreq.QuadPart);
@@ -939,6 +955,8 @@ void InitScriptMonitor()
     g_lastOpcode = 0;
     g_lastTickCount = 0;
     g_prevRestored = 0;
+    g_lastListProbeTick = 0;
+    g_lastActiveCount = 0;
     g_maxSurvived = 0;
     for (int i = 0; i < K_MAX_START_NAMES; ++i)
     {

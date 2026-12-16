@@ -10,27 +10,27 @@ GAMECOMMANDSTRUCT GameCommands[] = {
     {
     "help",
     GameCommandLineHelp,
-    NULL // "Ампутация не нужного текста"
+    ".help" // "Ампутация не нужного текста"
     },
     {
     "version", 
     GameCommandLineVersion,
-    NULL // "Ампутация не нужного текста"
+    ".version" // "Ампутация не нужного текста"
     },
     {
     "dump",
     GameCommandLineDump, 
-    NULL // "Ампутация не нужного текста"
+    ".dump <type> <address>" // "Ампутация не нужного текста"
     },
     {
     "priority",
     GameCommandLinePriority,
-    NULL // "Ампутация не нужного текста"
+    ".priority <1|2|3>" // "Ампутация не нужного текста"
     },
     {
     "fps",
     GameCommandLineFPS,
-    NULL // "Ампутация не нужного текста"
+    ".fps [max <value>]" // "Ампутация не нужного текста"
     },
     {
     NULL,

@@ -121,6 +121,9 @@ void InitNotCriticalWarnings()
     extern HMODULE g_hModule; 
     GetModuleFileNameA(g_hModule, dllPath, MAX_PATH);
     PathRemoveFileSpecA(dllPath);
+    char textDllDir[MAX_PATH];
+    PathCombineA(textDllDir, dllPath, "text_DLL");
+    CreateDirectoryA(textDllDir, NULL);
     PathCombineA(logDirPath, dllPath, "text_DLL\\text_DLL_logs");
     CreateDirectoryA(logDirPath, NULL);
     time_t rawtime;

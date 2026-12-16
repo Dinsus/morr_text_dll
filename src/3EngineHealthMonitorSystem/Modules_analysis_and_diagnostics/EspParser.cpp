@@ -100,8 +100,15 @@ std::vector<std::string> ParseEspFile(const std::string& modName)
                 }
                 if (strcmp(subType, "NAME") == 0)
                 {
-                    // ID - строка после 8 байт заголовка подзаписи
-                    std::string objectId(&recData[i + 8]);
+                    // G.10.12: ID - строка после 8 байт заголовка подзаписи,
+                    // ограниченная длиной subSize (битая NAME без NUL больше
+                    // не читается за пределами подзаписи).
+                    const char* idPtr = recData.data() + (i + 8);
+                    size_t idLen = 0;
+                    while (idLen < subSize && idPtr[idLen] != '\0') {
+                        ++idLen;
+                    }
+                    std::string objectId(idPtr, idLen);
                     if (!objectId.empty()) {
                         foundObjectIds.push_back(objectId);
                         found = true;

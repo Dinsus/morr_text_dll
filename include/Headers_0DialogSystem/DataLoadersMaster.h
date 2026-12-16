@@ -27,13 +27,10 @@ void InitFileLists();
 
 // Из DictStr.cpp  
 BOOL LoadCellData();
-BOOL LoadCellFile(const char* fname);
 
 // Из Topic.cpp
 BOOL LoadTopicData();
-BOOL LoadTopFile(const char* fname); 
 BOOL LoadMarkTopicData();
-BOOL LoadMarkFile(const char* fname);
 
 // Освобождение файловых словарей (из DictStr.cpp / Topic.cpp)
 void FreeCellData();

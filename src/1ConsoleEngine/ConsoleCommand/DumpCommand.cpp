@@ -84,13 +84,50 @@ BOOL PRIVATE GameCommandLineDump(char** argv, int argc)
         return TRUE;
     }
 
+    // G.10.10: провер€ем читаемость нужного объЄма до разыменовани€
+    switch (argv[1][0]) {
+    case 'f':
+    case 'u':
+        if (IsBadReadPtr((void*)address, 4) != 0) {
+            Con_Printf(CONSOLE_TEXT("%8.8X: [Ќ≈ƒќ—“”ѕЌјя ѕјћя“№]", "%8.8X: [UNREADABLE MEMORY]"), address);
+            return TRUE;
+        }
+        break;
+    case 'd':
+        if (IsBadReadPtr((void*)address, 8) != 0) {
+            Con_Printf(CONSOLE_TEXT("%8.8X: [Ќ≈ƒќ—“”ѕЌјя ѕјћя“№]", "%8.8X: [UNREADABLE MEMORY]"), address);
+            return TRUE;
+        }
+        break;
+    case 'w':
+        if (IsBadReadPtr((void*)address, 2) != 0) {
+            Con_Printf(CONSOLE_TEXT("%8.8X: [Ќ≈ƒќ—“”ѕЌјя ѕјћя“№]", "%8.8X: [UNREADABLE MEMORY]"), address);
+            return TRUE;
+        }
+        break;
+    case 'b':
+        if (IsBadReadPtr((void*)address, 1) != 0) {
+            Con_Printf(CONSOLE_TEXT("%8.8X: [Ќ≈ƒќ—“”ѕЌјя ѕјћя“№]", "%8.8X: [UNREADABLE MEMORY]"), address);
+            return TRUE;
+        }
+        break;
+    case 's':
+        if (IsBadStringPtrA((LPCSTR)address, 1024) != 0) {
+            Con_Printf(CONSOLE_TEXT("%8.8X: [Ќ≈ƒќ—“”ѕЌјя ѕјћя“№]", "%8.8X: [UNREADABLE MEMORY]"), address);
+            return TRUE;
+        }
+        break;
+    default:
+        break;
+    }
+
     // ќбработка разных типов данных
     switch (argv[1][0]) {
     case 'f':
         Con_Printf("%8.8X: %f", address, *(float*)address);
         break;
     case 'd':
-        Con_Printf("%8.8X: %8.8X", address, *(double*)address);
+        Con_Printf("%8.8X: %f", address, *(double*)address);
         break;
     case 'u':
         Con_Printf("%8.8X: %8.8X", address, *(DWORD*)address);
@@ -102,12 +139,8 @@ BOOL PRIVATE GameCommandLineDump(char** argv, int argc)
         Con_Printf("%8.8X: %2.2X", address, *(BYTE*)address);
         break;
     case 's':
-        // Ѕ≈«ќѕј—Ќќ≈ „“≈Ќ»≈ —“–ќ »
-        if (IsBadReadPtr((void*)address, 1) == 0) {
-            Con_Printf("%8.8X: %s", address, (char*)address);
-        } else {
-            Con_Printf(CONSOLE_TEXT("%8.8X: [Ќ≈ƒќ—“”ѕЌјя ѕјћя“№]", "%8.8X: [UNREADABLE MEMORY]"), address);
-        }
+        // Ѕ≈«ќѕј—Ќќ≈ „“≈Ќ»≈ —“–ќ » (проверка IsBadStringPtrA выше)
+        Con_Printf("%8.8X: %s", address, (char*)address);
         break;
     default:
         Con_Printf(CONSOLE_TEXT("ќшибка: Ќеизвестный тип данных '%c'", "Error: Unknown data type '%c'"), argv[1][0]);

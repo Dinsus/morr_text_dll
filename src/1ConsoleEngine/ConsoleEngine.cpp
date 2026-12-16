@@ -80,7 +80,7 @@ BOOL PRIVATE GameCommandLine(char* raw)
     // Инициализация указателей
     argv[0] = p = buf;
     // Пропускаем начальные пробелы
-    while (*p <= ' ' && *p != 0)
+    while ((unsigned char)*p <= ' ' && *p != 0)
         p++;
     // Проверяем префикс команды
     // если не '.' то не наша команда
@@ -89,7 +89,9 @@ BOOL PRIVATE GameCommandLine(char* raw)
         return FALSE;
     }
     p++;
-    // Пропускаем пробелы после префикса  
+    // Пропускаем пробелы после префикса
+    while ((unsigned char)*p <= ' ' && *p != 0)
+        p++;
     // Достигли конца командной строки?
     if (*p == 0) {
         if (buf != normal_buf) free(buf);  // Очистка
@@ -102,9 +104,9 @@ BOOL PRIVATE GameCommandLine(char* raw)
     argv[argc++] = p;
     // Разбор командной строки на токены
     while (*p != 0) {
-        if (*p <= ' ') {
+        if ((unsigned char)*p <= ' ') {
             *(p++) = 0;  // Разделитель токенов
-            while (*p <= ' ' && *p != 0)
+            while ((unsigned char)*p <= ' ' && *p != 0)
                 p++;
             if (*p != 0)
                 if (argc < 63)
@@ -117,7 +119,10 @@ BOOL PRIVATE GameCommandLine(char* raw)
     gcs = FindGameCommand(argv[0]);
     if (gcs) {
         if (!gcs->pFunc(argv, argc))
-            Con_Printf(CONSOLE_TEXT("Применение:%s", "Usage:%s"), gcs->szUsage);
+        {
+            if (gcs->szUsage != NULL && gcs->szUsage[0] != '\0')
+                Con_Printf(CONSOLE_TEXT("Применение:%s", "Usage:%s"), gcs->szUsage);
+        }
     } else {
         Con_Printf(CONSOLE_TEXT("Неизвестная команда:%s", "Unknown command:%s"), argv[0]);
     }

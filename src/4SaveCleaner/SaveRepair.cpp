@@ -148,6 +148,7 @@ static bool ForEachCellObject(const unsigned char* data, DWORD dataSize,
         for (;;)
         {
             if (pos >= dataSize) break; // объект закончился ровно с данными CELL (последний объект)
+            if (pos + 8 > dataSize) return false; // G.10.16: хвост <8 байт (нет заголовка подзаписи)
             if (data[pos] == 'F' && data[pos + 1] == 'R' && data[pos + 2] == 'M' && data[pos + 3] == 'R') break;
             if (!EssIsType(data + pos)) return false;
             DWORD sz = EssReadU32(data + pos + 4);
@@ -733,6 +734,7 @@ bool RepairCollect(const EssFile* ef, const RepairRuleFlags* rules, RepairPlan* 
                 for (;;)
                 {
                     if (pos >= r->size) break; // объект закончился ровно с данными CELL (последний объект)
+                    if (pos + 8 > r->size) { failed = true; break; } // G.10.17: хвост <8 байт
                     if (data[pos] == 'F' && data[pos + 1] == 'R' && data[pos + 2] == 'M' && data[pos + 3] == 'R') break;
                     if (!EssIsType(data + pos)) { failed = true; break; }
                     DWORD sz = EssReadU32(data + pos + 4);

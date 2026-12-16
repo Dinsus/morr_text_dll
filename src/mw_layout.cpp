@@ -27,6 +27,9 @@
 #include <windows.h>
 mw_version_t mw_version = MW_UNKNOWN;
 DWORD exe_crc = 0;
+#ifdef AngelPROTECT
+UCHAR drive = 0;   // G.10.20: определение для extern UCHAR drive (mw_layout.h)
+#endif
 DWORD* gamedatap;
 DWORD con_hook_error_exit;
 DWORD con_hook_normal_exit;

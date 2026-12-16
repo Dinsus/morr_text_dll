@@ -176,7 +176,9 @@ int EsmRemMarkSaveCells(EsmRemDb* rd, const EssFile* ef)
         while (left >= 8)
         {
             DWORD sz = RemU32(d + 4);
-            if (sz > left) break;
+            // G.10.15: 8 байт заголовка подзаписи уже прочитаны Ч провер€ем
+            // sz против оставшихс€ left-8, иначе 8+sz переполн€ет DWORD.
+            if (sz > left - 8) break;
             if (d[0] == 'F' && d[1] == 'R' && d[2] == 'M' && d[3] == 'R') break; // v1.1c: клеточные подзаписи Ч только до первого объекта (иначе NAME/DATA объектов порт€т cellId разметки)
             if (d[0] == 'N' && d[1] == 'A' && d[2] == 'M' && d[3] == 'E')
             {

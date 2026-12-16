@@ -88,7 +88,7 @@ static void ProcessEvent(const LogEvent& e)
         g_errorRepeat[key]++;
     }
     // --- Правило 4: "не найден X -> ошибка скрипта в течение 5 сек" ---
-    if (strstr(m, "ScriptMonitor") != NULL && strstr(e.message, "Ошибка") != NULL) {
+    if (strstr(m, "ScriptMonitor") != NULL && strstr(e.message, TEXT_RUEN("Ошибка", "Error")) != NULL) {
         for (size_t i = 0; i < g_recentNotFound.size(); i++) {
             if (e.timestamp - g_recentNotFoundTime[i] <= kCorrelWindowSec) {
                 DEEP_SCAN_LOG(TEXT_RUEN("ПРЕДПОЛОЖЕНИЕ: Ошибка скрипта связана с отсутствующим файлом \"%s\" (не найден %0.1f сек назад).", "HYPOTHESIS: Script error is related to missing file \"%s\" (not found %0.1f s ago)."),
