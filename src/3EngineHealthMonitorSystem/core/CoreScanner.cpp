@@ -176,10 +176,10 @@ void InitCoreScanner()
     { 
         InitCellLoadMonitor();
     }
-    if (g_scannerConfig.saveLoadMonitor) 
-    { 
-        InitSaveLoadMonitor();
-    }
+    // G.7: вызываетс€ ¬—≈√ƒј Ч InitSaveLoadMonitor сам решает по трЄм независимым
+    // ключам (SaveLoadMonitor / HeapHygiene / SaveInspector). –аньше при
+    // SaveLoadMonitor=0 умирали и HeapHygiene, и SaveInspector.
+    InitSaveLoadMonitor();
     if (g_scannerConfig.mgeFootprintMonitor)  // v1.1e: только по ключу, default 0
     {
         InitMgeFootprintMonitor();  // passive MGE footprint (no hooks)
@@ -256,10 +256,8 @@ void ShutdownCoreScanner()
     {
         ShutdownCellLoadMonitor();
     }
-    if (g_scannerConfig.saveLoadMonitor)
-    {
-        ShutdownSaveLoadMonitor();
-    }
+    // G.7: зеркально инициализации Ч вызываетс€ всегда, внутри свой гард.
+    ShutdownSaveLoadMonitor();
     if (g_scannerConfig.mgeFootprintMonitor)  // v1.1e: зеркально ключу инициализации
     {
         ShutdownMgeFootprintMonitor();

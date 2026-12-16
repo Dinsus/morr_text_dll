@@ -167,6 +167,33 @@ static void(__cdecl* pOriginal_MsvcrtExit)(int) = NULL;
 static void(__cdecl* pOriginal_MsvcrtExit2)(int) = NULL;
 static volatile LONG g_inExitDump = 0;
 
+// G.8 (29.11.2026): мод «Expeditious Exit» (MWSE, NullCascade\exit) при штатном
+// выходе из меню зовёт os.exit() -> ExitProcess(1) прямо из MWSE.dll, минуя
+// движковый теардаун. Это НЕ краш. Проверяем, лежит ли вызывающий внутри
+// образа MWSE.dll (base + SizeOfImage из PE-заголовков), чтобы не снимать
+// ложный дамп на каждый выход игрока.
+static bool IsCallerInMWSE(DWORD caller)
+{
+    if (caller == 0)
+        return false;
+    HMODULE hMwse = GetModuleHandleA("MWSE.dll");
+    if (hMwse == NULL)
+        return false;
+    const BYTE* base = (const BYTE*)hMwse;
+    if (IsBadReadPtr(base, sizeof(IMAGE_DOS_HEADER)))
+        return false;
+    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE)
+        return false;
+    if (IsBadReadPtr(base + dos->e_lfanew, sizeof(IMAGE_NT_HEADERS)))
+        return false;
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE)
+        return false;
+    DWORD size = nt->OptionalHeader.SizeOfImage;
+    return caller >= (DWORD)(DWORD_PTR)base && caller < (DWORD)(DWORD_PTR)base + size;
+}
+
 static void WriteSilentExitReport(const char* what, DWORD code, DWORD caller, DWORD threadId)
 {
     // Пишем В ОБХОД AngelLogger: при тихом выходе буфер логгера может не дожить до флаша.
@@ -188,6 +215,22 @@ static void WriteSilentExitReport(const char* what, DWORD code, DWORD caller, DW
         fclose(f);
     }
     FlushAngelLogs(true);
+    // G.8: вызывающий внутри MWSE.dll = штатный force-exit мода Expeditious Exit
+    // (NullCascade\exit). Дамп не снимаем (ложная тревога), пометку в лог пишем.
+    if (IsCallerInMWSE(caller))
+    {
+        FILE* f2 = NULL;
+        if (fopen_s(&f2, reportPath, "a") == 0)
+        {
+            SYSTEMTIME st2;
+            GetLocalTime(&st2);
+            fprintf(f2, TEXT_RUEN("%02d:%02d:%02d   -> MWSE force-exit (Expeditious Exit): дамп не снимаю.\r\n", "%02d:%02d:%02d   -> MWSE force-exit (Expeditious Exit): dump skipped.\r\n"),
+                st2.wHour, st2.wMinute, st2.wSecond);
+            fclose(f2);
+        }
+        return;
+    }
+
     // Снимок памяти без exception-info (исключения могло и не быть — тихий выход).
     char dumpPath[MAX_PATH];
     PathCombineA(dumpPath, dllPath, "text_DLL");
