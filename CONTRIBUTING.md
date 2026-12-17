@@ -47,7 +47,7 @@ CI собирает `text.dll` и цель `savecleaner_selftest` (compile-check
 Изменения поведения нужно проверять вручную на реальных установках (M, MT,
 MT14, MB, MTB; при необходимости MFR/MCP) — см. [TESTING.md](TESTING.md).
 
-#### Самотест SaveCleaner (необязательно)
+#### Самотест SaveCleaner
 
 Исходники самотеста лежат в `tools\SaveCleanerSelfTest`. CI собирает цель
 `savecleaner_selftest` как compile-check и выгружает `savecleaner_selftest.exe`,
@@ -61,8 +61,9 @@ _build\Release\savecleaner_selftest.exe <save.ess> "<Data Files dir>"
 ```
 
 Самотест работает на мутированной копии сейва и не изменяет исходный файл.
-Если `tools\SaveCleanerSelfTest` отсутствует, цель просто пропускается при
-конфигурации — `text.dll` при этом собирается как обычно.
+В полном клоне папка `tools\SaveCleanerSelfTest` есть всегда. Если в вашем
+checkout её нет (например, копия неполная), цель при конфигурации пропускается —
+`text.dll` при этом собирается как обычно.
 
 ### Кодировки и стиль кода
 
@@ -87,8 +88,9 @@ _build\Release\savecleaner_selftest.exe <save.ess> "<Data Files dir>"
 ### Инструменты
 
 Утилиты для локальной проверки и стендов лежат в `tools\`; описание, требования
-и команды запуска — в [tools/README.md](tools/README.md). Самотест SaveCleaner
-описан выше.
+и команды запуска — в [tools/README.md](tools/README.md). Для Python-утилит нужен
+Python 3; `sig_search.py` дополнительно требует `pefile` (`capstone` — только для
+`--disasm`). Самотест SaveCleaner описан выше.
 
 ### Журнал разработки
 
@@ -178,7 +180,7 @@ does not launch Morrowind or the self-test: hooks/CRC and SaveCleaner are not
 verified there. Behavior changes must be tested manually on real installations
 (M, MT, MT14, MB, MTB; plus MFR/MCP when relevant) — see [TESTING.md](TESTING.md).
 
-#### SaveCleaner self-test (optional)
+#### SaveCleaner self-test
 
 The self-test sources live in `tools\SaveCleanerSelfTest`. CI builds the
 `savecleaner_selftest` target as a compile check and uploads
@@ -192,8 +194,9 @@ _build\Release\savecleaner_selftest.exe <save.ess> "<Data Files dir>"
 ```
 
 The self-test mutates a copy of the save and leaves the original file intact.
-If `tools\SaveCleanerSelfTest` is missing, the target is simply skipped during
-configuration and `text.dll` still builds normally.
+The `tools\SaveCleanerSelfTest` folder is always present in a full clone. If your
+checkout lacks it (for example, an incomplete copy), the target is skipped
+during configuration and `text.dll` still builds normally.
 
 ### Encodings and code style
 
@@ -219,7 +222,8 @@ configuration and `text.dll` still builds normally.
 
 Local verification utilities and test hosts live in `tools\`; see
 [tools/README.md](tools/README.md) for descriptions, requirements, and commands.
-The SaveCleaner self-test is described above.
+The Python utilities require Python 3; `sig_search.py` additionally requires
+`pefile` (`capstone` only for `--disasm`). The SaveCleaner self-test is described above.
 
 ### Development log
 

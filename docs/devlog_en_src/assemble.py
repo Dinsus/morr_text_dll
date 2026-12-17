@@ -38,6 +38,7 @@ expected = [
     "13. v3.02.3 — Code Audit (November 28, 2026)",
     "14. v3.02.3 — G.7–G.11: Closing the Audit and the Release Pipeline (December 16, 2026)",
     "15. v3.02.3 — Status as of December 16, 2026",
+    "16. v3.02.3 — Developer tools and CI (December 17, 2026)",
     "Appendix A. Old Plans That Never Became Code (based on the thoughts and correspondence of the team members Landishi, Luna, and Zvezda, the files they sent each other, and their findings)",
     "Appendix B. Project Philosophy",
     "Appendix C. Sources and Acknowledgments",

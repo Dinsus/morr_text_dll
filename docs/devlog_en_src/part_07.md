@@ -49,3 +49,29 @@
 
 ---
 
+## 16. v3.02.3 — Developer tools and CI (December 17, 2026)
+
+**Why.** So contributors can verify layouts, signatures, and encodings locally
+without launching the game, while CI catches build and documentation drift.
+
+**What was added.** The repository now tracks and documents the tools in [tools/README.md](../tools/README.md):
+
+- `tools/verify_layout.py` — checks address and patch tables against `Morrowind.exe`;
+- `tools/sig_search.py` — masked byte-signature search;
+- `tools/check_encodings.py` — encoding and line-ending checks;
+- `tools/test_ordinals.cpp`, `tools/he_load_host.cpp`, `tools/he_crash_host.cpp`, `tools/he_audio_host.cpp` — console test hosts for a test build of `text.dll`;
+- `tools/scripts/save_inspector.py` — `.ess` inspection with no external dependencies;
+- `tools/scripts/gen_sigs.py` and `verify_sigs.py` — signature generation and verification; paths are passed as arguments, and a mismatch returns a nonzero code;
+- `tools/scripts/backup_1c.py` — local backup of the original `Text.dll` files; the DLLs are proprietary and are not committed.
+Commits: `50d9d77` (SaveCleaner self-test), `5bafcc3` (tools), `4dcdcb7` (script cleanup).
+
+**Checks.** CI builds `text.dll` and `savecleaner_selftest` (compile check only),
+and separately validates the English devlog and RU/EN structural parity.
+Running the game, the self-test, and the stands remains manual — see [TESTING.md](../TESTING.md).
+
+**What was removed.** One-off RE scripts with local paths and the built
+`test_ordinals.exe` were moved from `tools/` into ignored `_work/`; only maintained
+tools remain in the repository.
+
+---
+

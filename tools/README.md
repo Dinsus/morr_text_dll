@@ -17,7 +17,7 @@
 | `sig_search.py` | Поиск байтовых сигнатур с масками в PE-файлах. | `pip install pefile capstone`<br>`python tools\sig_search.py <exe> "8B 44 24 08 ?? ?? 8B" --all`<br>`python tools\sig_search.py <exe> --dump-va 0x573EBE --len 24` |
 | `check_encodings.py` | Проверяет соглашения проекта: `.cpp/.h/.c` — cp1251 + CRLF, `.md/.ini/.rc/.txt` — UTF-8 без BOM. | `python tools\check_encodings.py [корень]`. Код возврата 0 — чисто, 1 — есть нарушения. |
 | `scripts\gen_sigs.py` | Генерирует C++-массивы и строки таблицы сигнатур для списка адресов из скрипта. | `python tools\scripts\gen_sigs.py <Morrowind.exe> [--out <файл>]` |
-| `scripts\verify_sigs.py` | Проверяет согласованность массивов и таблицы в `src\mw_layout.cpp`, затем при указании exe сверяет сигнатуры с оригинальным и/или патченным exe. | `python tools\scripts\verify_sigs.py [оригинальный.exe] [патченный.exe]` |
+| `scripts\verify_sigs.py` | Проверяет согласованность массивов и таблицы в `src\mw_layout.cpp`; при указании exe подбирает подходящую таблицу (`BLOODMOON`, `TRIBUNAL`, `TRIBUNAL14`) и сверяет байты. Код возврата 1 — нарушения исходника или ни одна таблица не совпала с exe. | `python tools\scripts\verify_sigs.py [оригинальный.exe] [патченный.exe]` |
 
 Описание ключей `sig_search.py` и формат сигнатур — в docstring файла.
 `gen_sigs.py` использует зашитый список из 25 адресов раскладки 1.6.1820;
@@ -89,7 +89,7 @@ for `--disasm`.
 | `sig_search.py` | Searches for byte signatures with masks in PE files. | `pip install pefile capstone`<br>`python tools\sig_search.py <exe> "8B 44 24 08 ?? ?? 8B" --all`<br>`python tools\sig_search.py <exe> --dump-va 0x573EBE --len 24` |
 | `check_encodings.py` | Checks the project encoding rules: `.cpp/.h/.c` — cp1251 + CRLF, `.md/.ini/.rc/.txt` — UTF-8 without BOM. | `python tools\check_encodings.py [root]`. Exit code 0 means clean, 1 means violations. |
 | `scripts\gen_sigs.py` | Generates C++ signature arrays and table rows for the address list built into the script. | `python tools\scripts\gen_sigs.py <Morrowind.exe> [--out <file>]` |
-| `scripts\verify_sigs.py` | Checks array/table consistency in `src\mw_layout.cpp`, then compares signatures with the original and/or patched exe when supplied. | `python tools\scripts\verify_sigs.py [original.exe] [patched.exe]` |
+| `scripts\verify_sigs.py` | Checks array/table consistency in `src\mw_layout.cpp`; for each supplied exe it selects the matching table (`BLOODMOON`, `TRIBUNAL`, `TRIBUNAL14`) and compares the bytes. Exit code 1 means source inconsistency or no table matched the exe. | `python tools\scripts\verify_sigs.py [original.exe] [patched.exe]` |
 
 See the docstring in `sig_search.py` for all options and the signature format.
 `gen_sigs.py` uses the fixed 25-address list of the 1.6.1820 layout; the exe and

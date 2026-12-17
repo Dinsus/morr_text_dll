@@ -5,8 +5,9 @@
     python tools/scripts/verify_sigs.py [original.exe] [patched.exe]
 
 Без аргументов проверяется только согласованность массивов и таблицы в
-исходнике. Первый exe — оригинальный Morrowind.exe, второй (необязательно) —
-MCP-патченный exe для отдельной сверки.
+исходнике. Для каждого exe подбирается таблица сигнатур (BLOODMOON, TRIBUNAL,
+TRIBUNAL14), совпавшая с ним целиком. Если исходник рассогласован или ни одна
+таблица не совпала с exe, код возврата 1.
 """
 from __future__ import annotations
 
@@ -17,6 +18,15 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_SRC = REPO / "src" / "mw_layout.cpp"
+
+ARRAY_RE = re.compile(r"static const BYTE (SIG_[A-Z0-9_]+)\[\]\s*=\s*\{([^}]*)\};")
+TABLE_RE = re.compile(
+    r"static const CodeSignature (\w+)_SIGNATURES\[\]\s*=\s*\{(.*?)\n\};",
+    re.S,
+)
+ROW_RE = re.compile(
+    r'\{\s*"([a-z0-9_]+)",\s*0x([0-9A-Fa-f]{8}),\s*(SIG_[A-Z0-9_]+),\s*(\d+)\s*\}'
+)
 
 
 def parse_pe(path: Path):
@@ -66,6 +76,31 @@ def compare_exe(path: Path, rows, arrays):
     return mism
 
 
+def check_exe(label: str, path: Path, tables, arrays) -> bool:
+    try:
+        results = [(name, rows, compare_exe(path, rows, arrays)) for name, rows in tables]
+    except (OSError, ValueError, struct.error) as exc:
+        print(f"{label}: ERROR: {exc}")
+        return False
+
+    matched = [name for name, _rows, mism in results if not mism]
+    if matched:
+        for name in matched:
+            total = next(len(rows) for tname, rows, _mism in results if tname == name)
+            print(f"{label}: {name} layout OK ({total}/{total})")
+        return True
+
+    print(f"{label}: no full layout match")
+    best_name, _best_rows, best_mism = min(results, key=lambda item: len(item[2]))
+    for name, rows, mism in sorted(results, key=lambda item: len(item[2])):
+        print(f"  {name}: {len(rows) - len(mism)}/{len(rows)}")
+    print(
+        f"  closest {best_name}: "
+        + ", ".join(name for name, _actual in best_mism)
+    )
+    return False
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Проверить таблицы сигнатур в src/mw_layout.cpp и сверить с exe."
@@ -82,16 +117,32 @@ def main() -> int:
         parser.error(f"{args.src}: {exc}")
 
     arrays = {}
-    for m in re.finditer(r"static const BYTE (SIG_[A-Z0-9_]+)\[\]\s*=\s*\{([^}]*)\};", src):
+    for m in ARRAY_RE.finditer(src):
         name = m.group(1)
         vals = [int(x, 16) for x in re.findall(r"0x([0-9A-Fa-f]{2})", m.group(2))]
         arrays[name] = bytes(vals)
 
-    rows = []
-    for m in re.finditer(r'\{\s*"([a-z0-9_]+)",\s*0x([0-9A-Fa-f]{8}),\s*(SIG_[A-Z0-9_]+),\s*(\d+)\s*\}', src):
-        rows.append((m.group(1), int(m.group(2), 16), m.group(3), int(m.group(4))))
+    tables = []
+    for m in TABLE_RE.finditer(src):
+        name = m.group(1)
+        rows = []
+        for row in ROW_RE.finditer(m.group(2)):
+            rows.append((
+                row.group(1),
+                int(row.group(2), 16),
+                row.group(3),
+                int(row.group(4)),
+            ))
+        tables.append((name, rows))
 
+    if not tables:
+        print("no signature tables found in", args.src)
+        return 1
+
+    rows = [row for _name, table_rows in tables for row in table_rows]
     print("arrays:", len(arrays), "| table rows:", len(rows))
+    print("tables:", ", ".join(f"{name} ({len(table_rows)})" for name, table_rows in tables))
+
     bad = []
     for name, _addr, arr, length in rows:
         b = arrays.get(arr)
@@ -100,27 +151,19 @@ def main() -> int:
         elif len(b) != length:
             bad.append((name, "array len %d != row len %d" % (len(b), length)))
     print("table/array consistency:", "OK" if not bad else bad)
+    ok = not bad
 
     if args.exe is None:
         print("exe match: skipped (no exe argument)")
     else:
-        try:
-            mism = compare_exe(args.exe, rows, arrays)
-        except (OSError, ValueError, struct.error) as exc:
-            parser.error(f"{args.exe}: {exc}")
-        print("exe match:", "OK (all %d)" % len(rows) if not mism else mism)
+        ok = check_exe("exe match", args.exe, tables, arrays) and ok
 
     if args.patched is None:
         print("patched exe match: skipped (no patched exe argument)")
     else:
-        try:
-            mism = compare_exe(args.patched, rows, arrays)
-        except (OSError, ValueError, struct.error) as exc:
-            parser.error(f"{args.patched}: {exc}")
-        ok = len(rows) - len(mism)
-        print("patched exe match: %d/%d" % (ok, len(rows)),
-              ("mismatch: " + ", ".join(name for name, _ in mism)) if mism else "")
-    return 0
+        ok = check_exe("patched exe match", args.patched, tables, arrays) and ok
+
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

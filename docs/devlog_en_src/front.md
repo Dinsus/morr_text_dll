@@ -10,7 +10,7 @@
 | **Author** | ksteel (Landishi) |
 | **Upstream** | `angeld29/morr_text_dll` (Angel Death), 2004–2005, GPL-2.0 |
 | **Current version** | **3.02.3**, build dated December 16, 2026 |
-| **Document** | compiled on December 16, 2026 from the code, commits, work journals, and game-test logs |
+| **Document** | compiled on December 16, 2026, updated on December 17, 2026 from the code, commits, work journals, and game-test logs |
 
 ---
 

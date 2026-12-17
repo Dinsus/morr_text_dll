@@ -10,7 +10,7 @@
 | **Author** | ksteel (Landishi) |
 | **Upstream** | `angeld29/morr_text_dll` (Angel Death), 2004–2005, GPL-2.0 |
 | **Current version** | **3.02.3**, build dated December 16, 2026 |
-| **Document** | compiled on December 16, 2026 from the code, commits, work journals, and game-test logs |
+| **Document** | compiled on December 16, 2026, updated on December 17, 2026 from the code, commits, work journals, and game-test logs |
 
 ---
 
@@ -40,6 +40,7 @@ Abbreviations and internal names are explained in the [glossary](#glossary) — 
 - [13. v3.02.3 — Code Audit (November 28, 2026)](#13-v3023--code-audit-november-28-2026)
 - [14. v3.02.3 — G.7–G.11: Closing the Audit and the Release Pipeline (December 16, 2026)](#14-v3023--g7g11-closing-the-audit-and-the-release-pipeline-december-16-2026)
 - [15. v3.02.3 — Status as of December 16, 2026](#15-v3023--status-as-of-december-16-2026)
+- [16. v3.02.3 — Developer tools and CI (December 17, 2026)](#16-v3023--developer-tools-and-ci-december-17-2026)
 - [Appendix A. Old Plans That Never Became Code (based on the thoughts and correspondence of the team members Landishi, Luna, and Zvezda, the files they sent each other, and their findings)](#appendix-a-old-plans-that-never-became-code-based-on-the-thoughts-and-correspondence-of-the-team-members-landishi-luna-and-zvezda-the-files-they-sent-each-other-and-their-findings)
 - [Appendix B. Project Philosophy](#appendix-b-project-philosophy)
 - [Appendix C. Sources and Acknowledgments](#appendix-c-sources-and-acknowledgments)
@@ -599,6 +600,32 @@ Everywhere 6/6 hooks, 0 D transitions (noise 2207–6419 filtered out), 0 transi
 - APPCRASH on exit (0xc0000005 in ntdll; offsets above) — not a regression; it is a known vanilla crash on exiting the menu, MCP fixes it with a separate patch.
 - Experiments NativeCellEvict (−54 MB in game, exit crash 3/3, MFR does not start) and ModelCacheEvict (UAF on the 4th teleport) — the gates default to 0, left as research.
 - Polish localization — frozen on November 28, 2026.
+
+---
+
+## 16. v3.02.3 — Developer tools and CI (December 17, 2026)
+
+**Why.** So contributors can verify layouts, signatures, and encodings locally
+without launching the game, while CI catches build and documentation drift.
+
+**What was added.** The repository now tracks and documents the tools in [tools/README.md](../tools/README.md):
+
+- `tools/verify_layout.py` — checks address and patch tables against `Morrowind.exe`;
+- `tools/sig_search.py` — masked byte-signature search;
+- `tools/check_encodings.py` — encoding and line-ending checks;
+- `tools/test_ordinals.cpp`, `tools/he_load_host.cpp`, `tools/he_crash_host.cpp`, `tools/he_audio_host.cpp` — console test hosts for a test build of `text.dll`;
+- `tools/scripts/save_inspector.py` — `.ess` inspection with no external dependencies;
+- `tools/scripts/gen_sigs.py` and `verify_sigs.py` — signature generation and verification; paths are passed as arguments, and a mismatch returns a nonzero code;
+- `tools/scripts/backup_1c.py` — local backup of the original `Text.dll` files; the DLLs are proprietary and are not committed.
+Commits: `50d9d77` (SaveCleaner self-test), `5bafcc3` (tools), `4dcdcb7` (script cleanup).
+
+**Checks.** CI builds `text.dll` and `savecleaner_selftest` (compile check only),
+and separately validates the English devlog and RU/EN structural parity.
+Running the game, the self-test, and the stands remains manual — see [TESTING.md](../TESTING.md).
+
+**What was removed.** One-off RE scripts with local paths and the built
+`test_ordinals.exe` were moved from `tools/` into ignored `_work/`; only maintained
+tools remain in the repository.
 
 ---
 
