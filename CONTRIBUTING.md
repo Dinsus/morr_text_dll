@@ -51,6 +51,10 @@ MT14, MB, MTB; при необходимости MFR/MCP) — см. [TESTING.md]
 проверь комментарии в `CMakeLists.txt`, `.gitignore` и рядом с изменёнными
 участками: не утверждают ли они то, что больше не верно.
 
+Перед коммитом полезно прогнать по диффу grep на «красные фразы» — `вне git`,
+`not in git`, `not tracked`, `не отслеживается`, `in .gitignore`, `tracked in git`:
+они часто означают устаревший комментарий.
+
 #### Самотест SaveCleaner
 
 Исходники самотеста лежат в `tools\SaveCleanerSelfTest`. CI собирает цель
@@ -187,6 +191,10 @@ verified there. Behavior changes must be tested manually on real installations
 If you change repository structure, file tracking, or CI composition, check the
 comments in `CMakeLists.txt`, `.gitignore`, and near the modified areas: do they
 still claim something that is no longer true?
+
+Before committing, it is useful to grep the diff for "red flag" phrases — `not in git`,
+`not tracked`, `in .gitignore`, `tracked in git`, `вне git`, `не отслеживается`:
+they often indicate a stale comment.
 
 #### SaveCleaner self-test
 
