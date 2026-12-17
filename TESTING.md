@@ -4,7 +4,7 @@
 
 ## Русский
 
-CI (`.github/workflows/build.yml`) проверяет только сборку `text.dll` под Win32 и публикует артефакт. Morrowind в GitHub Actions не запускается: CRC, `VerifyBytes`, адреса хуков и SaveCleaner там не проверяются. Совместимость с игрой подтверждается ручным прогоном на реальных установках.
+CI (`.github/workflows/build.yml`) собирает `text.dll` и `savecleaner_selftest` (compile-check) под Win32 и публикует оба артефакта. Morrowind в GitHub Actions не запускается: CRC, `VerifyBytes`, адреса хуков и запуск SaveCleaner там не проверяются. Совместимость с игрой подтверждается ручным прогоном на реальных установках.
 
 ### Стенды
 
@@ -26,7 +26,7 @@ CI (`.github/workflows/build.yml`) проверяет только сборку 
 3. Проверьте `angel.log`: версия определилась, хуки установились, критических ошибок нет. Файл `00_text_dll_error.log` не должен появиться.
 4. Выполните в консоли `.version` — должна показаться версия 3.02.3.
 5. Проверьте затронутый сценарий: диалоги и перевод, консоль, загрузку/сохранение (F5/F9), телепорт, мониторы, SaveCleaner — то, что менялось в PR.
-6. Если менялся SaveCleaner, соберите и запустите самотест: `_build\Release\savecleaner_selftest.exe <save.ess> "<Data Files dir>"`. Успех — `PASS: ... 0 ошибок` (в версии 3.02.3 — 89 проверок). Самотест не входит в CI: ему нужны настоящий сейв и Data Files.
+6. Если менялся SaveCleaner, соберите и запустите самотест: `_build\Release\savecleaner_selftest.exe <save.ess> "<Data Files dir>"`. Успех — `PASS: ... 0 ошибок` (в версии 3.02.3 — 89 проверок). Самотест в CI не запускается (там только сборка): ему нужны настоящий сейв и Data Files.
 7. В PR укажите стенды, шаги и результат; при необходимости приложите логи.
 
 ### Шаблон записи о ручной проверке
@@ -40,12 +40,12 @@ CI (`.github/workflows/build.yml`) проверяет только сборку 
 ### Ограничения
 
 - Файлы игры, сейвы, логи и личные заметки в репозиторий не коммитятся (см. `.gitignore`).
-- Исходники `savecleaner_selftest` не входят в git — они лежат в архиве исходников на странице Releases.
-- CI подтверждает только то, что DLL собирается; остальное — ручная проверка.
+- Самотест в CI только собирается; для запуска нужны настоящий сейв и Data Files.
+- CI подтверждает только сборку DLL и самотеста; остальное — ручная проверка.
 
 ## English
 
-CI (`.github/workflows/build.yml`) checks only that `text.dll` builds for Win32 and uploads the artifact. Morrowind is not launched in GitHub Actions: CRC, `VerifyBytes`, hook addresses and SaveCleaner are not verified there. Game compatibility is confirmed by manual runs on real installations.
+CI (`.github/workflows/build.yml`) builds `text.dll` and `savecleaner_selftest` (compile check) for Win32 and uploads both artifacts. Morrowind is not launched in GitHub Actions: CRC, `VerifyBytes`, hook addresses and running SaveCleaner are not verified there. Game compatibility is confirmed by manual runs on real installations.
 
 ### Stands
 
@@ -67,7 +67,7 @@ Test every installation affected by the change. Documentation-only or pure-logic
 3. Check `angel.log`: the version is detected, hooks are installed, no critical errors. `00_text_dll_error.log` must not appear.
 4. Run `.version` in the console — it should report version 3.02.3.
 5. Test the affected scenario: dialogues and localization, console, save/load (F5/F9), teleport, monitors, SaveCleaner — whatever the PR changes.
-6. If SaveCleaner changed, build and run the self-test: `_build\Release\savecleaner_selftest.exe <save.ess> "<Data Files dir>"`. Success is `PASS: ... 0 errors` (89 checks in version 3.02.3). The self-test is not part of CI: it needs a real save and Data Files.
+6. If SaveCleaner changed, build and run the self-test: `_build\Release\savecleaner_selftest.exe <save.ess> "<Data Files dir>"`. Success is `PASS: ... 0 errors` (89 checks in version 3.02.3). The self-test is not run in CI (it is only built there): it needs a real save and Data Files.
 7. In the PR, state the stands, steps and results; attach logs when needed.
 
 ### Manual verification record template
@@ -81,5 +81,5 @@ Use one row per test run; paste the result into the PR description or a devlog e
 ### Limitations
 
 - Game files, saves, logs and personal notes are never committed (see `.gitignore`).
-- The `savecleaner_selftest` sources are not in git — they are shipped in the source archive on the Releases page.
-- CI confirms only that the DLL builds; everything else is manual verification.
+- The self-test is only built in CI; running it needs a real save and Data Files.
+- CI confirms only that the DLL and the self-test build; everything else is manual verification.

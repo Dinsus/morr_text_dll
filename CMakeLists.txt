@@ -209,8 +209,7 @@ target_include_directories(text PUBLIC
 # --- SaveCleaner SelfTest (консольный EXE, НЕ входит в text.dll) ---
 # Проверяет РЕАЛЬНЫЙ код EssParser.cpp + SaveRepair.cpp на мутированной копии
 # сейва (оригинал на диске не трогается). Сборка: --target savecleaner_selftest
-# Исходники самотеста лежат вне git (tools/ в .gitignore), поэтому в чистом клоне
-# цель пропускается — text.dll при этом собирается как обычно.
+# В CI собирается как compile-check; запуск требует реальный .ess и Data Files.
 if(EXISTS "${CMAKE_SOURCE_DIR}/tools/SaveCleanerSelfTest/main.cpp")
     add_executable(savecleaner_selftest
         tools/SaveCleanerSelfTest/main.cpp
@@ -231,5 +230,5 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/tools/SaveCleanerSelfTest/main.cpp")
     )
     target_link_libraries(savecleaner_selftest PRIVATE Shlwapi.lib)
 else()
-    message(STATUS "savecleaner_selftest: tools/SaveCleanerSelfTest/main.cpp не найден — цель пропущена (норма для чистого клона)")
+    message(STATUS "savecleaner_selftest: tools/SaveCleanerSelfTest/main.cpp не найден — цель пропущена")
 endif()

@@ -1,6 +1,8 @@
-# Build-only CI: compiles text.dll (Win32). Morrowind is not launched here;
-# runtime hooks/CRC/VerifyBytes are tested manually on real installations
-# (M, MT, MT14, MB, MTB and, when relevant, MFR/MCP) — see TESTING.md.
+# Build-only CI: compiles text.dll and the SaveCleaner self-test (Win32).
+# Morrowind is not launched here; runtime hooks/CRC/VerifyBytes are tested
+# manually on real installations (M, MT, MT14, MB, MTB; MFR/MCP when relevant).
+# The self-test is built as a compile check; running it needs a real save and
+# Data Files — see TESTING.md.
 name: Build
 
 on:
@@ -25,9 +27,19 @@ jobs:
       - name: Build Release
         run: cmake --build _build --config Release --parallel
 
+      - name: Build SaveCleaner self-test (compile check)
+        run: cmake --build _build --config Release --target savecleaner_selftest --parallel
+
       - name: Upload text.dll
         uses: actions/upload-artifact@v7
         with:
           name: text_dll-win32-release
           path: _build/Release/text.dll
+          if-no-files-found: error
+
+      - name: Upload savecleaner_selftest
+        uses: actions/upload-artifact@v7
+        with:
+          name: savecleaner_selftest-win32-release
+          path: _build/Release/savecleaner_selftest.exe
           if-no-files-found: error

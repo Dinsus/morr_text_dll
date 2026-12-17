@@ -29,3 +29,7 @@ IDA-Pro-Archive.md
 UNIVERSAL_BilingualPlan.md
 UNIVERSAL_PLAN.md
 tools
+# SaveCleaner self-test is tracked; the rest of tools/ stays ignored
+!/tools/
+/tools/*
+!/tools/SaveCleanerSelfTest/

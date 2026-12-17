@@ -42,15 +42,17 @@ CI (`.github/workflows/build.yml`) на `windows-2022` повторяет эти
 Pull request должен проходить CI. SHA сборки может отличаться от релизной —
 это нормально: в DLL попадают пути `__FILE__`.
 
-CI проверяет **только сборку**: Morrowind в GitHub Actions не запускается, хуки
-и CRC там не проверяются. Изменения поведения нужно проверять вручную на
-реальных установках (M, MT, MT14, MB, MTB; при необходимости MFR/MCP) — см.
-[TESTING.md](TESTING.md).
+CI собирает `text.dll` и цель `savecleaner_selftest` (compile-check), но не
+запускает Morrowind и самотест: хуки, CRC и SaveCleaner там не проверяются.
+Изменения поведения нужно проверять вручную на реальных установках (M, MT,
+MT14, MB, MTB; при необходимости MFR/MCP) — см. [TESTING.md](TESTING.md).
 
 #### Самотест SaveCleaner (необязательно)
 
-Исходники самотеста (`tools\SaveCleanerSelfTest`) не входят в git и лежат в
-архиве исходников на странице Releases. Если они у вас есть:
+Исходники самотеста лежат в `tools\SaveCleanerSelfTest`. CI собирает цель
+`savecleaner_selftest` как compile-check и выгружает `savecleaner_selftest.exe`,
+но не запускает её: нужны настоящий `.ess` и `Data Files` с реальными мастерами.
+Сборка и запуск:
 
 ```bat
 cmake -S . -B _build -G "Visual Studio 17 2022" -A Win32
@@ -64,8 +66,9 @@ _build\Release\savecleaner_selftest.exe <save.ess> "<Data Files dir>"
 
 ### Кодировки и стиль кода
 
-- Файлы `src\*.cpp`, `src\*.h`, `include\*.cpp`, `include\*.h` хранятся в
-  **Windows-1251**. Не пересохраняйте их в UTF-8 и не конвертируйте целиком.
+- Файлы `src\*.cpp`, `src\*.h`, `include\*.cpp`, `include\*.h`,
+  `tools\SaveCleanerSelfTest\main.cpp`, `tools\SaveCleanerSelfTest\stub_include\stdafx.h`
+  хранятся в **Windows-1251**. Не пересохраняйте их в UTF-8 и не конвертируйте целиком.
 - `CMakeLists.txt`, `morr_text_dll.rc`, `angel.ini`, `README.md`,
   `CONTRIBUTING.md`, [TESTING.md](TESTING.md), release-тексты — **UTF-8 без BOM**.
   Для `angel.ini` это принципиально: BOM ломает чтение секций через
@@ -141,15 +144,17 @@ CI (`.github/workflows/build.yml`) runs the same commands on `windows-2022`.
 Pull requests must keep CI green. A different DLL SHA is normal — `__FILE__`
 paths are embedded into the binary.
 
-CI checks **building only**: Morrowind is not launched in GitHub Actions and
-hooks/CRC are not verified there. Behavior changes must be tested manually on
-real installations (M, MT, MT14, MB, MTB; plus MFR/MCP when relevant) — see
-[TESTING.md](TESTING.md).
+CI builds `text.dll` and the `savecleaner_selftest` target (compile check), but
+does not launch Morrowind or the self-test: hooks/CRC and SaveCleaner are not
+verified there. Behavior changes must be tested manually on real installations
+(M, MT, MT14, MB, MTB; plus MFR/MCP when relevant) — see [TESTING.md](TESTING.md).
 
 #### SaveCleaner self-test (optional)
 
-The self-test sources (`tools\SaveCleanerSelfTest`) are not tracked by git and
-are shipped in the source archive on the Releases page. If you have them:
+The self-test sources live in `tools\SaveCleanerSelfTest`. CI builds the
+`savecleaner_selftest` target as a compile check and uploads
+`savecleaner_selftest.exe`, but does not run it: it needs a real `.ess` and
+`Data Files` with real masters. Build and run:
 
 ```bat
 cmake -S . -B _build -G "Visual Studio 17 2022" -A Win32
@@ -163,8 +168,9 @@ configuration and `text.dll` still builds normally.
 
 ### Encodings and code style
 
-- Files under `src\*.cpp`, `src\*.h`, `include\*.cpp`, `include\*.h` are stored
-  in **Windows-1251**. Do not re-save them as UTF-8 or convert whole files.
+- Files under `src\*.cpp`, `src\*.h`, `include\*.cpp`, `include\*.h`,
+  `tools\SaveCleanerSelfTest\main.cpp`, `tools\SaveCleanerSelfTest\stub_include\stdafx.h`
+  are stored in **Windows-1251**. Do not re-save them as UTF-8 or convert whole files.
 - `CMakeLists.txt`, `morr_text_dll.rc`, `angel.ini`, `README.md`,
   `CONTRIBUTING.md`, [TESTING.md](TESTING.md), and release texts are
   **UTF-8 without BOM**. For `angel.ini` this matters: a BOM breaks section
