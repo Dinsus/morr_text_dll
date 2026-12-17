@@ -30,6 +30,12 @@ set(CMAKE_CXX_FLAGS_RELEASEPROTECT ${CMAKE_CXX_FLAGS_RELEASE} " /D AngelPROTECT"
 set(CMAKE_SHARED_LINKER_FLAGS_RELEASEPROTECT ${CMAKE_SHARED_LINKER_FLAGS_RELEASE})
 set(CMAKE_EXE_LINKER_FLAGS_RELEASEPROTECT ${CMAKE_EXE_LINKER_FLAGS_RELEASE})
 
+# Исходники (.cpp/.h) хранятся в Windows-1251. Фиксируем кодировку явно, чтобы
+# сборка не зависела от системной ANSI-кодовой страницы машины (RU/EN, CI).
+if(MSVC)
+    add_compile_options(/source-charset:windows-1251 /execution-charset:windows-1251)
+endif()
+
 # --- ЭТАП 3: Определение Путей к Заголовочным Файлам ---
 # Указываем компилятору, где искать "нервную систему" нашего проекта (.h файлы)
 include_directories(
@@ -203,21 +209,27 @@ target_include_directories(text PUBLIC
 # --- SaveCleaner SelfTest (консольный EXE, НЕ входит в text.dll) ---
 # Проверяет РЕАЛЬНЫЙ код EssParser.cpp + SaveRepair.cpp на мутированной копии
 # сейва (оригинал на диске не трогается). Сборка: --target savecleaner_selftest
-add_executable(savecleaner_selftest
-    tools/SaveCleanerSelfTest/main.cpp
-    src/4SaveCleaner/EssParser.cpp
-    src/4SaveCleaner/EsmReader.cpp
-    src/4SaveCleaner/EsmRematch.cpp
-    src/4SaveCleaner/SaveRepair.cpp
-)
-set_target_properties(savecleaner_selftest PROPERTIES EXCLUDE_FROM_ALL TRUE)
-target_include_directories(savecleaner_selftest PRIVATE
-    ${CMAKE_SOURCE_DIR}/tools/SaveCleanerSelfTest/stub_include   # stub stdafx.h ПЕРВЫМ — не тянет ядро
-    ${CMAKE_SOURCE_DIR}/include
-    ${CMAKE_SOURCE_DIR}/include/Headers_4SaveCleaner
-    ${CMAKE_SOURCE_DIR}/include/Headers_2HelperFunctions
-)
-set_target_properties(savecleaner_selftest PROPERTIES
-    MSVC_RUNTIME_LIBRARY "MultiThreaded"
-)
-target_link_libraries(savecleaner_selftest PRIVATE Shlwapi.lib)
+# Исходники самотеста лежат вне git (tools/ в .gitignore), поэтому в чистом клоне
+# цель пропускается — text.dll при этом собирается как обычно.
+if(EXISTS "${CMAKE_SOURCE_DIR}/tools/SaveCleanerSelfTest/main.cpp")
+    add_executable(savecleaner_selftest
+        tools/SaveCleanerSelfTest/main.cpp
+        src/4SaveCleaner/EssParser.cpp
+        src/4SaveCleaner/EsmReader.cpp
+        src/4SaveCleaner/EsmRematch.cpp
+        src/4SaveCleaner/SaveRepair.cpp
+    )
+    set_target_properties(savecleaner_selftest PROPERTIES EXCLUDE_FROM_ALL TRUE)
+    target_include_directories(savecleaner_selftest PRIVATE
+        ${CMAKE_SOURCE_DIR}/tools/SaveCleanerSelfTest/stub_include   # stub stdafx.h ПЕРВЫМ — не тянет ядро
+        ${CMAKE_SOURCE_DIR}/include
+        ${CMAKE_SOURCE_DIR}/include/Headers_4SaveCleaner
+        ${CMAKE_SOURCE_DIR}/include/Headers_2HelperFunctions
+    )
+    set_target_properties(savecleaner_selftest PROPERTIES
+        MSVC_RUNTIME_LIBRARY "MultiThreaded"
+    )
+    target_link_libraries(savecleaner_selftest PRIVATE Shlwapi.lib)
+else()
+    message(STATUS "savecleaner_selftest: tools/SaveCleanerSelfTest/main.cpp не найден — цель пропущена (норма для чистого клона)")
+endif()

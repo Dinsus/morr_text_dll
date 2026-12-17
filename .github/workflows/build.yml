@@ -1,0 +1,30 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Windows x86 (Release)
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Configure CMake (Win32)
+        run: cmake -S . -B _build -G "Visual Studio 17 2022" -A Win32
+
+      - name: Build Release
+        run: cmake --build _build --config Release --parallel
+
+      - name: Upload text.dll
+        uses: actions/upload-artifact@v7
+        with:
+          name: text_dll-win32-release
+          path: _build/Release/text.dll
+          if-no-files-found: error
