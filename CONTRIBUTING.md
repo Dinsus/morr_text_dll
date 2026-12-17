@@ -42,6 +42,11 @@ CI (`.github/workflows/build.yml`) на `windows-2022` повторяет эти
 Pull request должен проходить CI. SHA сборки может отличаться от релизной —
 это нормально: в DLL попадают пути `__FILE__`.
 
+CI проверяет **только сборку**: Morrowind в GitHub Actions не запускается, хуки
+и CRC там не проверяются. Изменения поведения нужно проверять вручную на
+реальных установках (M, MT, MT14, MB, MTB; при необходимости MFR/MCP) — см.
+[TESTING.md](TESTING.md).
+
 #### Самотест SaveCleaner (необязательно)
 
 Исходники самотеста (`tools\SaveCleanerSelfTest`) не входят в git и лежат в
@@ -62,8 +67,10 @@ _build\Release\savecleaner_selftest.exe <save.ess> "<Data Files dir>"
 - Файлы `src\*.cpp`, `src\*.h`, `include\*.cpp`, `include\*.h` хранятся в
   **Windows-1251**. Не пересохраняйте их в UTF-8 и не конвертируйте целиком.
 - `CMakeLists.txt`, `morr_text_dll.rc`, `angel.ini`, `README.md`,
-  `CONTRIBUTING.md`, release-тексты — **UTF-8 без BOM**. Для `angel.ini` это
-  принципиально: BOM ломает чтение секций через `GetPrivateProfile*`.
+  `CONTRIBUTING.md`, [TESTING.md](TESTING.md), release-тексты — **UTF-8 без BOM**.
+  Для `angel.ini` это принципиально: BOM ломает чтение секций через
+  `GetPrivateProfile*`. Самого `angel.ini` в исходном репозитории нет — он
+  лежит только в релизном архиве.
 - Держитесь стиля соседнего кода и делайте минимальные диффы: не
   переформатируйте файлы, которые не меняли по смыслу.
 - Новые внешние зависимости и изменения в хуках движка лучше сначала обсудить.
@@ -85,8 +92,9 @@ _build\Release\savecleaner_selftest.exe <save.ess> "<Data Files dir>"
 - Создайте отдельную ветку и добавьте в коммит только нужные файлы —
   проверяйте `git status` и используйте явный `git add <файл>`. В репозиторий
   не должны попадать `_build\`, сейвы, файлы игры, логи и личные заметки.
-- Опишите, что и зачем изменено, как это проверено (сборка, самотест,
-  ручной запуск в игре).
+- Опишите, что и зачем изменено. Если менялось поведение DLL, укажите, на каких
+  стендах из [TESTING.md](TESTING.md) проверяли, что делали и что получили
+  (сборка и самотест тоже считаются проверкой).
 - Если изменилось поведение — обновите README.md и, при необходимости,
   docs/devlog.md. При правке журнала обновите и [английский перевод](docs/devlog_en.md).
 - Один pull request — одна логическая задача. Коммиты в стиле Conventional
@@ -133,6 +141,11 @@ CI (`.github/workflows/build.yml`) runs the same commands on `windows-2022`.
 Pull requests must keep CI green. A different DLL SHA is normal — `__FILE__`
 paths are embedded into the binary.
 
+CI checks **building only**: Morrowind is not launched in GitHub Actions and
+hooks/CRC are not verified there. Behavior changes must be tested manually on
+real installations (M, MT, MT14, MB, MTB; plus MFR/MCP when relevant) — see
+[TESTING.md](TESTING.md).
+
 #### SaveCleaner self-test (optional)
 
 The self-test sources (`tools\SaveCleanerSelfTest`) are not tracked by git and
@@ -153,8 +166,10 @@ configuration and `text.dll` still builds normally.
 - Files under `src\*.cpp`, `src\*.h`, `include\*.cpp`, `include\*.h` are stored
   in **Windows-1251**. Do not re-save them as UTF-8 or convert whole files.
 - `CMakeLists.txt`, `morr_text_dll.rc`, `angel.ini`, `README.md`,
-  `CONTRIBUTING.md`, and release texts are **UTF-8 without BOM**. For
-  `angel.ini` this matters: a BOM breaks section parsing via `GetPrivateProfile*`.
+  `CONTRIBUTING.md`, [TESTING.md](TESTING.md), and release texts are
+  **UTF-8 without BOM**. For `angel.ini` this matters: a BOM breaks section
+  parsing via `GetPrivateProfile*`. The `angel.ini` file itself is not in the
+  source repository — it ships only in the release archive.
 - Follow the style of the surrounding code and keep diffs minimal: do not
   reformat unrelated files.
 - Discuss new external dependencies and engine-hook changes first.
@@ -176,8 +191,9 @@ configuration and `text.dll` still builds normally.
 - Work on a separate branch and commit only intended files — check
   `git status` and use explicit `git add <file>`. Never commit `_build\`,
   saves, game files, logs, or personal notes.
-- Explain what changed and why, and how it was tested (build, self-test,
-  in-game run).
+- Explain what changed and why. If DLL behavior changed, state which stands from
+  [TESTING.md](TESTING.md) you tested, what you did and what you saw (build and
+  self-test also count as verification).
 - If behavior changes, update README.md and docs/devlog.md as needed; when editing the
   log, also update the [English translation](docs/devlog_en.md).
 - One pull request — one logical change. Conventional Commits are welcome

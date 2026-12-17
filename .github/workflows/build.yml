@@ -1,3 +1,6 @@
+# Build-only CI: compiles text.dll (Win32). Morrowind is not launched here;
+# runtime hooks/CRC/VerifyBytes are tested manually on real installations
+# (M, MT, MT14, MB, MTB and, when relevant, MFR/MCP) — see TESTING.md.
 name: Build
 
 on:

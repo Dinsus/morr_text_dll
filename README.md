@@ -47,6 +47,8 @@
    - остальные `*.txt` — справка (можно положить куда угодно).
 3. Настройка — в `angel.ini`; подробное описание каждого ключа — в `what_it_do RU-EN.txt`. Полная тишина в логах — `Logging=0` в секции `[General]`.
 
+В git-репозитории только исходники и документация: готового `text.dll`, `angel.ini`, `binkw32.dll`, `topdata.bin`, `celldata.bin`, `what_it_do RU-EN.txt` и текстов релиза (`readme_*`, `versions_*`, `HealthEngineSystem_*`, `SaveCleaner_*`) там нет — они лежат в релизном архиве; словари `.cel`/`.top`/`.mrk` игра берёт из `Data Files`.
+
 ### Сборка из исходников
 
 Инструкция — в [ReadMe.txt](ReadMe.txt). Коротко: Visual Studio 2022 (C++), Windows SDK и CMake; платформа **Win32**; интернет не нужен — d3d8 и MinHook лежат в `libs\`.
@@ -58,11 +60,14 @@ cmake --build _build --config Release --parallel
 
 Готовый файл: `_build\Release\text.dll` (версия 3.02.3).
 
+CI (`.github/workflows/build.yml`) проверяет только сборку. Рантайм-проверка (CRC, `VerifyBytes`, хуки, SaveCleaner) выполняется вручную на реальных установках — M, MT, MT14, MB, MTB и при необходимости MFR/MCP; порядок и чек-лист — в [TESTING.md](TESTING.md).
+
 ### Структура репозитория
 
 - `src\` — исходный код, `include\` — заголовки, `libs\` — d3d8 и MinHook
 - `CMakeLists.txt`, `morr_text_dll.def`, `morr_text_dll.rc` — сборка DLL
 - `ReadMe.txt` — инструкция по сборке, `LICENSE.txt` — GPL-2.0, `AUTHORS.md` — авторы
+- `CONTRIBUTING.md` — правила участия, [TESTING.md](TESTING.md) — ручная проверка и матрица стендов
 - Самотест SaveCleaner (`tools\SaveCleanerSelfTest`) входит в архив исходников на странице релиза
 
 ### Ссылки
@@ -123,6 +128,8 @@ The game version is detected automatically from the CRC of `Morrowind.exe`. An M
    - the remaining `*.txt` files are documentation (any location will do).
 3. Configure in `angel.ini`; every key is documented in `what_it_do RU-EN.txt`. Full log silence: `Logging=0` under `[General]`.
 
+The git repository contains only source code and documentation: a prebuilt `text.dll`, `angel.ini`, `binkw32.dll`, `topdata.bin`, `celldata.bin`, `what_it_do RU-EN.txt` and the release texts (`readme_*`, `versions_*`, `HealthEngineSystem_*`, `SaveCleaner_*`) are not there — they ship in the release archive; `.cel`/`.top`/`.mrk` dictionaries are loaded by the game from `Data Files`.
+
 ### Building from source
 
 See [ReadMe.txt](ReadMe.txt). In short: Visual Studio 2022 (C++), Windows SDK and CMake; **Win32** only; no internet needed — d3d8 and MinHook ship in `libs\`.
@@ -134,11 +141,14 @@ cmake --build _build --config Release --parallel
 
 Output: `_build\Release\text.dll` (version 3.02.3).
 
+CI (`.github/workflows/build.yml`) only builds the DLL. Runtime verification (CRC, `VerifyBytes`, hooks, SaveCleaner) is done manually on real installations — M, MT, MT14, MB, MTB and, when relevant, MFR/MCP; see [TESTING.md](TESTING.md) for the checklist.
+
 ### Repository layout
 
 - `src\` — sources, `include\` — headers, `libs\` — d3d8 and MinHook
 - `CMakeLists.txt`, `morr_text_dll.def`, `morr_text_dll.rc` — DLL build files
 - `ReadMe.txt` — build instructions, `LICENSE.txt` — GPL-2.0, `AUTHORS.md` — authors
+- `CONTRIBUTING.md` — contribution rules, [TESTING.md](TESTING.md) — manual testing and stands matrix
 - The SaveCleaner self-test (`tools\SaveCleanerSelfTest`) is included in the source archive on the release page
 
 ### Links
