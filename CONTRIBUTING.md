@@ -10,7 +10,8 @@
 
 ### Перед началом
 
-- Прочитайте [README.md](README.md) и [docs/devlog.md](docs/devlog.md) — в devlog
+- Прочитайте [README.md](README.md) и журнал разработки — [docs/devlog.md](docs/devlog.md)
+  (основная, русская версия) или его [английский перевод](docs/devlog_en.md). В devlog
   описано, зачем появилась та или иная система и какие компромиссы уже приняты.
 - Посмотрите существующие issues и обсуждения. Крупные изменения (новые хуки,
   форматы файлов, переработка SaveCleaner) лучше сначала обсудить в issue.
@@ -87,7 +88,7 @@ _build\Release\savecleaner_selftest.exe <save.ess> "<Data Files dir>"
 - Опишите, что и зачем изменено, как это проверено (сборка, самотест,
   ручной запуск в игре).
 - Если изменилось поведение — обновите README.md и, при необходимости,
-  docs/devlog.md.
+  docs/devlog.md. При правке журнала обновите и [английский перевод](docs/devlog_en.md).
 - Один pull request — одна логическая задача. Коммиты в стиле Conventional
   Commits приветствуются (`fix: ...`, `docs: ...`, `ci: ...`).
 
@@ -99,8 +100,9 @@ Thanks for helping the project! Text.dll 2025 is an unofficial update of
 
 ### Before you start
 
-- Read [README.md](README.md) and [docs/devlog.md](docs/devlog.md); the devlog
-  explains why each subsystem exists and which trade-offs were already made.
+- Read [README.md](README.md) and the development log — [docs/devlog.md](docs/devlog.md)
+  (Russian, the primary version) or its [English translation](docs/devlog_en.md). The
+  devlog explains why each subsystem exists and which trade-offs were already made.
 - Check the existing issues. For large changes (new hooks, file formats,
   SaveCleaner refactoring) please open an issue first.
 - Small fixes (typos, documentation, obvious bugs) are welcome as a pull
@@ -176,6 +178,7 @@ configuration and `text.dll` still builds normally.
   saves, game files, logs, or personal notes.
 - Explain what changed and why, and how it was tested (build, self-test,
   in-game run).
-- If behavior changes, update README.md and docs/devlog.md as needed.
+- If behavior changes, update README.md and docs/devlog.md as needed; when editing the
+  log, also update the [English translation](docs/devlog_en.md).
 - One pull request — one logical change. Conventional Commits are welcome
   (`fix: ...`, `docs: ...`, `ci: ...`).

@@ -1,6 +1,6 @@
 # Text.dll 2025 — Development Log
 
-**Russian version:** [docs/devlog.md](devlog.md)
+**Russian version (primary):** [docs/devlog.md](devlog.md) — the original; this English text is a translation.
 
 > **“Expansion, not conquest”** — the project motto.
 

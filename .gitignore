@@ -9,6 +9,10 @@ _build
 /_reference/
 __pycache__/
 *.pyc
+*.log
+*.ess
+*.esm
+*.bsa
 /_work/
 /backup/dev-baks/
 *.bak

@@ -78,6 +78,8 @@ cmake --build _build --config Release --parallel
 
 **GPL-2.0** — как у оригинала. Отдельные унаследованные файлы (Copyright (C) 2004–2005 Angel Death: `src\0AngelOriginalPatches\0DialogSystem\DictStr.cpp`, `Topic.cpp`) распространяются по GPL-2.0-or-later.
 
+См. также [AUTHORS.md](AUTHORS.md) — авторы и участники проекта.
+
 ---
 
 ## English
@@ -151,3 +153,5 @@ Output: `_build\Release\text.dll` (version 3.02.3).
 ### License
 
 **GPL-2.0** — same as the original. Individual inherited files (Copyright (C) 2004–2005 Angel Death: `src\0AngelOriginalPatches\0DialogSystem\DictStr.cpp`, `Topic.cpp`) are licensed under GPL-2.0-or-later.
+
+See also [AUTHORS.md](AUTHORS.md) — the authors and contributors.
