@@ -37,6 +37,14 @@ CI (`.github/workflows/build.yml`) собирает `text.dll` и `savecleaner_s
 |---|---|---|---|---|---|
 | `<версия или SHA>` | `ГГГГ-ММ-ДД` | `M`, `MT`, `MT14`, `MB`, `MTB`, `MCP/MFR` | `<затронутый сценарий>` | `<OK / замечания>` | `<PR или devlog>` |
 
+### История проверок релизов
+
+Шаблон выше — для одного прогона (например, в описании PR); здесь — по одной строке на публичный релиз. Указывайте только фактически проверенное; стенды, которые не проверялись, перечислите в колонке «Не проверялись». Если проверок не было, так и напишите и отметьте все стенды как непроверенные.
+
+| Версия / тег или SHA | Дата | Проверенные стенды и сценарии | Не проверялись | Итог | Ссылка |
+|---|---|---|---|---|---|
+| `<версия или SHA>` | `ГГГГ-ММ-ДД` | `<например: M — сценарий; MT — сценарий>` | `<непроверенные стенды>` | `<OK / замечания / проверок не было>` | `<PR, devlog или release notes>` |
+
 ### Ограничения
 
 - Файлы игры, сейвы, логи и личные заметки в репозиторий не коммитятся (см. `.gitignore`).
@@ -77,6 +85,14 @@ Use one row per test run; paste the result into the PR description or a devlog e
 | DLL version | Date | Stands | What was tested | Result | PR/devlog link |
 |---|---|---|---|---|---|
 | `<version or SHA>` | `YYYY-MM-DD` | `M`, `MT`, `MT14`, `MB`, `MTB`, `MCP/MFR` | `<affected scenario>` | `<OK / notes>` | `<PR or devlog>` |
+
+### Release verification history
+
+The template above is for one test run (for example, in a PR); use this table for one row per public release. Record only what was actually tested; list untested stands in the "Not tested" column. If no verification was performed, say so explicitly and mark all stands as not tested.
+
+| Version / tag or SHA | Date | Stands and scenarios tested | Not tested | Result | Link |
+|---|---|---|---|---|---|
+| `<version or SHA>` | `YYYY-MM-DD` | `<e.g.: M — scenario; MT — scenario>` | `<untested stands>` | `<OK / notes / no verification performed>` | `<PR, devlog or release notes>` |
 
 ### Limitations
 

@@ -120,6 +120,10 @@ _build\Release\savecleaner_selftest.exe <save.ess> "<Data Files dir>"
 - Один pull request — одна логическая задача. Коммиты в стиле Conventional
   Commits приветствуются (`fix: ...`, `docs: ...`, `ci: ...`).
 
+### Релизы
+
+- Перед публикацией релиза обновите запись о нём в разделе «История проверок релизов» в [TESTING.md](TESTING.md): версия/тег или SHA, дата, фактически проверенные и непроверенные стенды и сценарии, итог и ссылка. Если проверок не было — прямо укажите это.
+
 ## English
 
 Thanks for helping the project! Text.dll 2025 is an unofficial update of
@@ -236,3 +240,7 @@ configuration and `text.dll` still builds normally.
   log, also update the English translation and its sources (see "Development log").
 - One pull request — one logical change. Conventional Commits are welcome
   (`fix: ...`, `docs: ...`, `ci: ...`).
+
+### Releases
+
+- Before publishing a release, update its entry in the "Release verification history" section of [TESTING.md](TESTING.md): version/tag or SHA, date, stands and scenarios actually tested and not tested, result, and a link. If no verification was performed, say so explicitly.
