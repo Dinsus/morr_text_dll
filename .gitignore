@@ -18,7 +18,8 @@ __pycache__/
 /.dsh/
 /savecleaner_selftest.*.ess
 backup/1c-text-dll
-docs
+docs/*
+!docs/devlog.md
 IDA-Pro-Archive.md
 UNIVERSAL_BilingualPlan.md
 UNIVERSAL_PLAN.md
