@@ -20,6 +20,7 @@ __pycache__/
 backup/1c-text-dll
 docs/*
 !docs/devlog.md
+!docs/devlog_en.md
 IDA-Pro-Archive.md
 UNIVERSAL_BilingualPlan.md
 UNIVERSAL_PLAN.md

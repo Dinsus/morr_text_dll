@@ -6,7 +6,7 @@
 
 Проект основан на открытой реализации [angeld29/morr_text_dll](https://github.com/angeld29/morr_text_dll) (Angel Death, 2004–2005) и с 2025 года развивается как **Text.dll 2025**: поддержка всех русских изданий игры, «Глубинный Сканер» (HealthEngine), очиститель сейвов SaveCleaner, диагностика и исправления движковых хуков.
 
-[Русский](#русский) · [English](#english) · [Devlog](docs/devlog.md)
+[Русский](#русский) · [English](#english) · [Devlog](docs/devlog.md) · [Devlog EN](docs/devlog_en.md)
 
 ---
 
@@ -71,6 +71,7 @@ cmake --build _build --config Release --parallel
 - [Оригинальный проект angeld29/morr_text_dll](https://github.com/angeld29/morr_text_dll)
 - [Releases — архивы text.dll и исходников](https://github.com/Dinsus/morr_text_dll/releases)
 - [Журнал разработки (devlog)](docs/devlog.md) — история проекта: 15 глав и приложения
+- [Development log (English)](docs/devlog_en.md) — английская версия журнала разработки
 - [AUTHORS.md — авторы](AUTHORS.md)
 
 ### Лицензия
@@ -143,7 +144,8 @@ Output: `_build\Release\text.dll` (version 3.02.3).
 - [Fullrest thread: Text.dll 2025 (Russian)](https://www.fullrest.ru/forum/topic/43879-textdll-2025-moj-neofficialnyj-apdejt-na-sovremennyj-lad/)
 - [Original project angeld29/morr_text_dll](https://github.com/angeld29/morr_text_dll)
 - [Releases — text.dll and source archives](https://github.com/Dinsus/morr_text_dll/releases)
-- [Development log (devlog)](docs/devlog.md) — project history: 15 chapters and appendices
+- [Development log (devlog)](docs/devlog_en.md) — project history: 15 chapters and appendices
+- [Development log in Russian](docs/devlog.md) — Russian original of the development log
 - [AUTHORS.md — authors](AUTHORS.md)
 
 ### License
