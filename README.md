@@ -47,7 +47,15 @@
    - остальные `*.txt` — справка (можно положить куда угодно).
 3. Настройка — в `angel.ini`; подробное описание каждого ключа — в `what_it_do RU-EN.txt`. Полная тишина в логах — `Logging=0` в секции `[General]`.
 
-В git-репозитории только исходники и документация: готового `text.dll`, `angel.ini`, `binkw32.dll`, `topdata.bin`, `celldata.bin`, `what_it_do RU-EN.txt` и текстов релиза (`readme_*`, `versions_*`, `HealthEngineSystem_*`, `SaveCleaner_*`) там нет — они лежат в релизном архиве; словари `.cel`/`.top`/`.mrk` игра берёт из `Data Files`.
+### Исходники и релизный архив
+
+| Где | Что лежит |
+|---|---|
+| Git-репозиторий | исходники (`src\`, `include\`, `libs\`), `CMakeLists.txt`, документация (`README.md`, `CONTRIBUTING.md`, `TESTING.md`, `docs\`) и скрипты проверки |
+| Релизный архив (Releases) | готовый `text.dll`, `angel.ini`, `binkw32.dll`, `topdata.bin`, `celldata.bin`, `what_it_do RU-EN.txt`, `readme_*`, `versions_*`, `HealthEngineSystem_*`, `SaveCleaner_*` |
+| `Data Files` игры | словари `.cel`, `.top`, `.mrk` — файлы игры, в репозиторий и релизный архив не входят |
+
+Бинарники (`text.dll`, `binkw32.dll`, `topdata.bin`, `celldata.bin`) и словари в git не добавляются. `angel.ini` берётся из релизного архива; описание его ключей — в `what_it_do RU-EN.txt` оттуда же.
 
 ### Сборка из исходников
 
@@ -129,7 +137,15 @@ The game version is detected automatically from the CRC of `Morrowind.exe`. An M
    - the remaining `*.txt` files are documentation (any location will do).
 3. Configure in `angel.ini`; every key is documented in `what_it_do RU-EN.txt`. Full log silence: `Logging=0` under `[General]`.
 
-The git repository contains only source code and documentation: a prebuilt `text.dll`, `angel.ini`, `binkw32.dll`, `topdata.bin`, `celldata.bin`, `what_it_do RU-EN.txt` and the release texts (`readme_*`, `versions_*`, `HealthEngineSystem_*`, `SaveCleaner_*`) are not there — they ship in the release archive; `.cel`/`.top`/`.mrk` dictionaries are loaded by the game from `Data Files`.
+### Source repo vs release archive
+
+| Where | What lives there |
+|---|---|
+| Git repository | source code (`src\`, `include\`, `libs\`), `CMakeLists.txt`, documentation (`README.md`, `CONTRIBUTING.md`, `TESTING.md`, `docs\`) and check scripts |
+| Release archive (Releases) | prebuilt `text.dll`, `angel.ini`, `binkw32.dll`, `topdata.bin`, `celldata.bin`, `what_it_do RU-EN.txt`, `readme_*`, `versions_*`, `HealthEngineSystem_*`, `SaveCleaner_*` |
+| Game `Data Files` | `.cel`, `.top`, `.mrk` dictionaries — game files, not in the repository or the release archive |
+
+Binaries (`text.dll`, `binkw32.dll`, `topdata.bin`, `celldata.bin`) and dictionaries are not added to git. `angel.ini` comes from the release archive; its key reference is `what_it_do RU-EN.txt` from the same archive.
 
 ### Building from source
 
