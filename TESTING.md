@@ -29,6 +29,14 @@ CI (`.github/workflows/build.yml`) проверяет только сборку 
 6. Если менялся SaveCleaner, соберите и запустите самотест: `_build\Release\savecleaner_selftest.exe <save.ess> "<Data Files dir>"`. Успех — `PASS: ... 0 ошибок` (в версии 3.02.3 — 89 проверок). Самотест не входит в CI: ему нужны настоящий сейв и Data Files.
 7. В PR укажите стенды, шаги и результат; при необходимости приложите логи.
 
+### Шаблон записи о ручной проверке
+
+Для каждого прогона заполняйте одну строку; результат можно вставить в описание PR или в запись devlog.
+
+| Версия DLL | Дата | Стенды | Что проверялось | Итог | Ссылка на PR/запись в журнале |
+|---|---|---|---|---|---|
+| `<версия или SHA>` | `ГГГГ-ММ-ДД` | `M`, `MT`, `MT14`, `MB`, `MTB`, `MCP/MFR` | `<затронутый сценарий>` | `<OK / замечания>` | `<PR или devlog>` |
+
 ### Ограничения
 
 - Файлы игры, сейвы, логи и личные заметки в репозиторий не коммитятся (см. `.gitignore`).
@@ -61,6 +69,14 @@ Test every installation affected by the change. Documentation-only or pure-logic
 5. Test the affected scenario: dialogues and localization, console, save/load (F5/F9), teleport, monitors, SaveCleaner — whatever the PR changes.
 6. If SaveCleaner changed, build and run the self-test: `_build\Release\savecleaner_selftest.exe <save.ess> "<Data Files dir>"`. Success is `PASS: ... 0 errors` (89 checks in version 3.02.3). The self-test is not part of CI: it needs a real save and Data Files.
 7. In the PR, state the stands, steps and results; attach logs when needed.
+
+### Manual verification record template
+
+Use one row per test run; paste the result into the PR description or a devlog entry.
+
+| DLL version | Date | Stands | What was tested | Result | PR/devlog link |
+|---|---|---|---|---|---|
+| `<version or SHA>` | `YYYY-MM-DD` | `M`, `MT`, `MT14`, `MB`, `MTB`, `MCP/MFR` | `<affected scenario>` | `<OK / notes>` | `<PR or devlog>` |
 
 ### Limitations
 
