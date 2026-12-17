@@ -210,6 +210,9 @@ target_include_directories(text PUBLIC
 # Проверяет РЕАЛЬНЫЙ код EssParser.cpp + SaveRepair.cpp на мутированной копии
 # сейва (оригинал на диске не трогается). Сборка: --target savecleaner_selftest
 # В CI собирается как compile-check; запуск требует реальный .ess и Data Files.
+# Самотест опционален: если папка tools/SaveCleanerSelfTest отсутствует
+# (частичный checkout, форк без tools, релизный архив без самотеста),
+# цель пропускается, чтобы не валить конфигурацию text.dll.
 if(EXISTS "${CMAKE_SOURCE_DIR}/tools/SaveCleanerSelfTest/main.cpp")
     add_executable(savecleaner_selftest
         tools/SaveCleanerSelfTest/main.cpp

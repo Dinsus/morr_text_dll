@@ -47,6 +47,10 @@ CI собирает `text.dll` и цель `savecleaner_selftest` (compile-check
 Изменения поведения нужно проверять вручную на реальных установках (M, MT,
 MT14, MB, MTB; при необходимости MFR/MCP) — см. [TESTING.md](TESTING.md).
 
+Если меняешь структуру репозитория, отслеживаемость файлов или состав CI —
+проверь комментарии в `CMakeLists.txt`, `.gitignore` и рядом с изменёнными
+участками: не утверждают ли они то, что больше не верно.
+
 #### Самотест SaveCleaner
 
 Исходники самотеста лежат в `tools\SaveCleanerSelfTest`. CI собирает цель
@@ -179,6 +183,10 @@ CI builds `text.dll` and the `savecleaner_selftest` target (compile check), but
 does not launch Morrowind or the self-test: hooks/CRC and SaveCleaner are not
 verified there. Behavior changes must be tested manually on real installations
 (M, MT, MT14, MB, MTB; plus MFR/MCP when relevant) — see [TESTING.md](TESTING.md).
+
+If you change repository structure, file tracking, or CI composition, check the
+comments in `CMakeLists.txt`, `.gitignore`, and near the modified areas: do they
+still claim something that is no longer true?
 
 #### SaveCleaner self-test
 

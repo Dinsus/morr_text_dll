@@ -29,12 +29,13 @@ docs/*
 IDA-Pro-Archive.md
 UNIVERSAL_BilingualPlan.md
 UNIVERSAL_PLAN.md
+# tools/ целиком игнорируется, но SaveCleanerSelfTest отслеживается —
+# исключения ниже открывают только его.
 tools
-# SaveCleaner self-test is tracked; the rest of tools/ stays ignored
 !/tools/
 /tools/*
 !/tools/SaveCleanerSelfTest/
-# Developer tools tracked individually; everything else in tools/ stays ignored
+# Отдельные инструменты разработчика отслеживаются поимённо; остальное в tools/ остаётся игнорируемым.
 !/tools/README.md
 !/tools/verify_layout.py
 !/tools/sig_search.py
