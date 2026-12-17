@@ -14,7 +14,7 @@
 
 ### Поддерживаемые версии
 
-Версия игры определяется автоматически по CRC `Morrowind.exe`. Поддерживается и exe с Morrowind Code Patch (MCP).
+Версия игры определяется автоматически по CRC `Morrowind.exe`. Поддерживаются только русские версии от 1С (локализация 1С/Акелла); exe с Morrowind Code Patch (MCP) поддерживается только для версии MTB (1.6.1820).
 
 | Код в `angel.ini` | Игра | EXE |
 |---|---|---|
@@ -23,7 +23,7 @@
 | `MT14` | Morrowind + Tribunal (1С, официальный патч 1.4) | 1.4.1313 |
 | `MB` | Morrowind + Bloodmoon (1С) | 1.6.1820 |
 | `MTB` | Morrowind + Tribunal + Bloodmoon (1С, полное издание) | 1.6.1820 |
-| `+ MCP` | любая из версий с MCP-патченным exe | — |
+| `+ MCP` | версия MTB + Morrowind Code Patch | — |
 
 ### Возможности
 
@@ -105,7 +105,7 @@ Based on the original open-source [angeld29/morr_text_dll](https://github.com/an
 
 ### Supported versions
 
-The game version is detected automatically from the CRC of `Morrowind.exe`. An MCP-patched exe is supported too.
+The game version is detected automatically from the CRC of `Morrowind.exe`. Only Russian 1C versions are supported (1C/Akella localization); an MCP-patched exe is supported only for the MTB version (1.6.1820).
 
 | Code in `angel.ini` | Game | EXE |
 |---|---|---|
@@ -114,7 +114,7 @@ The game version is detected automatically from the CRC of `Morrowind.exe`. An M
 | `MT14` | Morrowind + Tribunal (1C, official patch 1.4) | 1.4.1313 |
 | `MB` | Morrowind + Bloodmoon (1C) | 1.6.1820 |
 | `MTB` | Morrowind + Tribunal + Bloodmoon (1C, full edition) | 1.6.1820 |
-| `+ MCP` | any of the above with an MCP-patched exe | — |
+| `+ MCP` | MTB version + Morrowind Code Patch | — |
 
 ### Features
 
