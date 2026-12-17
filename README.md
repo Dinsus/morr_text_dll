@@ -34,6 +34,10 @@
 - **NoCD и ролики:** запуск без диска и пропуск роликов с CD; `binkw32.dll` 1.8s для HD-роликов.
 - **Настройка в `angel.ini`:** все ключи описаны в `what_it_do RU-EN.txt`.
 
+### Видео
+
+[Видео-демонстрация: как HealthEngine высвобождает память](https://www.youtube.com/watch?v=dLu1yDvJW-g)
+
 ### Установка
 
 1. Скачайте `text_dll_3.02.3.zip` со страницы [Releases](https://github.com/Dinsus/morr_text_dll/releases).
@@ -102,6 +106,10 @@ The game version is detected automatically from the CRC of `Morrowind.exe`. An M
 - **Dialogue and localization:** compatible with the Russian 1C localization, loads `.cel`/`.top`/`.mrk`, includes `.top` dictionaries for plain M.
 - **NoCD and movies:** disc-free launch and skipping CD movies; `binkw32.dll` 1.8s for HD movies.
 - **Configured via `angel.ini`:** every key is documented in `what_it_do RU-EN.txt`.
+
+### Video
+
+[Video demo: how HealthEngine frees memory](https://www.youtube.com/watch?v=dLu1yDvJW-g)
 
 ### Installation
 
