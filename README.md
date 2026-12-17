@@ -60,7 +60,7 @@ cmake --build _build --config Release --parallel
 
 Готовый файл: `_build\Release\text.dll` (версия 3.02.3).
 
-CI (`.github/workflows/build.yml`) собирает `text.dll` и `savecleaner_selftest` (compile-check), но не запускает игру и самотест. Рантайм-проверка (CRC, `VerifyBytes`, хуки, SaveCleaner) выполняется вручную на реальных установках — M, MT, MT14, MB, MTB и при необходимости MFR/MCP; порядок и чек-лист — в [TESTING.md](TESTING.md).
+CI (`.github/workflows/build.yml`) собирает `text.dll` и `savecleaner_selftest` (compile-check), но не запускает игру и самотест. Отдельная задача CI `Devlog consistency` проверяет, что `docs/devlog_en.md` совпадает с исходниками в `docs/devlog_en_src\`, а TOC, якоря, ссылки и структура RU/EN согласованы. Рантайм-проверка (CRC, `VerifyBytes`, хуки, SaveCleaner) выполняется вручную на реальных установках — M, MT, MT14, MB, MTB и при необходимости MFR/MCP; порядок и чек-лист — в [TESTING.md](TESTING.md).
 
 ### Структура репозитория
 
@@ -69,6 +69,7 @@ CI (`.github/workflows/build.yml`) собирает `text.dll` и `savecleaner_s
 - `ReadMe.txt` — инструкция по сборке, `LICENSE.txt` — GPL-2.0, `AUTHORS.md` — авторы
 - `CONTRIBUTING.md` — правила участия, [TESTING.md](TESTING.md) — ручная проверка и матрица стендов
 - Самотест SaveCleaner (`tools\SaveCleanerSelfTest`) лежит в репозитории; CI собирает цель `savecleaner_selftest`, а для запуска нужны настоящий сейв и `Data Files`
+- `docs\devlog.md` и `docs\devlog_en.md` — журнал разработки (RU — основной, EN — перевод); исходники английской версии и скрипты проверки — в `docs\devlog_en_src\`
 
 ### Ссылки
 
@@ -141,7 +142,7 @@ cmake --build _build --config Release --parallel
 
 Output: `_build\Release\text.dll` (version 3.02.3).
 
-CI (`.github/workflows/build.yml`) builds `text.dll` and the `savecleaner_selftest` target (compile check), but does not launch the game or the self-test. Runtime verification (CRC, `VerifyBytes`, hooks, SaveCleaner) is done manually on real installations — M, MT, MT14, MB, MTB and, when relevant, MFR/MCP; see [TESTING.md](TESTING.md) for the checklist.
+CI (`.github/workflows/build.yml`) builds `text.dll` and the `savecleaner_selftest` target (compile check), but does not launch the game or the self-test. A separate `Devlog consistency` job verifies that `docs/devlog_en.md` matches its sources in `docs/devlog_en_src\` and that the TOC, anchors, links, and RU/EN structure are consistent. Runtime verification (CRC, `VerifyBytes`, hooks, SaveCleaner) is done manually on real installations — M, MT, MT14, MB, MTB and, when relevant, MFR/MCP; see [TESTING.md](TESTING.md) for the checklist.
 
 ### Repository layout
 
@@ -150,6 +151,7 @@ CI (`.github/workflows/build.yml`) builds `text.dll` and the `savecleaner_selfte
 - `ReadMe.txt` — build instructions, `LICENSE.txt` — GPL-2.0, `AUTHORS.md` — authors
 - `CONTRIBUTING.md` — contribution rules, [TESTING.md](TESTING.md) — manual testing and stands matrix
 - The SaveCleaner self-test (`tools\SaveCleanerSelfTest`) lives in the repository; CI builds the `savecleaner_selftest` target, while running it needs a real save and `Data Files`
+- `docs\devlog.md` and `docs\devlog_en.md` — the development log (Russian is primary, English is a translation); the English sources and check scripts live in `docs\devlog_en_src\`
 
 ### Links
 

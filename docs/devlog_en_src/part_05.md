@@ -1,0 +1,72 @@
+## 9. v3.02.2 — SaveCleaner v1.0: Clean Saves (November 22–23, 2026)
+
+**Task.** Make sure that a save created in the game is clean right away (judging by the correspondence, one of `Zvezda`'s crazy ideas, according to `Landishi`): no "broken" references, orphaned contents, or junk records from removed mods — the same thing Wrye Mash "Repair All" does, but without an external tool and automatically. Acceptance criterion: on a "dirty" stand (mod enabled → save → mod disabled → save), orphaned records are removed, the cleaned save loads (F9) and plays without degradation. Everything is behind the `SaveCleaner=0` gate (disabled by default).
+
+**Done.**
+
+- Save finalization hook — the moment when the game finishes writing the file to disk — for M/MT/MB (MinHook, `__fastcall` detour). The "post-processing" option was chosen: the hook is placed at the entry of the finalization function by a single 16-byte signature (`81 EC 08 02 00 00 57 8B F9 8B 4F 08 85 C9 74 0D`), the same for all three versions (entry RVA: M `0xAE560`, MT `0xAFEF0`, MB `0xB47C0`). The detour first calls the original finalization — it closes the file and renames the temporary file to `.ess` — and only after a successful return cleans the finished file.
+- Filter by return address (M RVA `0xB6E3B` / MT `0xB88E6` / MB `0xBD236`) — to clean only the main file write: the engine also calls the same function when reading saves (load menu, F9 — about 55–58 call sites), and a five-byte MinHook hook cannot be placed at the endpoint: `mov [esp+XX], al` breaks instruction boundaries.
+- `SaveGame` (`sub_4C4250`) returns 0 on success, while finalization returns 1; menu overwrite uses an empty save name, and the engine returns quick save names without ".ess". The engine launches the quick save (F5) synchronously from the main loop, but writes via a temporary file — first `*.tes`, then deletes the old `.ess` and renames the temporary file. In the window between deletion and renaming, `.ess` is physically absent — that is exactly what SaveInspector saw when it waited for the file to appear (hence its retries). The "asynchronous quick save" that the Morrowind modding community talks about is either this window or reading the file during a long write; and a crash in this window loses both the old and the new quick save. That is why it is safe to clean only after the finalization returns successfully: then the file is closed and the engine does not hold it (descriptors are zeroed).
+- `Luna`'s alternative — catch every record at the moment of writing and discard junk "on the fly" — was rejected by `Landishi`: the save header is written separately from the records, and one would have to separately recount the record counter and the size in the header; too aggressive a method.
+- `EssParser` — parses `.ess` (all records have 16-byte headers; in the TES3 header, `size` is the header size, not the file size).
+- `EsmReader` — reads `.esm`/`.esp`: `HEDR`, `MAST`, `DATA` have 8-byte headers, the other records — 16-byte headers.
+- We clean only the main `.ess`; the engine finalizes the separate figure file after it — we do not touch it in v1.
+- Cleaning rules (inspired by Wrye Mash Repair All):
+  - **Bad deletes** — a `DELE` subrecord on an object with `modIndex=0` (the owner is the save itself); the TES3 record header has no "Deleted" bit — deletion is done with a `DELE` subrecord;
+  - **Orphan contents** — engine-created objects (`CREC`) and container/NPC contents (`CNTC`, `NPCCC`) that have lost their cell placement reference; for those spawned by a leveled list (`LVCR`), we compare the spawner object's name (the `NAME` subrecord after `LVCR`) rather than an empty id; references to master objects (`iMod>0`) are only checked and never removed; we do not touch `PlayerSaveGame00000000`;
+  - **Debris records** — modified copies of objects whose master has left the load list; the exact types: `BOOK` (books), `CREA` (creatures), `GLOB` (global variables), `NPC_` (NPC), `LEVI`/`LEVC` (item and creature leveled lists), `FACT` (factions); exceptions — ids of 10+ digits (created by the game) and the globals `MonthsToRespawn`, `DaysPassed`;
+  - **Overriding lists** — an outdated copy of a leveled list `LEVC`/`LEVI` is removed if it does not exist in exactly one master;
+  - a full pass over all CELLs before deletions, exact string comparison of ids, `%s%08X` for content ids, duplicate collapsing in the deletion plan.
+- Pipeline: backup → parse `.ess` → clean → rewrite via a temporary file (the temporary file is written first, then the old one is deleted and the temporary one is renamed — the same scheme as the engine's) → recount the number of records in `HEDR` (offset 320, as in Mash). If the masters could not be read for the enabled rules, cleaning refuses and the file is not touched.
+- Backup copy `<name>.ess.scbak`, log `savecleaner.log`, `[SaveCleaner]` keys in `angel.ini`: `Enabled` (default 0), `Backup` (1), `BadDeletes`/`Orphan`/`Debris`/`OverLists` (0). Later, in v1.1, `Rematch` and a debug `DryRun` were added (builds the plan into the log, does not rewrite the file).
+- Self-test `tools\SaveCleanerSelfTest` — PASS 37/37.
+- In-game check by `Luna` on a real save from the MFR stand: parity with Wrye Mash "Repair All" confirmed — 14 global records of departed mods were removed, the save loaded (F9), the game runs normally.
+- How it was checked: the stand scenario "mod enabled → save → mod disabled → save" with the result compared against Wrye Mash "Repair All"; runs by other team members on stands 1, 2, 3/4.
+- MCP does not interfere: the save pipeline in the MCP version is not patched — all 14 save-chain functions matched the clean exe byte for byte (identical MD5). Its "Savegame corruption fix" works on loading and save structures, not on writing.
+- Version 3.02.2 (internal, not released).
+
+**Problems and solutions.**
+
+- **Suffix format.** The engine writes ids with a HEX suffix to temporary objects (leveled list children, spawns, corpses) in CELL records (`mudcrab0000000B` = hex(11)), while CREC-INDX stores a decimal index. In the Wrye Mash dev branch there was a regression with `{:08d}`; our first port repeated it and deleted live LEVC children — "Missing object" on load. We sorted it out: content ids use only `"%s%08X"`. `Zvezda` added a live pair "object reference + `CREC` with a HEX suffix" and a leveled list spawn (`LVCR`) to the self-test.
+- **The .esm format.** If `MAST` is treated as a 16-byte record, all subsequent parsing falls apart. We checked with a probe on Morrowind/Bloodmoon/Tribunal/Tamriel_Data.esm.
+- **Returning from the finalization detour.** The function returns 1 on success; the return address must be taken from `_ReturnAddress()` (`#include <intrin.h>`) rather than `[ebp+4]` — under `/O2` (FPO — frame pointer omission optimization) that is garbage. MSVC does not accept a one-line `__asm { … }`; a naked detour with a manual prologue breaks the stack — use the standard MinHook `__fastcall` trampoline.
+- **Rematch was deliberately postponed** until a separate version.
+- **Leveled list children (engine bug, found on November 22).** Temporary child objects of `LEVC` (iMod=0, names with a HEX suffix) are not recreated by the engine when a save is loaded away from the cell; a quick F5 save writes the cell without children — the next load crashes ("error encountered loading reference for Leveled Creature…" / "LoadReference abnormally terminated"). This is not our defect, but live children must not be cleaned out.
+- **Saves do not grow from junk.** FMAP (fog of war map) accounts for 72–82% of the `.ess` size; the rest is given by CELL (visited cells), NPCC (modified NPCs), and CREC. The growth is vanilla engine behavior.
+
+**Summary.** SaveCleaner v1.0 supports four save cleaning rules. All of them are controlled by keys that default to 0 and are confirmed by the self-test.
+
+---
+
+## 10. v3.02.3 — SaveCleaner v1.1: Rematch (November 23–24, 2026)
+
+**Task.** When the mod order changes, `modIndex` in save references "goes stale": the game shows "Missing object" or substitutes a different object. We need to rebind the references to the new mod numbers — the same Rematch from Wrye Mash.
+
+Below, `v1.1`, `v1.1b` … `v1.1e` are internal SaveCleaner iterations within this work; they went public as part of version 3.02.3 (3.02.2 remained internal).
+
+**Done.**
+
+- `EsmRematch.h/.cpp` — a database of master objects: `2^20` slots, `2^16` cells. For each object reference (`FRMR`: 3 bytes of `iObj` — object number — and 1 byte of `iMod` — mod number), we compare the actual id (the `NAME` subrecord in the `FRMR` group) with the one expected from the pair (iMod, iObj); if the object has a single new owner, we rewrite `iMod` (REMATCHED).
+- Statuses NO MASTER (no unambiguous owner) and DOUBLED (the slot is occupied by another) were added — in both cases the reference is removed.
+- The self-test was expanded: by the November 23 acceptance it was 88/88 (37 base checks + 51 new ones); after v1.1d, an unvisited cell check was added — 89 checks, 0 errors.
+- Key `[SaveCleaner] Rematch` — default 0.
+- Rule order: BadDeletes → Rematch → Orphan → Debris → OverLists. Rematch comes before Orphan deliberately: after the NO MASTER/DOUBLED references are removed, their orphaned contents must be cleaned up after them.
+- Rematch fixes not only object references (`FRMR`) but also global script references — `SCPT.RNAM` (the same 4 bytes: 3 bytes of `iObj` + 1 byte of `iMod`); "detached" scripts (`FF FF FF FF`) are not touched, only counted in the final `detached` counter.
+- The engine itself can partially repair stale `iMod` on load — it looks for an object by name (`NAME` fallback in the loader). That is why the Rematch effect is visible only where the engine failed: for example, spells and moved objects. This is also why clean runs can show `repaired=0`, even though references could have changed. The engine does not reorder "vanilla, then add-ons" on load — masters are sorted topologically by dependencies.
+- Safeguards: if the master database was not built (`rematchValid=0`), the Rematch rule is not applied and the save is not touched (the reason is in `00_text_dll_error.log`); `DryRun=1` builds the plan and writes it to the log but does not rewrite the file; when internal limits overflow (`MAX_CELL_OBJECTS` 2048, `MAX_PATCHES` 20000), cleaning stops without writing the file. In masters with an override (an object redefined by a later record), the last record wins — a deliberate difference from Mash.
+- For testing, two test saves were made: `test_rematch.ess` (10 corrupted references) and `test_rematch_swap.ess` (swapped masters). Real runs were done on the MB stand (×2) and on MFR+MO2 (×4, swapping the TR_Factions and SFS mods).
+- Deliberately excluded from v1.1: removing the name of a debris cell (`unname`) — postponed to v1.2; deletion of debris cells, world map repair, removal of LVCR spawns, Remap Masters, and the bad scripts list are separate Mash operations, not part of Repair All; Doubling (duplicating records) of top-level objects is not fixed by Repair All either.
+- Version 3.02.3 (the latest public release).
+
+**Problems and solutions.**
+
+- **v1.1b — hang on MFR.** On the stand (`Luna`'s tests), v1.1 and v1.1b worked on 3 game versions. On an MFR save launched via MO2, `Landishi` swapped the TR_Factions and SFS plugins (the mod order changed). On saving, the game hung: the database was building all cells of all 14 masters (about 450 MB of `.esm`) — they did not fit into the `2^20`-slot table, and insertion went into an infinite loop. Fixed: the master limit was raised to 64, only cells present in the save are indexed (about 1% of the volume), and an iteration counter was added so that overflow produces an error instead of a loop.
+- **v1.1c — false NO MASTER and deletion of live objects.** When marking up the save's cells, the function `EsmRemMarkSaveCells` did not stop at the first object of a cell: the object name from `NAME` overwrote the cell name, and its `DATA` overwrote the flags and grid. 87 of 89 cells got junk keys, the master database turned out empty, and all 261 objects with `iMod>0` were mistakenly declared NO MASTER and deleted. Fixed: stop at the first `FRMR` and read `DATA` only up to the objects. They also found that `Zvezda`'s self-test was checking an old build of the exe — after rebuilding both targets, everything became honest.
+- **v1.1d — file pointer shift.** In the function `EsmRemFileCell`, when skipping a cell, the file pointer shifted by the wrong number of bytes: the size of the skipped `NAME` subrecord had not yet been subtracted from the remainder. After the very first unvisited cell, the parser read garbage and saw 8 cells instead of thousands. The subtraction order was fixed (`left -= sz;`) — and an unvisited cell was added to the self-test so that this would not slip through again. After that — live confirmation: on MFR on November 23, Rematch ran clean (`repaired=0 deleted=0`, the file was already clean), and live objects were untouched.
+
+**Incidentally, on November 24 — "quiet keys" (v1.1e).** After the Rematch release, `Zvezda` checked the MTB stand and said: "all keys are off, yet the `text_DLL` folder is still created — that should not happen". Five "stealthy offenders" were found: CrashDumpSystem (the silent exit trap and dumps did not read `MorrowindEngineDiagnostic`), MgeFootprintMonitor (always started — a typo was made in the code spelling), EventStream (created `eventstream\` with zero active modules), AngelLogger (there was no master switch — the markup, exe patch, and armor modules always wrote) and `00_text_dll_first_light.log` (always written, deliberate by `Landishi`'s decision). What we did: `[General] Logging` (default 1; 0 — the logger is completely silent, the `text_DLL\text_DLL_logs\` folder is not created), the `[DeepScanner] MgeFootprintMonitor` key (default 0, included in EnableAll), reading `MorrowindEngineDiagnostic` in CrashDumpSystem and the exit trap, and starting EventStream only when at least one of the 14 modules is active. Check: with `Logging=0` and `MorrowindEngineDiagnostic=0`, only `00_text_dll_first_light.log` remains; self-test 89/89 (SHA-256 `596953BF…`). This same `Logging` became the master key of 3.02.3.
+
+**Summary.** Rematch works and is disabled by default; to enable it — `[SaveCleaner] Rematch=1`. This is the logical continuation of v1.0 and the main feature of 3.02.3.
+
+---
+

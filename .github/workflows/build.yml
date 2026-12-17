@@ -1,8 +1,9 @@
-# Build-only CI: compiles text.dll and the SaveCleaner self-test (Win32).
+# CI: compiles text.dll and the SaveCleaner self-test (Win32), and checks the devlog.
 # Morrowind is not launched here; runtime hooks/CRC/VerifyBytes are tested
 # manually on real installations (M, MT, MT14, MB, MTB; MFR/MCP when relevant).
 # The self-test is built as a compile check; running it needs a real save and
-# Data Files — see TESTING.md.
+# Data Files — see TESTING.md. The devlog job checks docs/devlog_en.md against
+# its tracked sources and verifies the RU/EN structure (docs/devlog_en_src/).
 name: Build
 
 on:
@@ -43,3 +44,16 @@ jobs:
           name: savecleaner_selftest-win32-release
           path: _build/Release/savecleaner_selftest.exe
           if-no-files-found: error
+
+  docs:
+    name: Devlog consistency
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check English devlog matches its sources
+        run: python3 docs/devlog_en_src/assemble.py --check
+
+      - name: Check TOC, links, and RU/EN structure
+        run: python3 docs/devlog_en_src/check_devlog.py

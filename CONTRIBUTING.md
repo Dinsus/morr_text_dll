@@ -70,7 +70,8 @@ _build\Release\savecleaner_selftest.exe <save.ess> "<Data Files dir>"
   `tools\SaveCleanerSelfTest\main.cpp`, `tools\SaveCleanerSelfTest\stub_include\stdafx.h`
   хранятся в **Windows-1251**. Не пересохраняйте их в UTF-8 и не конвертируйте целиком.
 - `CMakeLists.txt`, `morr_text_dll.rc`, `angel.ini`, `README.md`,
-  `CONTRIBUTING.md`, [TESTING.md](TESTING.md), release-тексты — **UTF-8 без BOM**.
+  `CONTRIBUTING.md`, [TESTING.md](TESTING.md), `docs\devlog_en_src\*`,
+  release-тексты — **UTF-8 без BOM**.
   Для `angel.ini` это принципиально: BOM ломает чтение секций через
   `GetPrivateProfile*`. Самого `angel.ini` в исходном репозитории нет — он
   лежит только в релизном архиве.
@@ -80,6 +81,21 @@ _build\Release\savecleaner_selftest.exe <save.ess> "<Data Files dir>"
 - Весь новый код должен быть совместим с **GPL-2.0** (как и проект). Не
   добавляйте код с несовместимой лицензией и сохраняйте копирайты в
   унаследованных файлах.
+
+### Журнал разработки
+
+- [docs/devlog.md](docs/devlog.md) — основная русская версия;
+  [docs/devlog_en.md](docs/devlog_en.md) — английский перевод. Английский файл
+  собирается из `docs/devlog_en_src\` (`front.md` и `part_00.md`…`part_10.md`).
+- После правки английских частей пересоберите документ:
+  `python docs/devlog_en_src/assemble.py`. Проверка, что он не отстал от
+  исходников: `python docs/devlog_en_src/assemble.py --check`.
+- Проверка TOC, якорей, локальных ссылок и структуры RU/EN:
+  `python docs/devlog_en_src/check_devlog.py`. Обе проверки запускает CI
+  (job `Devlog consistency`).
+- При правке русского `docs/devlog.md` обновите соответствующие части
+  английского перевода (`part_*.md` или `front.md`) и пересоберите
+  `docs/devlog_en.md`.
 
 ### Issues
 
@@ -99,7 +115,8 @@ _build\Release\savecleaner_selftest.exe <save.ess> "<Data Files dir>"
   стендах из [TESTING.md](TESTING.md) проверяли, что делали и что получили
   (сборка и самотест тоже считаются проверкой).
 - Если изменилось поведение — обновите README.md и, при необходимости,
-  docs/devlog.md. При правке журнала обновите и [английский перевод](docs/devlog_en.md).
+  docs/devlog.md. При правке журнала обновите английский перевод и его
+  исходники (см. раздел «Журнал разработки»).
 - Один pull request — одна логическая задача. Коммиты в стиле Conventional
   Commits приветствуются (`fix: ...`, `docs: ...`, `ci: ...`).
 
@@ -172,8 +189,8 @@ configuration and `text.dll` still builds normally.
   `tools\SaveCleanerSelfTest\main.cpp`, `tools\SaveCleanerSelfTest\stub_include\stdafx.h`
   are stored in **Windows-1251**. Do not re-save them as UTF-8 or convert whole files.
 - `CMakeLists.txt`, `morr_text_dll.rc`, `angel.ini`, `README.md`,
-  `CONTRIBUTING.md`, [TESTING.md](TESTING.md), and release texts are
-  **UTF-8 without BOM**. For `angel.ini` this matters: a BOM breaks section
+  `CONTRIBUTING.md`, [TESTING.md](TESTING.md), `docs\devlog_en_src\*`, and
+  release texts are **UTF-8 without BOM**. For `angel.ini` this matters: a BOM breaks section
   parsing via `GetPrivateProfile*`. The `angel.ini` file itself is not in the
   source repository — it ships only in the release archive.
 - Follow the style of the surrounding code and keep diffs minimal: do not
@@ -182,6 +199,21 @@ configuration and `text.dll` still builds normally.
 - All new code must be compatible with **GPL-2.0** (same as the project). Do not
   add code under an incompatible license and preserve copyright notices in
   inherited files.
+
+### Development log
+
+- [docs/devlog.md](docs/devlog.md) is the primary Russian version;
+  [docs/devlog_en.md](docs/devlog_en.md) is the English translation. The English
+  file is assembled from `docs/devlog_en_src\` (`front.md` and
+  `part_00.md`…`part_10.md`).
+- After editing the English parts, regenerate the document:
+  `python docs/devlog_en_src/assemble.py`. To verify that it has not fallen
+  behind its sources, run `python docs/devlog_en_src/assemble.py --check`.
+- Check the TOC, anchors, local links, and RU/EN structure:
+  `python docs/devlog_en_src/check_devlog.py`. CI runs both checks in the
+  `Devlog consistency` job.
+- When editing the Russian `docs/devlog.md`, update the matching English parts
+  (`part_*.md` or `front.md`) and regenerate `docs/devlog_en.md`.
 
 ### Issues
 
@@ -201,6 +233,6 @@ configuration and `text.dll` still builds normally.
   [TESTING.md](TESTING.md) you tested, what you did and what you saw (build and
   self-test also count as verification).
 - If behavior changes, update README.md and docs/devlog.md as needed; when editing the
-  log, also update the [English translation](docs/devlog_en.md).
+  log, also update the English translation and its sources (see "Development log").
 - One pull request — one logical change. Conventional Commits are welcome
   (`fix: ...`, `docs: ...`, `ci: ...`).
