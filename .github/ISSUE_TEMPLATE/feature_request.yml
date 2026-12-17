@@ -1,0 +1,41 @@
+---
+name: Идея / Feature request
+description: Предложить улучшение или новую возможность / Suggest an improvement or a new feature
+title: "[Идея]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Опиши идею и зачем она нужна — это поможет понять задачу.
+        Describe the idea and why it matters — that helps us understand the goal.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Какую проблему это решит? / What problem does it solve?
+      description: Что сейчас неудобно или чего не хватает? / What is inconvenient or missing right now?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Предлагаемое решение / Proposed solution
+      description: Как ты видишь результат? / What would the solution look like?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Альтернативы / Alternatives
+      description: Какие ещё варианты рассматривал(а)? / What other options did you consider?
+  - type: textarea
+    id: context
+    attributes:
+      label: Дополнительный контекст / Additional context
+      description: Примеры, скриншоты, ссылки, связанные обсуждения. / Examples, screenshots, links, related discussions.
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Проверка / Checklist
+      options:
+        - label: Я поискал(а) похожие идеи / I searched existing feature requests
+          required: true

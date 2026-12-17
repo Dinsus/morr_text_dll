@@ -1,0 +1,83 @@
+---
+name: Баг / Bug report
+description: Сообщить об ошибке в Text.dll / Report a bug in Text.dll
+title: "[Баг]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо за отчёт! Чем больше деталей, тем быстрее найдём причину.
+        Thanks for the report! The more details you provide, the faster we can find the cause.
+  - type: textarea
+    id: description
+    attributes:
+      label: Что произошло? / What happened?
+      description: Опиши ошибку и что ожидал(а) увидеть. / Describe the bug and what you expected.
+      placeholder: Игра вылетела при открытии диалога... / The game crashed when opening a dialogue...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как воспроизвести / Steps to reproduce
+      description: Пошаговая инструкция — насколько получается. / Step-by-step instructions — as far as you can.
+      placeholder: |
+        1. Загрузить сейв...
+        2. Открыть...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: text-dll-version
+    attributes:
+      label: Версия Text.dll / Text.dll version
+      description: "Например, 3.02.3 (команда `.version` в консоли или свойства text.dll). / For example, 3.02.3 (`.version` in the console or text.dll properties)."
+      placeholder: "3.02.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: game-version
+    attributes:
+      label: Версия игры / Game version
+      description: См. таблицу поддерживаемых версий в README. / See the supported versions table in README.
+      options:
+        - M — Morrowind 1.2.0722 (1С)
+        - MT — Morrowind + Tribunal 1.3.1029 (1С)
+        - MT14 — Morrowind + Tribunal 1.4.1313 (1С)
+        - MB — Morrowind + Bloodmoon 1.6.1820 (1С)
+        - MTB — Morrowind + Tribunal + Bloodmoon 1.6.1820 (1С)
+        - MFR — Fullrest Repack (MCP-патченный exe)
+        - Другое / Other
+    validations:
+      required: true
+  - type: dropdown
+    id: localization
+    attributes:
+      label: Язык игры / Game language
+      options:
+        - Русский / Russian
+        - English
+        - Другой / Other
+  - type: textarea
+    id: environment
+    attributes:
+      label: Моды и окружение / Mods and environment
+      description: MWSE, MGE XE, MCP, шейдеры, список активных плагинов, Windows, видеокарта — всё, что может влиять. / MWSE, MGE XE, MCP, shaders, active plugins, Windows, GPU — anything relevant.
+      placeholder: |
+        MWSE 2.x, MGE XE 0.19.1, ...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Логи / Logs
+      description: "Перетащи файлы логов в поле или вставь их текстом. Обычно нужны `angel.log`, `00_text_dll_error.log`, `Warnings.txt`; при включённом EventStream — `Text_DLL\\text_DLL_logs\\`. / Drag log files into this field or paste their text. Usually `angel.log`, `00_text_dll_error.log`, `Warnings.txt`; with EventStream enabled — `Text_DLL\\text_DLL_logs\\`."
+      placeholder: Приложи файлы перетаскиванием или вставь текст… / Attach files by dragging them here or paste the text…
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Проверка / Checklist
+      options:
+        - label: Я использую последнюю версию Text.dll / I'm using the latest Text.dll
+          required: true
+        - label: Я поискал(а) похожие issues / I searched existing issues
+          required: true
+        - label: Я могу приложить сохранение с багом / I can attach a save file with the bug

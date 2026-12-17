@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Тема на Fullrest / Fullrest thread
+    url: https://www.fullrest.ru/forum/topic/43879-textdll-2025-moj-neofficialnyj-apdejt-na-sovremennyj-lad/
+    about: Обсуждение проекта и вопросы по установке / Project discussion and setup questions
+  - name: Releases
+    url: https://github.com/Dinsus/morr_text_dll/releases
+    about: Скачать последнюю версию / Download the latest release

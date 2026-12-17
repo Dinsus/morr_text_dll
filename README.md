@@ -1,5 +1,7 @@
 # Text.dll 2025
 
+[![Build](https://github.com/Dinsus/morr_text_dll/actions/workflows/build.yml/badge.svg)](https://github.com/Dinsus/morr_text_dll/actions/workflows/build.yml)
+
 **Современный неофициальный апдейт `text.dll` для русских версий The Elder Scrolls III: Morrowind (локализация 1С/Акелла).**
 
 Проект основан на открытой реализации [angeld29/morr_text_dll](https://github.com/angeld29/morr_text_dll) (Angel Death, 2004–2005) и с 2025 года развивается как **Text.dll 2025**: поддержка всех русских изданий игры, «Глубинный Сканер» (HealthEngine), очиститель сейвов SaveCleaner, диагностика и исправления движковых хуков.
@@ -89,7 +91,7 @@ The game version is detected automatically from the CRC of `Morrowind.exe`. An M
 | `MT` | Morrowind + Tribunal (1C) | 1.3.1029 |
 | `MT14` | Morrowind + Tribunal (1C, official patch 1.4) | 1.4.1313 |
 | `MB` | Morrowind + Bloodmoon (1C) | 1.6.1820 |
-| `MTB` | Morrowind + Tribunal + Bloodmoon (1C, GOTY) | 1.6.1820 |
+| `MTB` | Morrowind + Tribunal + Bloodmoon (1C, full edition) | 1.6.1820 |
 | `+ MCP` | any of the above with an MCP-patched exe | — |
 
 ### Features
