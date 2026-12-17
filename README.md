@@ -77,6 +77,7 @@ CI (`.github/workflows/build.yml`) собирает `text.dll` и `savecleaner_s
 - `ReadMe.txt` — инструкция по сборке, `LICENSE.txt` — GPL-2.0, `AUTHORS.md` — авторы
 - `CONTRIBUTING.md` — правила участия, [TESTING.md](TESTING.md) — ручная проверка и матрица стендов
 - Самотест SaveCleaner (`tools\SaveCleanerSelfTest`) лежит в репозитории; CI собирает цель `savecleaner_selftest`, а для запуска нужны настоящий сейв и `Data Files`
+- `tools\README.md` — служебные утилиты разработчика: сверка раскладок, поиск сигнатур, контроль кодировок и стенды тестовой сборки
 - `docs\devlog.md` и `docs\devlog_en.md` — журнал разработки (RU — основной, EN — перевод); исходники английской версии и скрипты проверки — в `docs\devlog_en_src\`
 
 ### Ссылки
@@ -167,6 +168,7 @@ CI (`.github/workflows/build.yml`) builds `text.dll` and the `savecleaner_selfte
 - `ReadMe.txt` — build instructions, `LICENSE.txt` — GPL-2.0, `AUTHORS.md` — authors
 - `CONTRIBUTING.md` — contribution rules, [TESTING.md](TESTING.md) — manual testing and stands matrix
 - The SaveCleaner self-test (`tools\SaveCleanerSelfTest`) lives in the repository; CI builds the `savecleaner_selftest` target, while running it needs a real save and `Data Files`
+- `tools\README.md` — developer utilities: layout verification, signature search, encoding checks, and test-build hosts
 - `docs\devlog.md` and `docs\devlog_en.md` — the development log (Russian is primary, English is a translation); the English sources and check scripts live in `docs\devlog_en_src\`
 
 ### Links

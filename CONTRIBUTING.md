@@ -67,11 +67,13 @@ _build\Release\savecleaner_selftest.exe <save.ess> "<Data Files dir>"
 ### Кодировки и стиль кода
 
 - Файлы `src\*.cpp`, `src\*.h`, `include\*.cpp`, `include\*.h`,
-  `tools\SaveCleanerSelfTest\main.cpp`, `tools\SaveCleanerSelfTest\stub_include\stdafx.h`
-  хранятся в **Windows-1251**. Не пересохраняйте их в UTF-8 и не конвертируйте целиком.
+  `tools\SaveCleanerSelfTest\main.cpp`, `tools\SaveCleanerSelfTest\stub_include\stdafx.h`,
+  `tools\test_ordinals.cpp`, `tools\he_audio_host.cpp`, `tools\he_crash_host.cpp`,
+  `tools\he_load_host.cpp` хранятся в **Windows-1251**. Не пересохраняйте их
+  в UTF-8 и не конвертируйте целиком.
 - `CMakeLists.txt`, `morr_text_dll.rc`, `angel.ini`, `README.md`,
   `CONTRIBUTING.md`, [TESTING.md](TESTING.md), `docs\devlog_en_src\*`,
-  release-тексты — **UTF-8 без BOM**.
+  `tools\README.md`, Python-скрипты в `tools\`, release-тексты — **UTF-8 без BOM**.
   Для `angel.ini` это принципиально: BOM ломает чтение секций через
   `GetPrivateProfile*`. Самого `angel.ini` в исходном репозитории нет — он
   лежит только в релизном архиве.
@@ -81,6 +83,12 @@ _build\Release\savecleaner_selftest.exe <save.ess> "<Data Files dir>"
 - Весь новый код должен быть совместим с **GPL-2.0** (как и проект). Не
   добавляйте код с несовместимой лицензией и сохраняйте копирайты в
   унаследованных файлах.
+
+### Инструменты
+
+Утилиты для локальной проверки и стендов лежат в `tools\`; описание, требования
+и команды запуска — в [tools/README.md](tools/README.md). Самотест SaveCleaner
+описан выше.
 
 ### Журнал разработки
 
@@ -190,10 +198,13 @@ configuration and `text.dll` still builds normally.
 ### Encodings and code style
 
 - Files under `src\*.cpp`, `src\*.h`, `include\*.cpp`, `include\*.h`,
-  `tools\SaveCleanerSelfTest\main.cpp`, `tools\SaveCleanerSelfTest\stub_include\stdafx.h`
-  are stored in **Windows-1251**. Do not re-save them as UTF-8 or convert whole files.
+  `tools\SaveCleanerSelfTest\main.cpp`, `tools\SaveCleanerSelfTest\stub_include\stdafx.h`,
+  `tools\test_ordinals.cpp`, `tools\he_audio_host.cpp`, `tools\he_crash_host.cpp`,
+  `tools\he_load_host.cpp` are stored in **Windows-1251**. Do not re-save them as
+  UTF-8 or convert whole files.
 - `CMakeLists.txt`, `morr_text_dll.rc`, `angel.ini`, `README.md`,
-  `CONTRIBUTING.md`, [TESTING.md](TESTING.md), `docs\devlog_en_src\*`, and
+  `CONTRIBUTING.md`, [TESTING.md](TESTING.md), `docs\devlog_en_src\*`,
+  `tools\README.md`, Python scripts under `tools\`, and
   release texts are **UTF-8 without BOM**. For `angel.ini` this matters: a BOM breaks section
   parsing via `GetPrivateProfile*`. The `angel.ini` file itself is not in the
   source repository — it ships only in the release archive.
@@ -203,6 +214,12 @@ configuration and `text.dll` still builds normally.
 - All new code must be compatible with **GPL-2.0** (same as the project). Do not
   add code under an incompatible license and preserve copyright notices in
   inherited files.
+
+### Tools
+
+Local verification utilities and test hosts live in `tools\`; see
+[tools/README.md](tools/README.md) for descriptions, requirements, and commands.
+The SaveCleaner self-test is described above.
 
 ### Development log
 

@@ -34,3 +34,15 @@ tools
 !/tools/
 /tools/*
 !/tools/SaveCleanerSelfTest/
+# Developer tools tracked individually; everything else in tools/ stays ignored
+!/tools/README.md
+!/tools/verify_layout.py
+!/tools/sig_search.py
+!/tools/check_encodings.py
+!/tools/test_ordinals.cpp
+!/tools/he_load_host.cpp
+!/tools/he_crash_host.cpp
+!/tools/he_audio_host.cpp
+!/tools/scripts/
+/tools/scripts/*
+!/tools/scripts/save_inspector.py
