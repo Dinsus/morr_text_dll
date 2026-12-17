@@ -46,3 +46,6 @@ tools
 !/tools/scripts/
 /tools/scripts/*
 !/tools/scripts/save_inspector.py
+!/tools/scripts/gen_sigs.py
+!/tools/scripts/verify_sigs.py
+!/tools/scripts/backup_1c.py

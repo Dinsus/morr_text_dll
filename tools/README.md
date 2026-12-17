@@ -16,8 +16,12 @@
 | `verify_layout.py` | Сверяет таблицы адресов и сигнатур из `src\mw_layout.cpp` с `Morrowind.exe`. Режим определяется по CRC секции `.text`: `M` (1.2.0722), `MT` (1.3.1029), иначе `MB` (1.6.1820; MCP-патченный exe тоже проходит). | `python tools\verify_layout.py [M\|MT\|MB] [путь_к_Morrowind.exe]`. По умолчанию ищет `..\Morrowind.Original.exe` рядом с папкой репозитория. Код возврата 0 — всё совпало, 1 — есть расхождения. |
 | `sig_search.py` | Поиск байтовых сигнатур с масками в PE-файлах. | `pip install pefile capstone`<br>`python tools\sig_search.py <exe> "8B 44 24 08 ?? ?? 8B" --all`<br>`python tools\sig_search.py <exe> --dump-va 0x573EBE --len 24` |
 | `check_encodings.py` | Проверяет соглашения проекта: `.cpp/.h/.c` — cp1251 + CRLF, `.md/.ini/.rc/.txt` — UTF-8 без BOM. | `python tools\check_encodings.py [корень]`. Код возврата 0 — чисто, 1 — есть нарушения. |
+| `scripts\gen_sigs.py` | Генерирует C++-массивы и строки таблицы сигнатур для списка адресов из скрипта. | `python tools\scripts\gen_sigs.py <Morrowind.exe> [--out <файл>]` |
+| `scripts\verify_sigs.py` | Проверяет согласованность массивов и таблицы в `src\mw_layout.cpp`, затем при указании exe сверяет сигнатуры с оригинальным и/или патченным exe. | `python tools\scripts\verify_sigs.py [оригинальный.exe] [патченный.exe]` |
 
 Описание ключей `sig_search.py` и формат сигнатур — в docstring файла.
+`gen_sigs.py` использует зашитый список из 25 адресов раскладки 1.6.1820;
+путь к exe и файл результата задаются аргументами.
 `verify_layout.py` читает `src\mw_layout.cpp` относительно корня репозитория;
 сам `Morrowind.exe` в репозиторий не входит.
 
@@ -49,6 +53,21 @@ Prompt for VS 2022**. Это отдельные консольные прогр�
 python tools\scripts\save_inspector.py <файл.ess> [<файл2.ess> ...]
 ```
 
+### Резервные копии оригиналов 1С
+
+`scripts\backup_1c.py` копирует оригинальные `Text.dll` из трёх стендов
+(1.2.0722, 1.3.1029, 1.6.1820) в локальный каталог `backup\1c-text-dll` и
+пишет туда README с SHA-256. Каталог стендов передаётся аргументом и должен
+содержать подпапки `1morrowind_clean`, `2Morrowind+Tribunal` и
+`3Morrowind+BloodMoon`.
+
+```bat
+python tools\scripts\backup_1c.py <каталог_стендов> [--dest <каталог>]
+```
+
+Скопированные DLL проприетарные: они остаются только локально, каталог
+`backup/1c-text-dll` исключён из git и не должен попадать в релизы.
+
 ### Общие замечания
 
 - `text.dll`, `Morrowind.exe` и `Data Files` в репозитории не хранятся.
@@ -69,8 +88,12 @@ for `--disasm`.
 | `verify_layout.py` | Verifies the address/signature tables in `src\mw_layout.cpp` against `Morrowind.exe`. The mode is detected from the `.text` CRC: `M` (1.2.0722), `MT` (1.3.1029), otherwise `MB` (1.6.1820; an MCP-patched exe is accepted too). | `python tools\verify_layout.py [M\|MT\|MB] [path_to_Morrowind.exe]`. By default it looks for `..\Morrowind.Original.exe` next to the repository folder. Exit code 0 means all checks passed, 1 means mismatches. |
 | `sig_search.py` | Searches for byte signatures with masks in PE files. | `pip install pefile capstone`<br>`python tools\sig_search.py <exe> "8B 44 24 08 ?? ?? 8B" --all`<br>`python tools\sig_search.py <exe> --dump-va 0x573EBE --len 24` |
 | `check_encodings.py` | Checks the project encoding rules: `.cpp/.h/.c` — cp1251 + CRLF, `.md/.ini/.rc/.txt` — UTF-8 without BOM. | `python tools\check_encodings.py [root]`. Exit code 0 means clean, 1 means violations. |
+| `scripts\gen_sigs.py` | Generates C++ signature arrays and table rows for the address list built into the script. | `python tools\scripts\gen_sigs.py <Morrowind.exe> [--out <file>]` |
+| `scripts\verify_sigs.py` | Checks array/table consistency in `src\mw_layout.cpp`, then compares signatures with the original and/or patched exe when supplied. | `python tools\scripts\verify_sigs.py [original.exe] [patched.exe]` |
 
 See the docstring in `sig_search.py` for all options and the signature format.
+`gen_sigs.py` uses the fixed 25-address list of the 1.6.1820 layout; the exe and
+output file are command-line arguments.
 `verify_layout.py` reads `src\mw_layout.cpp` relative to the repository root; the
 game executable itself is not part of the repository.
 
@@ -101,6 +124,21 @@ several files.
 ```bat
 python tools\scripts\save_inspector.py <file.ess> [<file2.ess> ...]
 ```
+
+### Backups of original 1C files
+
+`scripts\backup_1c.py` copies the original `Text.dll` files from three stands
+(1.2.0722, 1.3.1029, 1.6.1820) into the local `backup\1c-text-dll` directory
+and writes a README with SHA-256 hashes there. The stands directory is passed
+as an argument and must contain the subfolders `1morrowind_clean`,
+`2Morrowind+Tribunal`, and `3Morrowind+BloodMoon`.
+
+```bat
+python tools\scripts\backup_1c.py <stands_dir> [--dest <dir>]
+```
+
+The copied DLLs are proprietary: they stay local only; `backup/1c-text-dll` is
+ignored by git and must not be included in releases.
 
 ### Notes
 
