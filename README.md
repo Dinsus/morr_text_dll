@@ -23,7 +23,7 @@
 | `MT14` | Morrowind + Tribunal (1С, официальный патч 1.4) | 1.4.1313 |
 | `MB` | Morrowind + Bloodmoon (1С) | 1.6.1820 |
 | `MTB` | Morrowind + Tribunal + Bloodmoon (1С, полное издание) | 1.6.1820 |
-| `+ MCP` | версия MTB + Morrowind Code Patch | — |
+| `+ MCP` | версия MTB (1С) + Morrowind Code Patch | — |
 
 ### Возможности
 
@@ -114,7 +114,7 @@ The game version is detected automatically from the CRC of `Morrowind.exe`. Only
 | `MT14` | Morrowind + Tribunal (1C, official patch 1.4) | 1.4.1313 |
 | `MB` | Morrowind + Bloodmoon (1C) | 1.6.1820 |
 | `MTB` | Morrowind + Tribunal + Bloodmoon (1C, full edition) | 1.6.1820 |
-| `+ MCP` | MTB version + Morrowind Code Patch | — |
+| `+ MCP` | MTB version (1C) + Morrowind Code Patch | — |
 
 ### Features
 
